@@ -16,7 +16,7 @@ To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy
 |---|---|---|
 | **City** | Both | Tall breakable blocks under open sky, with streets between them. |
 | **Tunnels** | Both | Walled pathways traced from the Tunnels floor plan: B site, CT spawn, A site, the tunnel, upper tunnel, the bridge, underpass, main corridor and T spawn, with breakable crates for cover. The walls can't be destroyed and reach the 30m ceiling, and zoom distance and jump height are halved. |
-| **Deathmatch** | Normal only | A dark warehouse with a low roof, concrete walls with doorways, pillars and crates. It's lit by about a dozen lamps placed differently each match. It has twice as many guns as the other maps (snipers, AK-47s, bazookas), bombs and grenades come up most often, and 🥽 night vision goggles let you see in the dark and make other fighters glow for 30s. |
+| **Deathmatch** | Normal only | A dark warehouse with a low roof, concrete walls with doorways, pillars and crates. It's lit by about a dozen lamps placed differently each match. It has twice as many guns as the other maps (snipers, AK-47s, bazookas), bombs and grenades come up most often, 🥽 night vision goggles are common pickups that let you see in the dark and make other fighters glow for 30s, and a 🔦 flashlight is yours for the rest of the match once you pick it up (switch it with the 🔦 button or L). |
 
 ## Solo and online
 
@@ -97,3 +97,4 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 | Swap weapon (Normal) | SWAP button | G |
 | Throw flashbang (Normal) | 💥 button | 1 or Q |
 | Throw smoke (Normal) | 💨 button | 2 or R |
+| Flashlight on/off (Deathmatch) | 🔦 button | L |

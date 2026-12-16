@@ -77,6 +77,8 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 .nade{right:calc(214px + env(safe-area-inset-right));width:58px;height:58px;border-radius:50%;font-size:11px;flex-direction:column;line-height:1.1}
 .nade b{font-size:20px}
 #gFlash{bottom:calc(30px + env(safe-area-inset-bottom));background:radial-gradient(circle at 40% 35%,#ffffff,#b9c2cc);color:#1d1d1d;border-color:#1d1d1d}
+#gTorch{right:calc(140px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom));background:radial-gradient(circle at 40% 35%,#fff6cf,#b8a24a);color:#1d1d1d;border-color:#1d1d1d}
+#gTorch.off{background:radial-gradient(circle at 40% 35%,#6b6f78,#2b2e34);color:#fff;border-color:#fff}
 #gSmoke{bottom:calc(98px + env(safe-area-inset-bottom));background:radial-gradient(circle at 40% 35%,#c3c9cf,#5d666f)}
 #jump{right:calc(132px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:68px;height:68px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#7fd3ff,#1d6fa5);font-size:12px;letter-spacing:.08em}
 #jump.on{transform:scale(.92)}
@@ -117,6 +119,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 <div id="jump" class="btn2">JUMP</div>
 <div id="gFlash" class="btn2 nade"><b>💥</b><span>×0</span></div>
 <div id="gSmoke" class="btn2 nade"><b>💨</b><span>×0</span></div>
+<div id="gTorch" class="btn2 nade"><b>🔦</b><span>ON</span></div>
 <div id="swap" class="btn2">SWAP</div>
 <div id="joy"><span>WALK</span><div id="knob"></div></div>
 <div id="fire"><b id="fireIco">◎</b><span id="fireLab">FIRE</span></div>
@@ -189,6 +192,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
     <div class="pu"><b style="color:#ff7a3c">☄ Meteor shower</b>20 meteors rain around your opponent for 5s <i>SuperHuman only</i></div>
     <div class="pu"><b style="color:#fff35c">🌩 Lightning</b>Strikes your opponent, slams them down, no zoom for 5s <i>SuperHuman only</i></div>
     <div class="pu"><b style="color:#39ff88">🥽 Night vision</b>See in the dark for 30s, and other fighters glow <i>Deathmatch only</i></div>
+    <div class="pu"><b style="color:#fff1a8">🔦 Flashlight</b>Yours for the rest of the match. Turn it on and off with the 🔦 button or L <i>Deathmatch only</i></div>
     <div class="pu"><b style="color:#8ec5ff">🦺 Kevlar vest · ⛑ Helmet</b>Armor (+50 and +25) that soaks up most of the damage you take <i>Normal only</i></div>
     <div class="pu"><b style="color:#ffffff">💥 Flashbang · 💨 Smoke</b>Throwables. Flash blinds anyone looking at it, smoke blocks sight for 12s <i>Normal only</i></div>
     <div class="pu"><b style="color:#ffd166">🔫 Ground weapons</b>AK-47, Sniper (hold to scope, release to fire), Bazooka (5 rockets). Swap with your gun <i>Normal only</i></div>
@@ -785,6 +789,7 @@ const SFX={
 
 // ================= ENTITIES =================
 function makeEnt(isAI){return{isAI,id:'e'+(entSeq++),name:'AI',color:0xff2d55,local:false,alive:true,kills:0,place:0,model:null,burnUntil:0,burnSrc:null,net:null,pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,hp:100,dashT:0,dashDir:new THREE.Vector3(),cdReady:0,noCdUntil:0,weapon:'gun',weaponUntil:0,slowUntil:0,frozenUntil:0,onGround:false,fireReady:0,lastHit:-9,think:0,los:false,losT:0,seenT:0,
+  torch:false,torchOn:false,nvgUntil:0,spot:null,lens:null,
   special:null,specialN:0,wallRun:false,wallDir:new THREE.Vector3(),shieldUntil:0,droneUntil:0,droneFire:0,stunUntil:0,meteor:null,walk:new THREE.Vector3(),walkUntil:0,
   base:'gun',stealthUntil:0,revealUntil:0,lastSeen:null,path:null,pi:0,navT:0,strafeDir:1,strafeUntil:0,stuckT:0,stuckPos:new THREE.Vector3(),goalKey:'',
   vest:0,helm:0,flash:0,smoke:0,blindUntil:0,ammo:null,nadeT:0};}
@@ -959,6 +964,12 @@ function makeAvatar(col,name){
   return{g,body,ice,glow,hb,fg,sh,tag};
 }
 function dropAvatar(e){if(!e.model)return;scene.remove(e.model.g);scene.remove(e.model.hb);e.model=null;}
+function dropSpot(e){if(!e.spot)return;scene.remove(e.spot);scene.remove(e.spot.target);if(e.lens)e.model?.g.remove(e.lens);e.spot=null;e.lens=null;}
+function addSpot(e){
+  const L=new THREE.SpotLight(0xfff2d0,0,95,0.42,0.5,1.3);scene.add(L);scene.add(L.target);e.spot=L;
+  if(e.model){const ln=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xfff2c0,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));ln.scale.set(2.6,2.6,1);ln.position.set(0,1.05,-0.6);ln.visible=false;e.model.g.add(ln);e.lens=ln;}
+}
+function toggleTorch(){if(!running||!player.alive||!player.torch)return;player.torchOn=!player.torchOn;tone(player.torchOn?1400:900,player.torchOn?1400:900,.04,'square',.06);}
 function makeDrone(col){
   const g=new THREE.Group();
   const dark=new THREE.MeshLambertMaterial({color:0x2b3038}),li=new THREE.MeshBasicMaterial({color:col});
@@ -1323,13 +1334,14 @@ const PU={
   smoke:{name:'SMOKE',color:0x9aa3ad,icon:'💨'},
   nova:{name:'SUPERNOVA',color:0xffb020,icon:'🌟'},
   poison:{name:'POISON SHOOTER',color:0x5dff3a,icon:'☣'},
-  nvg:{name:'NIGHT VISION',color:0x39ff88,icon:'🥽'}
+  nvg:{name:'NIGHT VISION',color:0x39ff88,icon:'🥽'},
+  torch:{name:'FLASHLIGHT',color:0xfff1a8,icon:'🔦'}
 };
 const PU_KEYS=Object.keys(PU);
 const GEAR=['vest','helmet','flash','smoke'];
 const NORMAL_PU=['bomb','slash','slow','freeze','drone','mega','shield','heal','stealth',...GEAR];
-const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&k!=='nvg');
-const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:1.6,shield:.35,slash:.3,slow:.3,freeze:.3,drone:.3,mega:.3,stealth:.4};
+const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&k!=='nvg'&&k!=='torch');
+const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,torch:1.6,shield:.35,slash:.3,slow:.3,freeze:.3,drone:.3,mega:.3,stealth:.4};
 const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:.7,shield:1,meteor:.8,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9};
 function pickType(){const dm=mapKey==='dm',ks=dm?Object.keys(DM_W):mode==='normal'?NORMAL_PU:SUPER_PU,Wt=dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
@@ -1386,12 +1398,13 @@ function applyPU(e,k){
   else if(k==='heal'){e.hp=Math.min(100,e.hp+35);burst(eye(e),0x4dff88,20);}
   else if(k==='nova'){supernova(e.pos.clone(),e);}
   else if(k==='nvg'){e.nvgUntil=now+30;}
+  else if(k==='torch'){e.torch=true;e.torchOn=true;}
   if(!me)return;
   const nm=near?near.name:'';
   const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',slash:'⚔ SWORD (until replaced)',slow:'🐌 ENEMIES SLOWED · 5s',freeze:'❄ ENEMIES FROZEN · 3s',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode==='normal'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER ON '+nm,lightning:'🌩 LIGHTNING STRIKES '+nm,heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
-    flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · 30s'}[k];
+    flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · 30s',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
   toast(msg,'#7dffb0');SFX.pick();
 }
 // an effect on another fighter: applied directly if you control it, otherwise sent to whoever does
@@ -1830,6 +1843,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;
   if(e.code==='KeyG'&&running&&nearWpn&&!over)requestSwap(nearWpn);
   if(e.code==='Digit1'||e.code==='KeyQ')playerThrow('flash');
   if(e.code==='Digit2'||e.code==='KeyR')playerThrow('smoke');
+  if(e.code==='KeyL')toggleTorch();
   if(e.code==='Space')e.preventDefault();});
 const jb=$('jump'),sb=$('swap');
 jb.addEventListener('pointerdown',e=>{e.preventDefault();jumpHeld=true;jb.classList.add('on');try{jb.setPointerCapture(e.pointerId);}catch(_){}});
@@ -1837,6 +1851,7 @@ const endJump=()=>{jumpHeld=false;jb.classList.remove('on');};
 jb.addEventListener('pointerup',endJump);jb.addEventListener('pointercancel',endJump);
 $('gFlash').addEventListener('pointerdown',e=>{e.preventDefault();playerThrow('flash');});
 $('gSmoke').addEventListener('pointerdown',e=>{e.preventDefault();playerThrow('smoke');});
+$('gTorch').addEventListener('pointerdown',e=>{e.preventDefault();toggleTorch();});
 sb.addEventListener('pointerdown',e=>{e.preventDefault();if(running&&nearWpn&&!over)requestSwap(nearWpn);});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;stopFire();endJump();});
@@ -1855,6 +1870,7 @@ function chips(e){
   if(now<e.blindUntil)a.push('😵 '+s(e.blindUntil));
   if(now<e.burnUntil)a.push('🔥 '+s(e.burnUntil));
   if(now<(e.nvgUntil||0))a.push('🥽 '+s(e.nvgUntil));
+  if(e.torch)a.push(e.torchOn?'🔦 ON':'🔦 OFF');
   if(now<e.stealthUntil)a.push('👻 '+s(e.stealthUntil));
   if(now<e.noCdUntil)a.push('⚡ '+s(e.noCdUntil));
   if(e.weapon==='bomb')a.push('💣 '+s(e.weaponUntil));
@@ -1894,6 +1910,8 @@ function updateHUD(){
   // grenade buttons
   const nb=(id,n)=>{const b=$(id);b.style.display=mode==='normal'&&isTouch&&n>0&&!over?'flex':'none';const t='×'+n;if(b.lastChild.textContent!==t)b.lastChild.textContent=t;};
   nb('gFlash',player.flash);nb('gSmoke',player.smoke);
+  {const tb=$('gTorch'),show=isTouch&&player.torch&&player.alive&&!over;tb.style.display=show?'flex':'none';
+   if(show){tb.classList.toggle('off',!player.torchOn);const t=player.torchOn?'ON':'OFF';if(tb.lastChild.textContent!==t)tb.lastChild.textContent=t;}}
   // flashbang whiteout and being inside smoke
   const bl=player.blindUntil-now;$('flashv').style.opacity=bl>0?Math.min(1,bl/1.2):0;
   let inSmoke=0;for(const sm of smokes){const d=camera.position.distanceTo(sm.p);if(d<sm.r)inSmoke=Math.max(inSmoke,Math.min(1,(sm.r-d)/4));}
@@ -1962,7 +1980,7 @@ const spawnList=()=>mapSpawns||SPAWNS;
 let soloBots=1,specTarget=null,matchSeed=0;
 // roster: [{id,name,isAI}] in slot order; myId is which one is you
 function buildRoster(roster,myId){
-  for(const e of ents)if(e!==player)dropAvatar(e);
+  for(const e of ents){dropSpot(e);if(e!==player)dropAvatar(e);}
   for(const [e,d] of drones)scene.remove(d);drones.clear();
   ents=[];bots=[];
   roster.forEach((r,i)=>{
@@ -1972,6 +1990,7 @@ function buildRoster(roster,myId){
     const SP=spawnList(),[sx,sz]=SP[i%SP.length];
     e.pos.set(sx,HY+0.01,sz);e.yaw=Math.atan2(-(W/2-sx),-(W/2-sz));e.pitch=e===player?0.15:0;e.think=1.2+i*0.2;
     if(e!==player)e.model=makeAvatar(e.color,e.name);
+    if(MAPS[mapKey].dark)addSpot(e);
     ents.push(e);if(r.isAI)bots.push(e);
   });
   player.name='YOU';
@@ -2006,7 +2025,7 @@ function showHud(){
   fb.style.display='flex';if(isTouch)joy.style.display='block';
   jb.style.display=mode==='normal'&&isTouch?'flex':'none';
   $('hintMain').textContent=mode==='super'?'Tap to zoom · Drag to look':'Drag to look · Walk over guns to swap';
-  $('hintPc').textContent=mode==='super'?'WASD walk · Hold Space/F to fire · E zooms at crosshair':'WASD walk · Space jump · Hold F to fire · G swap · 1 flashbang · 2 smoke';
+  $('hintPc').textContent=mode==='super'?'WASD walk · Hold Space/F to fire · E zooms at crosshair':(mapKey==='dm'?'WASD walk · Space jump · Hold F to fire · G swap · 1 flashbang · 2 smoke · L flashlight':'WASD walk · Space jump · Hold F to fire · G swap · 1 flashbang · 2 smoke');
   $('hintPc').style.display=finePtr?'':'none';
 }
 function startGame(){
@@ -2020,7 +2039,7 @@ function startGame(){
 function showEliminated(){
   if(over)return;
   $('elim').style.display='block';
-  fb.style.display='none';joy.style.display='none';jb.style.display='none';sb.style.display='none';$('gFlash').style.display='none';$('gSmoke').style.display='none';
+  fb.style.display='none';joy.style.display='none';jb.style.display='none';sb.style.display='none';$('gFlash').style.display='none';$('gSmoke').style.display='none';$('gTorch').style.display='none';
   for(const id of ['cross','cd','hint'])$(id).style.display='none';
 }
 function endGame(win,winner){
@@ -2033,7 +2052,7 @@ function endGame(win,winner){
     $('endSub').textContent=win?(alive>2?'Last one standing out of '+alive+' after '+time+', with '+player.kills+' elimination'+(player.kills===1?'':'s')+'.':'You took down '+(ents.find(e=>e!==player)||{}).name+' in '+time+' with '+Math.ceil(player.hp)+' HP left.')
       :(winner?winner.name+' won after '+time:ents.some(e=>e.alive)?'You were eliminated'+(player.lastSrc&&player.lastSrc!==player?' by '+player.lastSrc.name:'')+' after '+time:'Nobody survived after '+time)+'. You got '+player.kills+' elimination'+(player.kills===1?'':'s')+'.';
     $('againBtn').textContent=net?'BACK TO LOBBY':'PLAY AGAIN';$('menuBtn').textContent=net?'LEAVE ROOM':'CHANGE MODE';
-    $('end').classList.remove('hidden');fb.style.display='none';joy.style.display='none';jb.style.display='none';sb.style.display='none';$('gFlash').style.display='none';$('gSmoke').style.display='none';$('flashv').style.opacity=0;$('smokev').style.opacity=0;$('elim').style.display='none';
+    $('end').classList.remove('hidden');fb.style.display='none';joy.style.display='none';jb.style.display='none';sb.style.display='none';$('gFlash').style.display='none';$('gSmoke').style.display='none';$('gTorch').style.display='none';$('flashv').style.opacity=0;$('smokev').style.opacity=0;$('elim').style.display='none';
   },900);
 }
 function hideHud(){for(const id of ['bars','cross','cd','hint','zone','edge','elim'])$(id).style.display='none';zoneMesh.visible=false;}
@@ -2146,6 +2165,16 @@ function render(dt){
   vmKick*=Math.exp(-14*dt);swing=Math.max(0,swing-dt*5);
   const bob=player.bob||0;vm.position.z=-0.85+vmKick;vm.rotation.x=vmKick*2;vm.position.y=-0.4+Math.abs(Math.sin(bob*0.55))*0.03;vm.position.x=0.42+Math.sin(bob*0.275)*0.02;
   vmSword.rotation.z=swing>0?(swing*2.4-1.2):0;vmSword.rotation.y=swing*0.6;
+  // flashlights
+  for(const e of ents){
+    const L=e.spot;if(!L)continue;
+    const on=running&&e.alive&&e.torch&&e.torchOn&&!(e!==player&&hidden(e));
+    L.intensity=on?2.8:0;if(!on)continue;
+    const f=fwd(e.yaw,e.pitch);
+    if(e===player){L.position.copy(camera.position).addScaledVector(f,0.4);L.position.y-=0.25;}
+    else L.position.set(e.pos.x,e.pos.y+1,e.pos.z).addScaledVector(f,0.6);
+    L.target.position.copy(L.position).addScaledVector(f,10);
+  }
   // night vision (Deathmatch): green-tinted, brighter view where other fighters glow
   const nv=running&&!!mapCfg().dark&&player.alive&&now<(player.nvgUntil||0);
   if(mapCfg().dark){hemi.intensity=nv?0.9:0.05;scene.fog.far=nv?320:170;}
@@ -2154,6 +2183,7 @@ function render(dt){
   for(const e of ents){
     const m=e.model;if(!m)continue;
     m.body.emissive.setHex(nv?0x2bd96a:0);
+    if(e.lens)e.lens.visible=e.alive&&e.torch&&e.torchOn&&!hidden(e);
     m.g.position.copy(e.pos);m.g.rotation.y=e.yaw;
     const fz=now<e.frozenUntil;m.ice.visible=fz;m.sh.visible=now<e.shieldUntil;
     m.body.color.set(fz?0x9fdcf0:now<e.slowUntil?0x5b3a8a:now<e.burnUntil?0x6a2a10:0x2a2e36);
@@ -2333,10 +2363,10 @@ function leaveRoom(silent){
     if(n.isHost)n.R.remove();else{n.R.child('players/'+n.me).remove();n.R.child('st/'+n.me).remove();}}catch(e){}
 }
 // ---- syncing fighters ----
-const FL={stealth:1,shield:2,frozen:4,slow:8,drone:16,burn:32,dash:64,blind:128};
+const FL={stealth:1,shield:2,frozen:4,slow:8,drone:16,burn:32,dash:64,blind:128,torch:256};
 function packState(e){
   let f=0;if(hidden(e))f|=FL.stealth;if(now<e.shieldUntil)f|=FL.shield;if(now<e.frozenUntil)f|=FL.frozen;if(now<e.slowUntil)f|=FL.slow;
-  if(now<e.droneUntil)f|=FL.drone;if(now<e.burnUntil)f|=FL.burn;if(e.dashT>0)f|=FL.dash;if(now<e.blindUntil)f|=FL.blind;
+  if(now<e.droneUntil)f|=FL.drone;if(now<e.burnUntil)f|=FL.burn;if(e.dashT>0)f|=FL.dash;if(now<e.blindUntil)f|=FL.blind;if(e.torch&&e.torchOn)f|=FL.torch;
   return{p:v3a(e.pos),v:v3a(e.vel),y:+e.yaw.toFixed(3),pt:+e.pitch.toFixed(3),h:+e.hp.toFixed(1),a:[Math.round(e.vest),Math.round(e.helm)],w:e.weapon,b:e.base,f,al:e.alive?1:0,k:e.kills};
 }
 function applyNetState(id,v){
@@ -2346,7 +2376,7 @@ function applyNetState(id,v){
   e.yawT=v.y;e.pitch=v.pt;e.hp=v.h;e.vest=v.a[0];e.helm=v.a[1];e.weapon=v.w;e.base=v.b;e.kills=v.k||0;
   const f=v.f,u=t=>t?now+0.6:0;
   e.stealthUntil=u(f&FL.stealth);e.revealUntil=0;e.shieldUntil=u(f&FL.shield);e.frozenUntil=u(f&FL.frozen);e.slowUntil=u(f&FL.slow);
-  e.netDrone=!!(f&FL.drone);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);
+  e.netDrone=!!(f&FL.drone);e.torch=e.torchOn=!!(f&FL.torch);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);
   if(!v.al&&e.alive){e.alive=false;checkEnd();}
 }
 // smooth other players' movement between updates
