@@ -10,6 +10,14 @@ Open `index.html` in a modern browser. It works with touch on a phone or tablet 
 
 To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/ (root)`, and save. The game will be served at `https://aenexyz.github.io/CityBlock-Mayhem/`.
 
+## Match rules
+
+Pick the rules on the start screen, or the host picks them in the online lobby:
+- **Shrinking zone:** a purple wall closes in and hurts anyone outside it. No respawns; the last one standing wins.
+- **Time limit (3, 5 or 10 minutes):** no zone, and you respawn 3 seconds after being eliminated, with 2 seconds of spawn protection at the spawn point furthest from everyone. Most eliminations when the clock runs out wins, and a tie is a draw. A scoreboard of eliminations (K) and deaths (D) sits on the right. Tap it to collapse it into a small "🏆 #1 · 3 K" pill and tap again to open it. It starts collapsed on phones and remembers your choice.
+
+There are no health bars over other fighters in either rule; only their name tags show.
+
 ## Maps
 
 | Map | Modes | What it's like |
@@ -57,7 +65,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
   - **💨 Smoke grenade** (carry up to 3): a cloud lasting about 12 seconds that blocks sight, including the AI's and drones'.
 
 ### In both modes
-- **Shrinking zone:** a purple wall closes in over five stages. You take damage while you're outside it.
+- **Shrinking zone (zone matches):** a purple wall closes in over five stages. You take damage while you're outside it.
 - **Building physics:**
   - A floor that has lost most of its blocks gives way, and everything above it falls.
   - Anything no longer connected to the ground falls too.
