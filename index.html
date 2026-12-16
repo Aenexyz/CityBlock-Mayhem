@@ -772,8 +772,21 @@ const sphereGeo=new THREE.SphereGeometry(1,20,14);
 let AC=null,noiseB=null,master=null,bus=null,revIn=null,amb=null,muted=false;
 try{muted=localStorage.getItem('cbm_mute')==='1';}catch(_){}
 function makeIR(sec,decay){const r=AC.sampleRate,len=(r*sec)|0,b=AC.createBuffer(2,len,r);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay);}return b;}
+const SILENT_WAV='data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+let silentEl=null;
+// Phones only allow sound after a real tap, and iPhones mute web audio when the silent switch is on
+// unless something is "playing". This runs on every tap/click/key until sound is running.
+function unlockAudio(){
+  if(!AC)return;
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback';}catch(_){}
+  if(AC.state!=='running')AC.resume().catch(()=>{});
+  try{const b=AC.createBuffer(1,1,22050),src=AC.createBufferSource();src.buffer=b;src.connect(AC.destination);src.start(0);}catch(_){}
+  if(!silentEl){try{silentEl=new Audio(SILENT_WAV);silentEl.loop=true;silentEl.setAttribute('playsinline','');}catch(_){}}
+  if(silentEl&&silentEl.paused)silentEl.play().catch(()=>{});
+}
+for(const ev of ['touchend','click','keydown','pointerup'])addEventListener(ev,()=>{if(!AC)initAudio();else if(AC.state!=='running'||(silentEl&&silentEl.paused))unlockAudio();},true);
 function initAudio(){
-  if(AC){if(AC.state==='suspended')AC.resume();return;}
+  if(AC){unlockAudio();return;}
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();
     const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=12;comp.ratio.value=5;comp.connect(AC.destination);
@@ -782,13 +795,62 @@ function initAudio(){
     const rev=AC.createConvolver();rev.buffer=makeIR(1.9,2.6);revIn=AC.createGain();revIn.gain.value=0.12;revIn.connect(rev);rev.connect(master);
     noiseB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   }catch(e){AC=null;}
+  unlockAudio();
+  if(AC){warming=true;try{for(const k of ['gun','ak47','sniper','bazooka','bomb','poison','drone'])SFX.gun(k,player);SFX.boom(1,null);SFX.step(1);SFX.hit();SFX.hurt();SFX.pick();SFX.kill();SFX.jump();}catch(_){}warming=false;}
 }
 function route(n,o){
   if(o&&o.pan&&AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,o.pan));n.connect(p);n=p;}
   n.connect(bus);if(!(o&&o.dry))n.connect(revIn);
 }
-function tone(f0,f1,dur,type,vol,o){if(!AC||vol<=0.001)return;const t=AC.currentTime+((o&&o.delay)||0),osc=AC.createOscillator(),g=AC.createGain();osc.type=type;osc.frequency.setValueAtTime(f0,t);osc.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);g.gain.setValueAtTime(0.0001,AC.currentTime);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);osc.connect(g);route(g,o);osc.start(t);osc.stop(t+dur+.02);}
-function noise(dur,vol,f0,type,f1,o){if(!AC||vol<=0.001)return;const t=AC.currentTime+((o&&o.delay)||0),src=AC.createBufferSource();src.buffer=noiseB;src.loop=true;src.playbackRate.value=0.8+Math.random()*0.4;const f=AC.createBiquadFilter();f.type=type;f.frequency.setValueAtTime(f0,t);if(f1)f.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=AC.createGain();g.gain.setValueAtTime(0.0001,AC.currentTime);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);src.connect(f);f.connect(g);route(g,o);src.start(t,Math.random()*0.5);src.stop(t+dur+.02);}
+// Each distinct sound is rendered once into a small buffer (envelope baked in) and then just played back.
+// Playing a finished buffer can't be thrown off by audio-clock lag on phones or Bluetooth, which used to
+// leave sounds faded out before they were heard.
+const sndCache=new Map(),BAKE_SR=24000;
+const qf=f=>Math.round(Math.exp(Math.round(Math.log(Math.max(1,f))*24)/24));
+function bake(key,dur,build){
+  let c=sndCache.get(key);if(c)return c;
+  if(sndCache.size>400)sndCache.delete(sndCache.keys().next().value);
+  let p=null;
+  try{
+    const off=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,Math.ceil(BAKE_SR*(dur+0.08)),BAKE_SR);
+    build(off,off.destination);
+    const r=off.startRendering();
+    p=(r&&r.then?r:new Promise(res=>{off.oncomplete=e=>res(e.renderedBuffer);})).then(buf=>{sndCache.set(key,buf);return buf;}).catch(()=>null);
+  }catch(e){p=Promise.resolve(null);}
+  sndCache.set(key,p);return p;
+}
+let warming=false; // while true, sounds are only prepared, not played
+function playBuf(b,vol,o){
+  if(warming)return;
+  const go=buf=>{
+    if(!buf||!AC)return;
+    const src=AC.createBufferSource();src.buffer=buf;src.playbackRate.value=(o&&o.rate)||1;
+    const g=AC.createGain();g.gain.value=vol;src.connect(g);route(g,o);src.start();
+  };
+  const run=buf=>{const d=(o&&o.delay)||0;if(d>0)setTimeout(()=>go(buf),d*1000);else go(buf);};
+  if(b instanceof AudioBuffer)run(b);else if(b&&b.then)b.then(run);
+}
+function tone(f0,f1,dur,type,vol,o){
+  if(!AC||vol<=0.001)return;
+  const F0=qf(f0),F1=qf(f1);
+  playBuf(bake('t'+F0+'|'+F1+'|'+dur+'|'+type,dur,(c,d)=>{
+    const osc=c.createOscillator(),g=c.createGain();osc.type=type;
+    osc.frequency.setValueAtTime(F0,0);osc.frequency.exponentialRampToValueAtTime(Math.max(1,F1),dur);
+    g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(1,0.004);g.gain.exponentialRampToValueAtTime(0.0001,dur);
+    osc.connect(g);g.connect(d);osc.start(0);osc.stop(dur+0.02);
+  }),vol,o);
+}
+function noise(dur,vol,f0,type,f1,o){
+  if(!AC||vol<=0.001)return;
+  const F0=qf(f0),F1=f1?qf(f1):0,variant=(Math.random()*3)|0;
+  playBuf(bake('n'+dur+'|'+F0+'|'+type+'|'+F1+'|'+variant,dur,(c,d)=>{
+    const len=Math.ceil(BAKE_SR*(dur+0.05)),nb=c.createBuffer(1,len,BAKE_SR),ch=nb.getChannelData(0);for(let i=0;i<len;i++)ch[i]=Math.random()*2-1;
+    const src=c.createBufferSource();src.buffer=nb;
+    const f=c.createBiquadFilter();f.type=type;f.frequency.setValueAtTime(Math.min(F0,BAKE_SR/2-200),0);if(F1)f.frequency.exponentialRampToValueAtTime(Math.min(F1,BAKE_SR/2-200),dur);
+    const g=c.createGain();g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(1,0.004);g.gain.exponentialRampToValueAtTime(0.0001,dur);
+    src.connect(f);f.connect(g);g.connect(d);src.start(0);
+  }),vol,{...(o||{}),rate:0.9+Math.random()*0.2});
+}
 // loudness and left/right position of a sound at point p, heard from the camera
 function at(p){
   if(!p)return{v:1,pan:0};
@@ -801,13 +863,13 @@ const SFX={
   // weapons: e is the fighter firing (you hear your own at full volume, centered)
   gun(kind,e){
     const s=e===player?{v:1,pan:0}:at(e.pos),v=s.v,o={pan:s.pan};if(v<0.01)return;
-    if(kind==='ak47'){noise(.06,.3*v,3200,'bandpass',900,o);tone(340,110,.05,'square',.06*v,o);noise(.03,.14*v,6500,'highpass',0,o);}
+    if(kind==='ak47'){noise(.07,.42*v,3200,'bandpass',900,o);tone(340,110,.05,'square',.06*v,o);noise(.03,.14*v,6500,'highpass',0,o);}
     else if(kind==='sniper'){noise(.55,.55*v,2600,'lowpass',110,o);tone(900,55,.35,'sawtooth',.13*v,o);noise(.05,.4*v,7000,'highpass',0,o);noise(.4,.08*v,1200,'bandpass',300,{...o,delay:.18});}
     else if(kind==='bazooka'){noise(.6,.4*v,300,'bandpass',1700,o);tone(110,45,.3,'sine',.25*v,o);}
     else if(kind==='poison'){tone(420,140,.18,'sine',.2*v,o);tone(260,560,.12,'triangle',.07*v,{...o,delay:.06});noise(.2,.08*v,900,'bandpass',400,o);}
-    else if(kind==='drone'){tone(1500,700,.06,'square',.035*v,o);}
+    else if(kind==='drone'){tone(1500,700,.06,'square',.06*v,o);}
     else if(kind==='bomb'){tone(240,80,.22,'sawtooth',.1*v,o);noise(.15,.1*v,600,'lowpass',200,o);}
-    else{noise(.09,.26*v,2200,'bandpass',600,o);tone(260,70,.09,'square',.07*v,o);}
+    else{noise(.1,.45*v,2200,'bandpass',600,o);tone(260,70,.1,'square',.12*v,o);}
   },
   shoot:v=>tone(950,320,.07,'square',.05*v),
   bomb:v=>tone(240,80,.22,'sawtooth',.1*v),
@@ -843,7 +905,7 @@ const SFX={
 function startAmb(){
   stopAmb();if(!AC)return;
   revIn.gain.value=mapKey==='tunnels'?0.36:mapKey==='dm'?0.3:0.12;
-  const g=AC.createGain();g.gain.value=0.0001;g.connect(master);g.gain.exponentialRampToValueAtTime(1,AC.currentTime+2);
+  const g=AC.createGain();g.gain.value=0.0001;g.connect(master);g.gain.setValueAtTime(0.0001,AC.currentTime+0.03);g.gain.exponentialRampToValueAtTime(1,AC.currentTime+2);
   const nodes=[];
   const nsrc=AC.createBufferSource();nsrc.buffer=noiseB;nsrc.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';
   const ng=AC.createGain();nsrc.connect(f);f.connect(ng);ng.connect(g);nsrc.start();nodes.push(nsrc);
@@ -2111,13 +2173,14 @@ function showHud(){
   $('hintPc').textContent=mode==='super'?'WASD walk · Space/F also fire · E zooms at crosshair':(mapKey==='dm'?'WASD walk · Space jump · G swap · 1 flashbang · 2 smoke · L flashlight':'WASD walk · Space jump · G swap · 1 flashbang · 2 smoke');
   $('hintPc').style.display=finePtr?'':'none';
 }
+function checkSound(){setTimeout(()=>{if(!muted&&(!AC||AC.state!=='running'))toast('🔇 Sound is blocked · tap 🔊 to turn it on','#ffffff');},1800);}
 function startGame(){
   initAudio();if(AC&&AC.state==='suspended')AC.resume();
   if(net)leaveRoom();
   const roster=[{id:'p0',name:'YOU'}];
   for(let i=1;i<=soloBots;i++)roster.push({id:'b'+i,name:soloBots>1?'AI-'+i:'AI',isAI:true});
   resetGame((Math.random()*1e9)|0,roster,'p0');running=true;showHud();
-  SFX.start();startAmb();
+  SFX.start();startAmb();checkSound();
   toast(soloBots>1?'FREE-FOR-ALL · LAST ONE STANDING WINS':(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
 }
 function showEliminated(){
@@ -2443,7 +2506,7 @@ function startNetMatch(m){
   // only the host keeps its city randomness for power-ups; everyone else waits for the host's world
   if(!net.isHost)for(const pu of pus){pu.active=false;pu.g.visible=false;}
   running=true;showHud();
-  SFX.start();startAmb();
+  SFX.start();startAmb();checkSound();
   toast('FREE-FOR-ALL · '+ents.length+' FIGHTERS · LAST ONE STANDING WINS','#fff');
 }
 function hostStart(){
@@ -2576,13 +2639,13 @@ $('lobDiff').addEventListener('click',e=>{const b=e.target.closest('button');if(
 addEventListener('beforeunload',()=>{if(net)leaveRoom(true);});
 $('muteBtn').addEventListener('click',()=>{initAudio();setMuted(!muted);if(!muted)SFX.ui();});
 setMuted(muted);
-document.addEventListener('pointerdown',e=>{if(e.target.closest('.overlay button, .overlay summary')){initAudio();SFX.ui();}},true);
+document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay button, .overlay summary'))SFX.ui();},true);
 
 // boot: build a city behind the title screen
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
