@@ -10,6 +10,14 @@ Open `index.html` in a modern browser. It works with touch on a phone or tablet 
 
 To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/ (root)`, and save. The game will be served at `https://aenexyz.github.io/CityBlock-Mayhem/`.
 
+## Maps
+
+| Map | Modes | What it's like |
+|---|---|---|
+| **City** | Both | Tall breakable blocks under open sky, with streets between them. |
+| **Tunnels** | Both | Walled pathways traced from the Tunnels floor plan: B site, CT spawn, A site, the tunnel, upper tunnel, the bridge, underpass, main corridor and T spawn, with breakable crates for cover. The walls can't be destroyed and reach the 30m ceiling, and zoom distance and jump height are halved. |
+| **Deathmatch** | Normal only | A dark warehouse with a low roof, concrete walls with doorways, pillars and crates. It's lit by about a dozen lamps placed differently each match. It has twice as many guns as the other maps (snipers, AK-47s, bazookas), bombs and grenades come up most often, and 🥽 night vision goggles let you see in the dark and make other fighters glow for 30s. |
+
 ## Solo and online
 
 - **Solo:** pick 1 to 4 AI opponents. With more than one it's a free-for-all.

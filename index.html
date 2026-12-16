@@ -143,6 +143,7 @@ details.legend[open] summary::after{content:' ▴'}
 .modes button.sel span{color:#33456a}
 .pu i{font-style:normal;font-size:11px;font-weight:700;color:#ffcf6a}
 .go.alt{background:#ffffff1a;box-shadow:none;font-size:16px;padding:12px 28px;margin-left:8px}
+.diff button.off,.modes button.off{opacity:.35;pointer-events:none}
 .diff .lbl{align-self:center;font-size:14px;font-weight:700;color:#c9d8f2;margin-right:4px}
 .fld{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700;color:#c9d8f2;margin-top:18px;width:min(320px,90vw);text-align:left}
 .overlay input{font:inherit;font-size:18px;font-weight:700;padding:10px 14px;border-radius:12px;border:2px solid #ffffff55;background:#ffffff14;color:#fff;min-height:44px;-webkit-user-select:text;user-select:text}
@@ -187,6 +188,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
     <div class="pu"><b style="color:#9cff57">🛸 Drone</b>Auto-shoots your opponent every 1s at short range. 15s, or permanent in Normal</div>
     <div class="pu"><b style="color:#ff7a3c">☄ Meteor shower</b>20 meteors rain around your opponent for 5s <i>SuperHuman only</i></div>
     <div class="pu"><b style="color:#fff35c">🌩 Lightning</b>Strikes your opponent, slams them down, no zoom for 5s <i>SuperHuman only</i></div>
+    <div class="pu"><b style="color:#39ff88">🥽 Night vision</b>See in the dark for 30s, and other fighters glow <i>Deathmatch only</i></div>
     <div class="pu"><b style="color:#8ec5ff">🦺 Kevlar vest · ⛑ Helmet</b>Armor (+50 and +25) that soaks up most of the damage you take <i>Normal only</i></div>
     <div class="pu"><b style="color:#ffffff">💥 Flashbang · 💨 Smoke</b>Throwables. Flash blinds anyone looking at it, smoke blocks sight for 12s <i>Normal only</i></div>
     <div class="pu"><b style="color:#ffd166">🔫 Ground weapons</b>AK-47, Sniper (hold to scope, release to fire), Bazooka (5 rockets). Swap with your gun <i>Normal only</i></div>
@@ -197,6 +199,8 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   </div>
   </details>
   <div class="diff" id="diff"><button data-d="easy">Easy AI</button><button data-d="normal" class="sel">Normal AI</button><button data-d="hard">Hard AI</button></div>
+  <div class="diff" id="maps"><span class="lbl">Map</span><button data-k="city" class="sel">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button></div>
+  <p id="mapDesc" class="olst"></p>
   <div class="diff" id="botsSolo"><span class="lbl">AI opponents</span><button data-n="1" class="sel">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
   <div><button class="go" id="goBtn">PLAY SOLO</button><button class="go alt" id="onlineBtn">PLAY ONLINE</button></div>
 </div>
@@ -215,6 +219,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <p class="olst" id="lobInfo"></p>
   <div id="lobList" class="loblist"></div>
   <div id="hostCtl">
+    <div class="diff" id="lobMap"><button data-k="city">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button></div>
     <div class="diff" id="lobMode"><button data-m="super">SuperHuman</button><button data-m="normal">Normal</button></div>
     <div class="diff" id="lobBots"><span class="lbl">AI bots</span><button data-n="0">0</button><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div>
     <div class="diff" id="lobDiff"><button data-d="easy">Easy AI</button><button data-d="normal">Normal AI</button><button data-d="hard">Hard AI</button></div>
@@ -254,21 +259,23 @@ scene.fog=new THREE.Fog(HORIZON,160,700);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.05,2200);
 camera.rotation.order='YXZ';
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(0xe6f2ff,0x6d655c,0.85));
+const hemi=new THREE.HemisphereLight(0xe6f2ff,0x6d655c,0.85);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d8,0.8);sun.position.set(0.55,1,0.3);scene.add(sun);
 const flash=new THREE.PointLight(0xffa040,0,90,2);scene.add(flash);
 
 // sky dome
+let sky;
 {
   const g=new THREE.SphereGeometry(1400,24,14),pos=g.attributes.position,cols=[];
   const lo=new THREE.Color(HORIZON),hi=new THREE.Color(0x3d7fd6),c=new THREE.Color();
   for(let i=0;i<pos.count;i++){const y=Math.max(0,pos.getY(i)/1400);c.copy(lo).lerp(hi,Math.pow(y,0.6));cols.push(c.r,c.g,c.b);}
   g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
-  const sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));
+  sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));
   sky.position.set(W/2,0,W/2);scene.add(sky);
 }
 
 // ground
+let groundMesh;
 function groundTex(){
   const N=2048,k=N/W,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');
   g.fillStyle='#454950';g.fillRect(0,0,N,N);
@@ -282,9 +289,20 @@ function groundTex(){
     for(let t=0;t<W;t+=9){g.fillRect((m-0.3)*k,t*k,0.6*k,4.5*k);g.fillRect(t*k,(m-0.3)*k,4.5*k,0.6*k);}}
   const tex=new THREE.CanvasTexture(c);tex.anisotropy=renderer.capabilities.getMaxAnisotropy();return tex;
 }
+const cityGroundTex=groundTex();
+// concrete floor for the Tunnels and Deathmatch maps
+function floorTex(dark){
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  g.fillStyle=dark?'#3a3d42':'#8f8b84';g.fillRect(0,0,128,128);
+  for(let i=0;i<500;i++){g.fillStyle=`rgba(${dark?255:0},${dark?255:0},${dark?255:0},${Math.random()*0.05})`;g.fillRect(Math.random()*128,Math.random()*128,2,2);}
+  g.strokeStyle=dark?'#2a2c30':'#77736c';g.lineWidth=3;g.strokeRect(0,0,128,128);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(40,40);t.anisotropy=4;return t;
+}
+const tunnelFloorTex=floorTex(false),dmFloorTex=floorTex(true);
 {
-  const gm=new THREE.Mesh(new THREE.PlaneGeometry(W,W),new THREE.MeshLambertMaterial({map:groundTex()}));
-  gm.rotation.x=-Math.PI/2;gm.position.set(W/2,0,W/2);scene.add(gm);
+  // subdivided so lamps light the floor in the dark Deathmatch map
+  groundMesh=new THREE.Mesh(new THREE.PlaneGeometry(W,W,80,80),new THREE.MeshLambertMaterial({map:cityGroundTex}));
+  groundMesh.rotation.x=-Math.PI/2;groundMesh.position.set(W/2,0,W/2);scene.add(groundMesh);
   const outer=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshLambertMaterial({color:0x3b3f45}));
   outer.rotation.x=-Math.PI/2;outer.position.set(W/2,-0.05,W/2);scene.add(outer);
   // the arena cube
@@ -333,6 +351,140 @@ function genCity(seed){
     }
   }
 }
+// ================= MAPS =================
+// City (the original), Tunnels (traced from the floor plan) and Deathmatch (dark warehouse, Normal Mode only)
+let mapKey='city';
+const MAPS={
+  city:{name:'City',ceil:W,dash:60,jump:17},
+  tunnels:{name:'Tunnels',ceil:30,dash:30,jump:12},   // half the zoom distance and jump height; walls reach the 30m ceiling
+  dm:{name:'Deathmatch',ceil:25,dash:60,jump:15,dark:true,normalOnly:true}
+};
+const mapCfg=()=>MAPS[mapKey];
+let CEIL=W,mapSpawns=null,reach=null;
+const hardIds=new Set(); // walls that can't be destroyed
+const mapDecor=new THREE.Group();scene.add(mapDecor);
+function newBid(hex,hard,box){
+  const id=bcol.length;bcol.push(new THREE.Color(hex));
+  if(hard){hardIds.add(id);layerCnt.push(null);bbox.push(null);}
+  else{layerCnt.push(new Uint16Array(NY));bbox.push(box);}
+  return id;
+}
+function put(x,y,z,id){if(x<0||z<0||y<0||x>=NX||z>=NZ||y>=NY)return;const c=I(x,y,z);if(solid[c])return;solid[c]=1;bid[c]=id;if(layerCnt[id])layerCnt[id][y]++;}
+const CRATE_COLS=[0xb98a52,0xa87943,0xc49a62,0x9a6d3c];
+// Tunnels: pathways carved out of solid wall, on a 40x40 grid where each square is 2x2 blocks (10m)
+const TUNNEL_PATHS=[
+  [1,1,8,10],[8,3,15,6],[15,4,26,9],[26,3,31,5],[31,1,38,10],[34,10,38,27],      // B site, CT spawn, A site, A's long side
+  [22,9,25,16],[16,9,18,13],[25,13,30,15],[28,15,33,19],[28,19,30,24],           // ramp, CT down to the tunnel, the right-hand rooms
+  [4,12,18,14],[2,10,4,14],[1,14,5,22],[1,22,9,31],[5,19,13,21],[13,20,17,23],   // tunnel, upper tunnel, tunnels room, the way to the bridge
+  [18,14,20,23],[14,23,30,25],[14,25,17,32],[24,25,30,33],[30,24,34,27],         // underpass, the bridge, main corridor up to A
+  [1,32,30,38],[3,31,6,32]                                                       // T spawn
+];
+const TUNNEL_SPAWNS=[[16,36],[20,6],[4,4],[35,4],[5,27],[27,30],[6,35],[17,7]];
+function genTunnels(seed){
+  const R=mulberry(seed),G2=40,H=6;
+  const open=new Uint8Array(G2*G2);
+  for(const [x0,y0,x1,y1] of TUNNEL_PATHS)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)open[x+y*G2]=1;
+  const wall=newBid(0x6a6f78,true);
+  for(let cz=0;cz<G2;cz++)for(let cx=0;cx<G2;cx++){
+    if(open[cx+cz*G2])continue;
+    for(let dz=0;dz<2;dz++)for(let dx=0;dx<2;dx++)for(let y=0;y<H;y++)put(cx*2+dx,y,cz*2+dz,wall);
+  }
+  // breakable crates in the open rooms (never in corridors or on spawns)
+  const isOpen=(x,y)=>x>=0&&y>=0&&x<G2&&y<G2&&open[x+y*G2];
+  for(let cz=0;cz<G2;cz++)for(let cx=0;cx<G2;cx++){
+    if(!isOpen(cx,cz))continue;
+    let room=true;for(let a=-1;a<=1&&room;a++)for(let b=-1;b<=1;b++)if(!isOpen(cx+a,cz+b)){room=false;break;}
+    if(!room||TUNNEL_SPAWNS.some(([sx,sz])=>Math.abs(sx-cx)<3&&Math.abs(sz-cz)<3))continue;
+    if(R()>0.075)continue;
+    const h=1+(R()<0.45?1:0)+(R()<0.15?1:0),id=newBid(CRATE_COLS[(R()*4)|0],false,[cx*2,cx*2+1,cz*2,cz*2+1]);
+    for(let dz=0;dz<2;dz++)for(let dx=0;dx<2;dx++)for(let y=0;y<h;y++)put(cx*2+dx,y,cz*2+dz,id);
+  }
+  mapSpawns=TUNNEL_SPAWNS.map(([x,z])=>[(x*2+1)*S,(z*2+1)*S]);
+  // bombsite letters painted on the floor
+  for(const [t,x,z] of [['A',33,5],['B',5,6]]){
+    const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+    g.strokeStyle='#ffd166';g.lineWidth=8;g.beginPath();g.arc(64,64,52,0,7);g.stroke();
+    g.font='900 80px Rubik,system-ui,sans-serif';g.fillStyle='#ffd166';g.textAlign='center';g.textBaseline='middle';g.fillText(t,64,68);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(24,24),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:.85,depthWrite:false}));
+    m.rotation.x=-Math.PI/2;m.position.set((x*2+1)*S,0.06,(z*2+1)*S);mapDecor.add(m);
+  }
+  const gh=new THREE.GridHelper(W,80,0xffd166,0xffd166);gh.material.transparent=true;gh.material.opacity=0.12;gh.material.depthWrite=false;gh.position.set(W/2,30,W/2);mapDecor.add(gh);
+}
+// Deathmatch: low roof, concrete walls with doorways, pillars and crates, lit by scattered lamps
+const DM_SPAWNS=[[8,8],[72,72],[72,8],[8,72],[40,8],[40,72],[8,40],[72,40]];
+function genDM(seed){
+  const R=mulberry(seed),ROOF=5;
+  const roof=newBid(0x2b2e34,true),wall=newBid(0x50555d,true);
+  const nearSpawn=(x,z,r)=>DM_SPAWNS.some(([sx,sz])=>Math.abs(sx-x)<=r&&Math.abs(sz-z)<=r);
+  for(let z=0;z<NZ;z++)for(let x=0;x<NX;x++)put(x,ROOF,z,roof);
+  for(let i=0;i<NX;i++)for(let y=0;y<ROOF;y++){put(i,y,0,wall);put(i,y,NZ-1,wall);put(0,y,i,wall);put(NX-1,y,i,wall);}
+  // long walls with a doorway
+  for(let n=0;n<30;n++){
+    const len=5+((R()*12)|0),hz=R()<.5,x0=4+((R()*(NX-8-(hz?len:0)))|0),z0=4+((R()*(NZ-8-(hz?0:len)))|0),gap=1+((R()*(len-3))|0);
+    for(let k=0;k<len;k++){if(k===gap||k===gap+1)continue;const x=hz?x0+k:x0,z=hz?z0:z0+k;if(nearSpawn(x,z,3))continue;for(let y=0;y<ROOF;y++)put(x,y,z,wall);}
+  }
+  // pillars
+  for(let gz=12;gz<NZ-8;gz+=14)for(let gx=12;gx<NX-8;gx+=14){const x=gx+((R()*4)|0)-2,z=gz+((R()*4)|0)-2;if(nearSpawn(x,z,3))continue;for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let y=0;y<ROOF;y++)put(x+a,y,z+b,wall);}
+  // breakable crates and low cover walls
+  for(let n=0;n<90;n++){
+    const x=3+((R()*(NX-6))|0),z=3+((R()*(NZ-6))|0);if(nearSpawn(x,z,2))continue;
+    const w=1+(R()<.5?1:0),d=1+(R()<.5?1:0),h=1+((R()*3)|0),id=newBid(CRATE_COLS[(R()*4)|0],false,[x,x+w-1,z,z+d-1]);
+    for(let a=0;a<w;a++)for(let b=0;b<d;b++)for(let y=0;y<h;y++)put(x+a,y,z+b,id);
+  }
+  for(let n=0;n<18;n++){
+    const len=3+((R()*4)|0),hz=R()<.5,x0=4+((R()*(NX-12))|0),z0=4+((R()*(NZ-12))|0),id=newBid(0x7d8189,false,[x0,x0+(hz?len:0),z0,z0+(hz?0:len)]);
+    for(let k=0;k<len;k++){const x=hz?x0+k:x0,z=hz?z0:z0+k;if(!nearSpawn(x,z,2))put(x,0,z,id);}
+  }
+  mapSpawns=DM_SPAWNS.map(([x,z])=>[(x+.5)*S,(z+.5)*S]);
+  // make sure every spawn can reach every other one: knock a straight passage through anything in the way
+  const fl=new Uint8Array(NX*NZ),q=[DM_SPAWNS[0][0]+NX*DM_SPAWNS[0][1]];fl[q[0]]=1;
+  for(let h=0;h<q.length;h++){const c=q[h],x=c%NX,z=(c/NX)|0;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Z=z+b;if(X<1||Z<1||X>=NX-1||Z>=NZ-1)continue;const n=X+NX*Z;if(fl[n]||solid[I(X,0,Z)])continue;fl[n]=1;q.push(n);}}
+  for(const [sx,sz] of DM_SPAWNS){if(fl[sx+NX*sz])continue;
+    const L=Math.max(Math.abs(40-sx),Math.abs(40-sz));
+    for(let k=0;k<=L;k++){const x=Math.round(sx+(40-sx)*k/L),z=Math.round(sz+(40-sz)*k/L);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let y=0;y<ROOF;y++){const c=I(x+a,y,z+b);if(x+a>0&&z+b>0&&x+a<NX-1&&z+b<NZ-1)solid[c]=0;}}}
+  // lamps hanging from the roof: one light each, scattered differently every match
+  for(let n=0;n<11;n++){
+    let x=0,z=0;for(let t=0;t<30;t++){x=4+((R()*(NX-8))|0);z=4+((R()*(NZ-8))|0);if(!solid[I(x,ROOF-1,z)])break;}
+    const col=[0xffc36b,0xffe2a8,0x8fd8ff,0xff8a5c][(R()*4)|0],px=(x+.5)*S,pz=(z+.5)*S,py=ROOF*S-1.2;
+    const L=new THREE.PointLight(col,2.2,75,1.6);L.position.set(px,py,pz);mapDecor.add(L);
+    const bulb=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.5,1.4),new THREE.MeshBasicMaterial({color:col}));bulb.position.set(px,ROOF*S-0.3,pz);mapDecor.add(bulb);
+    const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:col,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.8}));gl.scale.set(9,9,1);gl.position.set(px,py,pz);mapDecor.add(gl);
+  }
+}
+// floor cells you can actually walk to from the first spawn (used to place items on Tunnels and Deathmatch)
+function computeReach(){
+  if(mapKey==='city'){reach=null;return;}
+  reach=new Uint8Array(NX*NZ);const sp=mapSpawns[0],s0=Math.floor(sp[0]/S)+NX*Math.floor(sp[1]/S),q=[s0];reach[s0]=1;
+  for(let h=0;h<q.length;h++){const c=q[h],x=c%NX,z=(c/NX)|0;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Z=z+b;if(X<0||Z<0||X>=NX||Z>=NZ)continue;const n=X+NX*Z;if(reach[n]||solid[I(X,0,Z)])continue;reach[n]=1;q.push(n);}}
+}
+function floorSpot(y){
+  const p=new THREE.Vector3();
+  for(let t=0;t<200;t++){
+    const x=1+((Math.random()*(NX-2))|0),z=1+((Math.random()*(NZ-2))|0);
+    if(!reach||!reach[x+NX*z]||!reach[x+1+NX*z]||!reach[x-1+NX*z]||!reach[x+NX*(z+1)]||!reach[x+NX*(z-1)])continue;
+    p.set((x+.5)*S,y,(z+.5)*S);
+    if(!zone||Math.hypot(p.x-zone.cx,p.z-zone.cz)<zone.r-10)return p;
+  }
+  return p;
+}
+function genMap(seed){
+  for(const o of [...mapDecor.children]){mapDecor.remove(o);o.geometry&&o.geometry.dispose();}
+  mapSpawns=null;CEIL=mapCfg().ceil;
+  if(mapKey==='city'){genCity(seed);hardIds.clear();}
+  else{
+    solid.fill(0);bid.fill(0);bcol=[new THREE.Color(0xffffff)];layerCnt=[null];bbox=[null];rubbleIds.clear();rubbleCache.clear();hardIds.clear();pendingCells=[];pendingBids.clear();
+    mapKey==='tunnels'?genTunnels(seed):genDM(seed);
+  }
+  computeReach();applyEnv();
+}
+// lighting, sky, floor and block style for the current map
+const NIGHT=0x05070a;
+function applyEnv(){
+  const dark=!!mapCfg().dark;
+  scene.background.set(dark?NIGHT:HORIZON);scene.fog.color.set(dark?NIGHT:HORIZON);scene.fog.near=dark?25:160;scene.fog.far=dark?170:700;
+  hemi.intensity=dark?0.05:0.85;sun.intensity=dark?0:0.8;sky.visible=!dark;
+  groundMesh.material.map=mapKey==='city'?cityGroundTex:dark?dmFloorTex:tunnelFloorTex;groundMesh.material.needsUpdate=true;
+}
 function winTex(){
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
   g.fillStyle='#ffffff';g.fillRect(0,0,64,64);
@@ -347,6 +499,15 @@ function winTex(){
 const sideMat=new THREE.MeshLambertMaterial({map:winTex()});
 const topMat=new THREE.MeshLambertMaterial({color:0xd8d8d8});
 const boxGeo=new THREE.BoxGeometry(S,S,S);
+function crateTex(){
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+  g.fillStyle='#ffffff';g.fillRect(0,0,64,64);
+  g.fillStyle='#00000026';for(let i=1;i<4;i++)g.fillRect(0,i*16-1,64,2);
+  g.strokeStyle='#00000055';g.lineWidth=5;g.strokeRect(2.5,2.5,59,59);
+  g.strokeStyle='#00000030';g.lineWidth=4;g.beginPath();g.moveTo(6,6);g.lineTo(58,58);g.stroke();
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;
+}
+const boxMat=new THREE.MeshLambertMaterial({map:crateTex()});
 let vox=null,instCell=null,count=0,voxDirty=false;
 const tmpC=new THREE.Color();
 function cellColor(c,y,out){
@@ -377,7 +538,7 @@ function buildVox(){
   if(vox){scene.remove(vox);}
   inst.fill(-1);let total=0;for(let i=0;i<NCELL;i++)total+=solid[i];
   const cap=total+16;
-  vox=new THREE.InstancedMesh(boxGeo,[sideMat,sideMat,topMat,topMat,sideMat,sideMat],cap);
+  vox=new THREE.InstancedMesh(boxGeo,mapKey==='city'?[sideMat,sideMat,topMat,topMat,sideMat,sideMat]:boxMat,cap);
   vox.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   vox.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3),3);
   vox.frustumCulled=false;instCell=new Int32Array(cap);count=0;
@@ -390,7 +551,7 @@ function buildVox(){
 }
 function removeVoxel(x,y,z,deb){
   if(x<0||z<0||y<0||x>=NX||z>=NZ||y>=NY)return false;
-  const c=I(x,y,z);if(!solid[c])return false;
+  const c=I(x,y,z);if(!solid[c]||hardIds.has(bid[c]))return false;
   const col=bcol[bid[c]];
   takeVoxel(c);
   if(deb)for(let k=0;k<2;k++)debris.spawn((x+Math.random())*S,(y+Math.random())*S,(z+Math.random())*S,(Math.random()-.5)*22,Math.random()*16+4,(Math.random()-.5)*22,1.6+Math.random(),col,1+Math.random()*1.4);
@@ -473,7 +634,7 @@ function makeChunk(list){
   const vis=cells.filter(v=>NB.some(([a,b,d])=>{const X=v.x+a,Y=v.y+b,Z=v.z+d;if(X<0||Z<0||Y<0||X>=NX||Z>=NZ||Y>=NY)return true;return !set.has(I(X,Y,Z));}));
   const bottoms=cells.filter(v=>v.y===0||!set.has(I(v.x,v.y-1,v.z)));
   for(const c of list)takeVoxel(c);
-  const mesh=new THREE.InstancedMesh(boxGeo,[sideMat,sideMat,topMat,topMat,sideMat,sideMat],Math.max(1,vis.length));
+  const mesh=new THREE.InstancedMesh(boxGeo,mapKey==='city'?[sideMat,sideMat,topMat,topMat,sideMat,sideMat]:boxMat,Math.max(1,vis.length));
   mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1,vis.length)*3),3);
   mesh.frustumCulled=false;
   // pivot at the chunk's base center so it can tilt as it falls
@@ -628,7 +789,7 @@ function makeEnt(isAI){return{isAI,id:'e'+(entSeq++),name:'AI',color:0xff2d55,lo
   base:'gun',stealthUntil:0,revealUntil:0,lastSeen:null,path:null,pi:0,navT:0,strafeDir:1,strafeUntil:0,stuckT:0,stuckPos:new THREE.Vector3(),goalKey:'',
   vest:0,helm:0,flash:0,smoke:0,blindUntil:0,ammo:null,nadeT:0};}
 const hidden=e=>now<e.stealthUntil&&now>=e.revealUntil;
-function jump(e){if(e.onGround&&now>=e.frozenUntil&&e.dashT<=0){e.vel.y=17;e.onGround=false;}}
+function jump(e){if(e.onGround&&now>=e.frozenUntil&&e.dashT<=0){e.vel.y=mapCfg().jump;e.onGround=false;}}
 let entSeq=0;
 const player=makeEnt(false);player.local=true;player.id='p0';player.name='YOU';player.color=0x31d0ff;
 let ents=[player],bots=[];
@@ -643,7 +804,7 @@ const fwd=(yaw,pitch)=>new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin
 let now=0,running=false,over=false,shake=0;
 
 function boxHits(x,y,z){
-  if(y-HY<0||x<HX||z<HX||x>W-HX||z>W-HX||y>W-HY)return true;
+  if(y-HY<0||x<HX||z<HX||x>W-HX||z>W-HX||y>CEIL-HY)return true;
   const x0=Math.floor((x-HX)/S),x1=Math.floor((x+HX)/S),y0=Math.floor((y-HY)/S),y1=Math.floor((y+HY)/S),z0=Math.floor((z-HX)/S),z1=Math.floor((z+HX)/S);
   for(let yy=y0;yy<=y1;yy++)for(let zz=z0;zz<=z1;zz++)for(let xx=x0;xx<=x1;xx++)if(isSolid(xx,yy,zz))return true;
   return false;
@@ -707,7 +868,7 @@ function tryDash(e,dir){
   if(!dashReady(e)||over)return false;
   if(dir.lengthSq()<1e-6)return false;
   const slow=now<e.slowUntil?0.45:1;
-  e.dashDir.copy(dir).normalize();e.dashT=DASH_DIST/(DASH_SPEED*slow);
+  e.dashDir.copy(dir).normalize();e.dashT=mapCfg().dash/(DASH_SPEED*slow);
   e.cdReady=now+(now<e.noCdUntil?0.15:COOLDOWN);
   SFX.dash(vol(e));
   return true;
@@ -1161,14 +1322,16 @@ const PU={
   flash:{name:'FLASHBANG',color:0xf4f4f4,icon:'💥'},
   smoke:{name:'SMOKE',color:0x9aa3ad,icon:'💨'},
   nova:{name:'SUPERNOVA',color:0xffb020,icon:'🌟'},
-  poison:{name:'POISON SHOOTER',color:0x5dff3a,icon:'☣'}
+  poison:{name:'POISON SHOOTER',color:0x5dff3a,icon:'☣'},
+  nvg:{name:'NIGHT VISION',color:0x39ff88,icon:'🥽'}
 };
 const PU_KEYS=Object.keys(PU);
 const GEAR=['vest','helmet','flash','smoke'];
 const NORMAL_PU=['bomb','slash','slow','freeze','drone','mega','shield','heal','stealth',...GEAR];
-const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k));
+const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&k!=='nvg');
+const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:1.6,shield:.35,slash:.3,slow:.3,freeze:.3,drone:.3,mega:.3,stealth:.4};
 const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:.7,shield:1,meteor:.8,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9};
-function pickType(){const ks=mode==='normal'?NORMAL_PU:SUPER_PU;let t=0;for(const k of ks)t+=PU_W[k];let r=Math.random()*t;for(const k of ks){r-=PU_W[k];if(r<=0)return k;}return 'heal';}
+function pickType(){const dm=mapKey==='dm',ks=dm?Object.keys(DM_W):mode==='normal'?NORMAL_PU:SUPER_PU,Wt=dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
 function getIcon(k){if(iconTex[k])return iconTex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(PU[k].icon,64,70);return iconTex[k]=new THREE.CanvasTexture(c);}
@@ -1178,7 +1341,8 @@ function freeSpot(p){for(const [a,b,c] of [[0,0,0],[3,0,0],[-3,0,0],[0,3,0],[0,-
 function placePU(pu){
   const p=new THREE.Vector3();
   for(let t=0;t<60;t++){
-    if(pu.road||mode==='normal'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
+    if(mapKey!=='city'){p.copy(floorSpot(2.6));}
+    else if(pu.road||mode==='normal'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
     else p.set(15+Math.random()*(W-30),5+Math.random()*95,15+Math.random()*(W-30));
     if(freeSpot(p))break;}
   setPUType(pu,pickType());pu.pos.copy(p);pu.active=true;
@@ -1221,12 +1385,13 @@ function applyPU(e,k){
   else if(k==='lightning'){if(near)affect(near,'lightning',e);}
   else if(k==='heal'){e.hp=Math.min(100,e.hp+35);burst(eye(e),0x4dff88,20);}
   else if(k==='nova'){supernova(e.pos.clone(),e);}
+  else if(k==='nvg'){e.nvgUntil=now+30;}
   if(!me)return;
   const nm=near?near.name:'';
   const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',slash:'⚔ SWORD (until replaced)',slow:'🐌 ENEMIES SLOWED · 5s',freeze:'❄ ENEMIES FROZEN · 3s',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode==='normal'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER ON '+nm,lightning:'🌩 LIGHTNING STRIKES '+nm,heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
-    flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!'}[k];
+    flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · 30s'}[k];
   toast(msg,'#7dffb0');SFX.pick();
 }
 // an effect on another fighter: applied directly if you control it, otherwise sent to whoever does
@@ -1326,6 +1491,7 @@ function setWpnType(it,t){
   it.label.material.map=getLabel(t);it.label.material.needsUpdate=true;
 }
 function streetSpot(y){
+  if(mapKey!=='city')return floorSpot(y);
   const p=new THREE.Vector3();
   for(let t=0;t<60;t++){
     const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);
@@ -1358,7 +1524,8 @@ function swapWeapon(e,it){
 let nearWpn=null;
 function updateWpns(dt){
   if(mode!=='normal')return;
-  wpnT-=dt;if(wpnT<=0){wpnT=12;if(wpns.length<8)wpns.push(makeWpn(randGun(),streetSpot(1)));}
+  const wMax=mapKey==='dm'?16:8;
+  wpnT-=dt;if(wpnT<=0){wpnT=mapKey==='dm'?5:12;if(wpns.length<wMax)wpns.push(makeWpn(randGun(),streetSpot(1)));}
   nearWpn=null;let nd=4.2;
   for(const it of wpns){
     it.ph+=dt;it.model.rotation.y+=dt*1.2;it.model.position.y=Math.sin(it.ph*2)*0.15;it.ring.material.opacity=.5+.3*Math.sin(it.ph*4);
@@ -1687,6 +1854,7 @@ function chips(e){
   if(e.smoke>0)a.push('💨×'+e.smoke);
   if(now<e.blindUntil)a.push('😵 '+s(e.blindUntil));
   if(now<e.burnUntil)a.push('🔥 '+s(e.burnUntil));
+  if(now<(e.nvgUntil||0))a.push('🥽 '+s(e.nvgUntil));
   if(now<e.stealthUntil)a.push('👻 '+s(e.stealthUntil));
   if(now<e.noCdUntil)a.push('⚡ '+s(e.noCdUntil));
   if(e.weapon==='bomb')a.push('💣 '+s(e.weaponUntil));
@@ -1790,6 +1958,7 @@ function updateHUD(){
 // ================= GAME FLOW =================
 const COLORS=[0x31d0ff,0xff2d55,0xffd166,0x7dff4d,0xc084fc,0xff8a3c,0x5eead4,0xf472b6];
 const SPAWNS=[[7,7],[W-7,W-7],[W-7,7],[7,W-7],[W/2,7],[W/2,W-7],[7,W/2],[W-7,W/2]];
+const spawnList=()=>mapSpawns||SPAWNS;
 let soloBots=1,specTarget=null,matchSeed=0;
 // roster: [{id,name,isAI}] in slot order; myId is which one is you
 function buildRoster(roster,myId){
@@ -1800,7 +1969,7 @@ function buildRoster(roster,myId){
     const e=r.id===myId?player:makeEnt(!!r.isAI);
     Object.assign(e,makeEnt(!!r.isAI));
     e.id=r.id;e.name=r.name;e.color=COLORS[i%COLORS.length];e.slot=i;e.local=e===player;
-    const [sx,sz]=SPAWNS[i%SPAWNS.length];
+    const SP=spawnList(),[sx,sz]=SP[i%SP.length];
     e.pos.set(sx,HY+0.01,sz);e.yaw=Math.atan2(-(W/2-sx),-(W/2-sz));e.pitch=e===player?0.15:0;e.think=1.2+i*0.2;
     if(e!==player)e.model=makeAvatar(e.color,e.name);
     ents.push(e);if(r.isAI)bots.push(e);
@@ -1809,7 +1978,7 @@ function buildRoster(roster,myId){
 }
 function resetGame(seed,roster,myId){
   matchSeed=seed;
-  genCity(seed);buildVox();
+  genMap(seed);buildVox();
   for(const pr of projs)scene.remove(pr.mesh);projs.length=0;
   for(const n of nades)scene.remove(n.mesh);nades.length=0;
   for(const sm of smokes)sm.puffs.forEach(p=>scene.remove(p));smokes.length=0;
@@ -1825,8 +1994,8 @@ function resetGame(seed,roster,myId){
   for(const it of wpns)scene.remove(it.g);wpns.length=0;nearWpn=null;wpnT=12;
   if(mode==='normal'&&authority()){
     // a gun near every spawn, the rest around the city
-    ents.forEach((e,i)=>{const [sx,sz]=SPAWNS[i%SPAWNS.length];const p=new THREE.Vector3(sx+(sx<W/2?18:-18),1,sz);if(solidAt(p.x,1,p.z))p.x=sx;wpns.push(makeWpn(randGun(),p));});
-    for(let i=0;i<6;i++)wpns.push(makeWpn(randGun(),streetSpot(1)));
+    ents.forEach((e,i)=>{const SP=spawnList(),[sx,sz]=SP[i%SP.length];let p=new THREE.Vector3(sx+(sx<W/2?12:-12),1,sz);if(solidAt(p.x,1,p.z))p=new THREE.Vector3(sx,1,sz+(sz<W/2?12:-12));if(solidAt(p.x,1,p.z))p.set(sx+3,1,sz);wpns.push(makeWpn(randGun(),p));});
+    for(let i=0;i<(mapKey==='dm'?12:6);i++)wpns.push(makeWpn(randGun(),streetSpot(1)));
   }
   $('elim').style.display='none';
 }
@@ -1868,7 +2037,17 @@ function endGame(win,winner){
   },900);
 }
 function hideHud(){for(const id of ['bars','cross','cd','hint','zone','edge','elim'])$(id).style.display='none';zoneMesh.visible=false;}
-$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;for(const x of $('modes').children)x.classList.toggle('sel',x===b);});
+const MAP_DESC={city:'A city of tall blocks under open sky.',tunnels:'Walled pathways from the Tunnels floor plan, with crates for cover. Half the zoom and jump height; walls go up to the ceiling.',
+  dm:'Normal Mode only. A dark, roofed warehouse lit by scattered lamps, with extra guns, bombs and grenades, and night vision goggles.'};
+function syncPickers(){
+  for(const x of $('modes').children){x.classList.toggle('sel',x.dataset.m===mode);x.classList.toggle('off',x.dataset.m==='super'&&!!MAPS[mapKey].normalOnly);}
+  for(const x of $('maps').querySelectorAll('button'))x.classList.toggle('sel',x.dataset.k===mapKey);
+  $('mapDesc').textContent=MAP_DESC[mapKey];
+}
+function setMap(k){mapKey=k;if(MAPS[k].normalOnly)mode='normal';syncPickers();}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off'))return;mode=b.dataset.m;syncPickers();});
+$('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMap(b.dataset.k);});
+syncPickers();
 $('menuBtn').addEventListener('click',()=>{if(net)leaveRoom();$('end').classList.add('hidden');$('start').classList.remove('hidden');hideHud();});
 $('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;diffKey=b.dataset.d;diff=DIFF[diffKey];for(const x of $('diff').children)x.classList.toggle('sel',x===b);});
 $('botsSolo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;soloBots=+b.dataset.n;for(const x of $('botsSolo').querySelectorAll('button'))x.classList.toggle('sel',x===b);});
@@ -1967,9 +2146,14 @@ function render(dt){
   vmKick*=Math.exp(-14*dt);swing=Math.max(0,swing-dt*5);
   const bob=player.bob||0;vm.position.z=-0.85+vmKick;vm.rotation.x=vmKick*2;vm.position.y=-0.4+Math.abs(Math.sin(bob*0.55))*0.03;vm.position.x=0.42+Math.sin(bob*0.275)*0.02;
   vmSword.rotation.z=swing>0?(swing*2.4-1.2):0;vmSword.rotation.y=swing*0.6;
+  // night vision (Deathmatch): green-tinted, brighter view where other fighters glow
+  const nv=running&&!!mapCfg().dark&&player.alive&&now<(player.nvgUntil||0);
+  if(mapCfg().dark){hemi.intensity=nv?0.9:0.05;scene.fog.far=nv?320:170;}
+  const nvF=nv?'sepia(1) hue-rotate(65deg) saturate(2.6) brightness(1.08)':'';if(canvas.style.filter!==nvF)canvas.style.filter=nvF;
   // other fighters
   for(const e of ents){
     const m=e.model;if(!m)continue;
+    m.body.emissive.setHex(nv?0x2bd96a:0);
     m.g.position.copy(e.pos);m.g.rotation.y=e.yaw;
     const fz=now<e.frozenUntil;m.ice.visible=fz;m.sh.visible=now<e.shieldUntil;
     m.body.color.set(fz?0x9fdcf0:now<e.slowUntil?0x5b3a8a:now<e.burnUntil?0x6a2a10:0x2a2e36);
@@ -2049,7 +2233,7 @@ async function createRoom(){
   initAudio();const db=await withDb();if(!db)return;
   let code='';for(let i=0;i<5;i++){code=rid(4);const s=await db.ref('rooms/'+code+'/meta').once('value');if(!s.exists())break;}
   const me=rid(6);
-  await db.ref('rooms/'+code).set({meta:{host:me,mode,diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now()},players:{[me]:{name:myName(),j:Date.now()}}});
+  await db.ref('rooms/'+code).set({meta:{host:me,mode,map:mapKey,diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now()},players:{[me]:{name:myName(),j:Date.now()}}});
   db.ref('rooms/'+code).onDisconnect().remove();
   enterRoom(db,code,me,true);
 }
@@ -2107,16 +2291,17 @@ function renderLobby(){
   $('lobList').innerHTML=ids.map((id,i)=>`<div><i style="background:#${new THREE.Color(COLORS[i%8]).getHexString()}"></i><span></span>${id===m.host?'<small>HOST</small>':''}</div>`).join('')
     +Array.from({length:nb},(_,i)=>`<div><i style="background:#${new THREE.Color(COLORS[(ids.length+i)%8]).getHexString()}"></i><span>BOT-${i+1}</span><small>AI</small></div>`).join('');
   [...$('lobList').children].forEach((d,i)=>{if(i<ids.length)d.querySelector('span').textContent=(net.players[ids[i]].name||'PLAYER')+(ids[i]===net.me?' (you)':'');});
-  $('lobInfo').textContent=(m.mode==='normal'?'Normal Mode':'SuperHuman Mode')+' · '+ids.length+'/'+MAX_PLAYERS+' players'+(nb?' + '+nb+' AI':'')+' · '+({easy:'Easy',normal:'Normal',hard:'Hard'}[m.diff]||'Normal')+' AI';
+  $('lobInfo').textContent=(MAPS[m.map||'city']||MAPS.city).name+' · '+(m.mode==='normal'?'Normal Mode':'SuperHuman Mode')+' · '+ids.length+'/'+MAX_PLAYERS+' players'+(nb?' + '+nb+' AI':'')+' · '+({easy:'Easy',normal:'Normal',hard:'Hard'}[m.diff]||'Normal')+' AI';
   $('hostCtl').style.display=net.isHost?'':'none';$('lobStart').style.display=net.isHost?'':'none';
-  for(const b of $('lobMode').children)b.classList.toggle('sel',b.dataset.m===m.mode);
+  for(const b of $('lobMode').children){b.classList.toggle('sel',b.dataset.m===m.mode);b.classList.toggle('off',b.dataset.m==='super'&&m.map==='dm');}
+  for(const b of $('lobMap').children)b.classList.toggle('sel',b.dataset.k===(m.map||'city'));
   for(const b of $('lobBots').querySelectorAll('button'))b.classList.toggle('sel',+b.dataset.n===nb);
   for(const b of $('lobDiff').children)b.classList.toggle('sel',b.dataset.d===m.diff);
   $('lobStatus').textContent=net.isHost?(ids.length+nb<2?'Share the code. You need at least one other player or an AI bot.':'Ready when you are.'):'Waiting for the host to start…';
 }
 function startNetMatch(m){
   if(!net)return;
-  mode=m.mode;diffKey=m.diff;diff=DIFF[diffKey];
+  mode=m.mode;mapKey=MAPS[m.map]?m.map:'city';diffKey=m.diff;diff=DIFF[diffKey];
   for(const pu of pus)pu.claimT=0;
   resetGame(m.seed,m.roster,net.me);
   // only the host keeps its city randomness for power-ups; everyone else waits for the host's world
@@ -2247,13 +2432,14 @@ $('joinBtn').addEventListener('click',joinRoom);
 $('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
 $('lobStart').addEventListener('click',hostStart);
 $('lobLeave').addEventListener('click',()=>{leaveRoom();$('lobby').classList.add('hidden');$('online').classList.remove('hidden');olStatus('');});
-$('lobMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&net&&net.isHost)net.R.child('meta').update({mode:b.dataset.m});});
+$('lobMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.classList.contains('off')&&net&&net.isHost)net.R.child('meta').update({mode:b.dataset.m});});
+$('lobMap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!net||!net.isHost)return;const k=b.dataset.k,u={map:k};if(MAPS[k].normalOnly)u.mode='normal';net.R.child('meta').update(u);});
 $('lobBots').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!net||!net.isHost)return;const n=+b.dataset.n;net.R.child('meta').update({bots:n});});
 $('lobDiff').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&net&&net.isHost)net.R.child('meta').update({diff:b.dataset.d});});
 addEventListener('beforeunload',()=>{if(net)leaveRoom(true);});
 
 // boot: build a city behind the title screen
-genCity();buildVox();
+genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
 window.__game={player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
