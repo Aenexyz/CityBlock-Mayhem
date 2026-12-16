@@ -77,7 +77,11 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
   - **💨 Smoke grenade** (carry up to 3): a cloud lasting about 12 seconds that blocks sight, including the AI's and drones'.
 
 ### Zombie Mode
-- 10 minutes on the Zombie Facility map. No zone, no respawns, no zooming, and no power-ups: only guns (AK-47, Sniper, Bazooka) on the floor, which come back every few seconds.
+- 10 minutes on the Zombie Facility map. No zone, no respawns and no zooming. Guns (AK-47, Shotgun, Sniper, Bazooka) lie on the floor and come back every few seconds.
+- Pickups (14 at a time): 🦺 Kevlar vest, ⛑ Helmet, ⚔ Sword, 💚 Heal, 👻 Stealth (zombies lose track of you unless they're right next to you), 🥽 Night vision (15s, and zombies glow), plus three that are only in Zombie Mode:
+  - **💥 Shotgun:** fires 8 pellets in a spread. Deadly up close, weak at range.
+  - **🧨 Grenades:** +2 frag grenades (carry up to 6) that explode 1.8s after you throw them. Button 🧨, or 3 / T.
+  - **🎆 Flares:** +3 flares (carry up to 6) that light the area where they land for 15 seconds. Button 🎆, or 4 / V.
 - Everyone starts with the 🔦 flashlight on.
 - Zombies hunt the nearest living player and bite at close range. More of them come as the clock runs down, and they get tougher and faster (from about 4 at the start to around 35 near the end, more with more players).
 - Points: **+10** per zombie, **+50** per player you eliminate, **+200** for still standing when the timer reaches 0. The match also ends if everyone is down. Highest score wins; a tie is a draw.
@@ -135,5 +139,6 @@ All sound effects are synthesized in the browser, with no audio files:
 | Swap weapon (Normal) | SWAP button | G |
 | Throw flashbang (Normal) | 💥 button | 1 or Q |
 | Throw smoke (Normal) | 💨 button | 2 or R |
-| Flashlight on/off (Deathmatch) | 🔦 button | L |
+| Flashlight on/off (Deathmatch, Zombie Mode) | 🔦 button | L |
+| Throw a grenade / flare (Zombie Mode) | 🧨 / 🎆 buttons | 3 or T / 4 or V |
 | Sound on/off | 🔊 button | M |
