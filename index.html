@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>CityBlock Mayhem</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0b1730">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CityBlock">
 <meta name="claude:search" content="CityBlock Mayhem: a first-person 3D arena shooter set in a giant cube of plain city skyscrapers, played solo against AI bots or online free-for-all with up to 5 players. Tap the screen to rocket-zoom toward that spot, fall with gravity, shoot from the center crosshair and grab floating power-ups like bombs, a sword, freeze and slow. You duel an AI opponent; both have health bars and buildings can be blasted apart. Similar to a web-swinging superhero game crossed with an arena FPS.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -219,6 +225,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <p id="mapDesc" class="olst"></p>
   <div class="diff" id="rules"><span class="lbl">Rules</span><button data-r="zone" class="sel">Shrinking zone</button><button data-r="time">Time limit</button><button data-t="180" class="off">3 min</button><button data-t="300" class="off sel">5 min</button><button data-t="600" class="off">10 min</button></div>
   <div class="diff" id="botsSolo"><span class="lbl">AI opponents</span><button data-n="1" class="sel">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
+  <p id="offNote" class="olst" style="display:none">📴 You're offline. Solo mode works fine; online play needs internet.</p>
   <div><button class="go" id="goBtn">PLAY SOLO</button><button class="go alt" id="onlineBtn">PLAY ONLINE</button></div>
 </div>
 <div id="online" class="overlay hidden">
@@ -253,7 +260,9 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <div><button class="go" id="againBtn">PLAY AGAIN</button><button class="go alt" id="menuBtn">CHANGE MODE</button></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- Three.js ships with the game (so solo works offline); the CDN copy is only a fallback -->
+<script src="three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
 <script>
 {
 'use strict';
@@ -2495,6 +2504,7 @@ async function openOnline(){
 }
 function myName(){const n=($('nameIn').value||'').trim().slice(0,12)||'Player';try{localStorage.setItem('cbm_name',n);}catch(_){}return n.toUpperCase();}
 async function withDb(){
+  if(navigator.onLine===false){olStatus("You're offline. Solo mode works offline, but online play needs an internet connection.");return null;}
   olStatus('Connecting…');
   try{const db=await connectDb();if(db){olStatus('');return db;}}catch(e){}
   olStatus("Couldn't reach the game server. Online play works from your GitHub Pages link (aenexyz.github.io/CityBlock-Mayhem), not inside Claude's preview. Also check that Realtime Database is turned on in Firebase.");
@@ -2714,6 +2724,10 @@ $('lobMap').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 $('lobBots').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!net||!net.isHost)return;const n=+b.dataset.n;net.R.child('meta').update({bots:n});});
 $('lobDiff').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&net&&net.isHost)net.R.child('meta').update({diff:b.dataset.d});});
 addEventListener('beforeunload',()=>{if(net)leaveRoom(true);});
+// offline: keep the game on the device (service worker) and say so on the start screen
+const syncOffline=()=>{$('offNote').style.display=navigator.onLine===false?'':'none';};
+addEventListener('online',syncOffline);addEventListener('offline',syncOffline);syncOffline();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){try{navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(_){}}
 $('opps').addEventListener('click',e=>{if(!e.target.closest('.score'))return;scoreCollapsed=!scoreCollapsed;scoreKey='';try{localStorage.setItem('cbm_score',scoreCollapsed?'1':'0');}catch(_){}renderScore();});
 $('muteBtn').addEventListener('click',()=>{initAudio();setMuted(!muted);if(!muted)SFX.ui();});
 setMuted(muted);

@@ -2,7 +2,7 @@
 
 A first-person 3D arena shooter in the browser. Fight AI bots or up to 4 friends online in a city of tall block buildings inside a giant cube, blast the buildings apart, and watch them collapse. Last one standing wins.
 
-Everything is in one file, `index.html`, built with [Three.js](https://threejs.org/) r128 (loaded from cdnjs). Online play uses the [Firebase](https://firebase.google.com/) Realtime Database, loaded only when you choose Play Online. There's no build step.
+The game is one file, `index.html`, built with [Three.js](https://threejs.org/) r128, which is included in the repo as `three.min.js` (MIT licensed) so the game doesn't need the internet to run. Online play uses the [Firebase](https://firebase.google.com/) Realtime Database, loaded only when you choose Play Online. There's no build step.
 
 ## Play
 
@@ -25,6 +25,15 @@ There are no health bars over other fighters in either rule; only their name tag
 | **City** | Both | Tall breakable blocks under open sky, with streets between them. |
 | **Tunnels** | Both | Walled pathways traced from the Tunnels floor plan: B site, CT spawn, A site, the tunnel, upper tunnel, the bridge, underpass, main corridor and T spawn, with breakable crates for cover. The walls can't be destroyed and reach the 30m ceiling, and zoom distance and jump height are halved. |
 | **Deathmatch** | Normal only | A dark warehouse with a low roof, concrete walls with doorways, pillars and crates. It's lit by about a dozen lamps placed differently each match. It has twice as many guns as the other maps (snipers, AK-47s, bazookas), bombs and grenades come up most often, 🥽 night vision goggles are common pickups that let you see in the dark and make other fighters glow for 30s, and a 🔦 flashlight is yours for the rest of the match once you pick it up (switch it with the 🔦 button or L). |
+
+## Play offline
+
+Solo mode works without internet:
+1. Open the GitHub Pages link once while online. A service worker (`sw.js`) saves the game, Three.js and the icons on your device.
+2. Optionally add it to your home screen: in Safari, tap **Share → Add to Home Screen**; in Chrome, choose **Install app** or **Add to Home screen**. It opens full screen like an app.
+3. From then on, solo matches (any map, mode or rules) work offline. Online play still needs a connection, and the game says so if you try it offline.
+
+When the game is updated, the next time you open it online it loads the new version and saves that copy instead. If you change `index.html`, bump `CACHE` in `sw.js` so the other saved files refresh too.
 
 ## Solo and online
 
