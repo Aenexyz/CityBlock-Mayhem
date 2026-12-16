@@ -23,8 +23,12 @@ To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy
 - Guns lie on the streets and can be swapped for the one you're holding:
   - **AK-47:** fast and a little inaccurate.
   - **Sniper:** hold to look through the scope, release to fire. Does 60 damage.
-  - **Bazooka:** fires explosive rockets that break buildings.
+  - **Bazooka:** fires explosive rockets that break buildings. Holds 5 rockets, then you're back to the pistol.
 - A Drone you pick up stays with you for the rest of the match.
+- Gear on the streets:
+  - **🦺 Kevlar vest** (+50 armor) and **⛑ Tactical helmet** (+25 armor): armor takes 60% of each hit until it's used up. It shows as a blue bar under your health.
+  - **💥 Flashbang** (carry up to 3): blinds anyone near it who is looking at it when it goes off. A blinded AI can't see you and backs away.
+  - **💨 Smoke grenade** (carry up to 3): a cloud lasting about 12 seconds that blocks sight, including the AI's and drones'.
 
 ### In both modes
 - **Shrinking zone:** a purple wall closes in over five stages. You take damage while you're outside it.
@@ -63,3 +67,5 @@ To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy
 | Zoom (SuperHuman) | Tap where you want to go | Click, or E to zoom at the crosshair |
 | Jump (Normal) | JUMP button | Space |
 | Swap weapon (Normal) | SWAP button | G |
+| Throw flashbang (Normal) | 💥 button | 1 or Q |
+| Throw smoke (Normal) | 💨 button | 2 or R |
