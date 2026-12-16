@@ -1793,10 +1793,16 @@ function aiUpdate(a,dt){
 }
 
 // ================= INPUT =================
-let look=null,shooting=false,scoping=false,jumpHeld=false;
+let look=null,shooting=false,scoping=false,jumpHeld=false,mouseFire=false;
 const keys={};
 canvas.addEventListener('pointerdown',e=>{
-  if(!running||over||look)return;initAudio();
+  if(!running||over)return;initAudio();
+  // mouse: left button fires (hold to keep firing, drag to aim while firing); right button zooms in SuperHuman
+  if(e.pointerType==='mouse'){
+    if(e.button===2){if(mode==='super'&&player.alive)zoomTo(e.clientX,e.clientY);return;}
+    if(e.button===0&&player.alive)mouseFire=true;
+  }
+  if(look)return;
   look={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:0,mouse:e.pointerType==='mouse'};
   try{canvas.setPointerCapture(e.pointerId);}catch(_){}
 });
@@ -1808,7 +1814,8 @@ canvas.addEventListener('pointermove',e=>{
 });
 const endLook=e=>{
   if(!look||e.pointerId!==look.id)return;
-  if(mode==='super'&&e.type==='pointerup'&&look.moved<14&&performance.now()-look.t<380)zoomTo(e.clientX,e.clientY);
+  if(look.mouse)mouseFire=false;
+  else if(mode==='super'&&e.type==='pointerup'&&look.moved<14&&performance.now()-look.t<380)zoomTo(e.clientX,e.clientY);
   look=null;
 };
 canvas.addEventListener('pointerup',endLook);canvas.addEventListener('pointercancel',endLook);
@@ -1854,7 +1861,7 @@ $('gSmoke').addEventListener('pointerdown',e=>{e.preventDefault();playerThrow('s
 $('gTorch').addEventListener('pointerdown',e=>{e.preventDefault();toggleTorch();});
 sb.addEventListener('pointerdown',e=>{e.preventDefault();if(running&&nearWpn&&!over)requestSwap(nearWpn);});
 addEventListener('keyup',e=>{keys[e.code]=false;});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;stopFire();endJump();});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;stopFire();endJump();mouseFire=false;});
 const finePtr=matchMedia('(pointer:fine)').matches;
 
 // ================= HUD =================
@@ -2025,7 +2032,8 @@ function showHud(){
   fb.style.display='flex';if(isTouch)joy.style.display='block';
   jb.style.display=mode==='normal'&&isTouch?'flex':'none';
   $('hintMain').textContent=mode==='super'?'Tap to zoom · Drag to look':'Drag to look · Walk over guns to swap';
-  $('hintPc').textContent=mode==='super'?'WASD walk · Hold Space/F to fire · E zooms at crosshair':(mapKey==='dm'?'WASD walk · Space jump · Hold F to fire · G swap · 1 flashbang · 2 smoke · L flashlight':'WASD walk · Space jump · Hold F to fire · G swap · 1 flashbang · 2 smoke');
+  $('hintMain').textContent=finePtr?(mode==='super'?'Click to fire · Right-click to zoom · Drag to look':'Click to fire · Drag to look · Walk over guns to swap'):$('hintMain').textContent;
+  $('hintPc').textContent=mode==='super'?'WASD walk · Space/F also fire · E zooms at crosshair':(mapKey==='dm'?'WASD walk · Space jump · G swap · 1 flashbang · 2 smoke · L flashlight':'WASD walk · Space jump · G swap · 1 flashbang · 2 smoke');
   $('hintPc').style.display=finePtr?'':'none';
 }
 function startGame(){
@@ -2094,7 +2102,7 @@ function update(dt){
     const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
     player.walk.set(-sy*iz+cy*ix,0,-cy*iz-sy*ix);
     if(mode==='normal'&&(keys.Space||jumpHeld))jump(player);
-    const wantFire=!over&&(shooting||keys.KeyF||(mode==='super'&&keys.Space));
+    const wantFire=!over&&(shooting||mouseFire||keys.KeyF||(mode==='super'&&keys.Space));
     if(player.weapon==='sniper'&&!player.special){
       // sniper: hold to scope in, release to take the shot
       if(wantFire&&now>=player.frozenUntil)scoping=true;

@@ -91,8 +91,8 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 |---|---|---|
 | Look | Drag the screen or the fire button | Drag with the mouse |
 | Walk | Left stick | WASD or arrow keys |
-| Fire | Hold the red button | Hold F (or Space in SuperHuman) |
-| Zoom (SuperHuman) | Tap where you want to go | Click, or E to zoom at the crosshair |
+| Fire | Hold the red button | Hold the left mouse button, or F (or Space in SuperHuman) |
+| Zoom (SuperHuman) | Tap where you want to go | Right-click where you want to go, or E to zoom at the crosshair |
 | Jump (Normal) | JUMP button | Space |
 | Swap weapon (Normal) | SWAP button | G |
 | Throw flashbang (Normal) | 💥 button | 1 or Q |
