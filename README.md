@@ -1,14 +1,31 @@
 # CityBlock Mayhem
 
-A first-person 3D arena shooter in the browser. You duel an AI opponent in a city of tall block buildings inside a giant cube, blast the buildings apart, and watch them collapse.
+A first-person 3D arena shooter in the browser. Fight AI bots or up to 4 friends online in a city of tall block buildings inside a giant cube, blast the buildings apart, and watch them collapse. Last one standing wins.
 
-Everything is in one file, `index.html`, built with [Three.js](https://threejs.org/) r128 (loaded from cdnjs). There's no build step.
+Everything is in one file, `index.html`, built with [Three.js](https://threejs.org/) r128 (loaded from cdnjs). Online play uses the [Firebase](https://firebase.google.com/) Realtime Database, loaded only when you choose Play Online. There's no build step.
 
 ## Play
 
 Open `index.html` in a modern browser. It works with touch on a phone or tablet and with mouse and keyboard on a computer.
 
 To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/ (root)`, and save. The game will be served at `https://aenexyz.github.io/CityBlock-Mayhem/`.
+
+## Solo and online
+
+- **Solo:** pick 1 to 4 AI opponents. With more than one it's a free-for-all.
+- **Online:** up to 5 players in a free-for-all, in either mode, with 0 to 3 AI bots added if the host wants.
+  - One player creates a room and shares the 4-letter code. The others join with it.
+  - The host picks the mode, the number of bots and the AI difficulty, then starts the match.
+  - When you're eliminated you spectate a player who is still in. Tap to switch who you're watching.
+  - **How it stays in sync:** each player controls their own fighter. The host's game also runs the AI bots, power-ups, ground weapons, the zone and building collapses, and shares them with everyone. So everyone sees the same city, the same rubble and the same pickups.
+
+### Setting up Firebase for online play
+
+1. In the [Firebase console](https://console.firebase.google.com/), open the `cityblock-mayhem` project and go to **Build → Realtime Database → Create database**. Any location works: the game tries the US, Singapore and Belgium addresses and uses whichever one answers.
+2. On the database's **Rules** tab, paste the contents of [`database.rules.json`](database.rules.json) and click **Publish**.
+3. Play from your GitHub Pages link. Online play doesn't work inside Claude's preview, which blocks connections to outside servers.
+
+The Firebase web config in `index.html` is safe to keep public. What protects the database is its rules.
 
 ## Modes
 
@@ -44,17 +61,19 @@ To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy
 | Power-up | Effect |
 |---|---|
 | ⚡ No cooldown | Zoom with no wait for 10s (SuperHuman only) |
+| 🌟 Supernova | Explodes around you: damages and burns every enemy within 50m (SuperHuman only) |
+| ☣ Poison cloud shooter | Weapon for 12s: globs that leave a toxic cloud dealing damage for 5s (SuperHuman only) |
 | 💣 Bombs | Explosives that break buildings, 12s |
 | ⚔ Sword | Slashes that carve buildings. Kept until another weapon replaces it |
-| 🗡 Mega slash | Next attack is a giant slash that cuts through buildings |
-| 🕳 Black hole | Next attack opens a black hole that pulls everything in (SuperHuman only) |
-| 🛸 Drone | Shoots your opponent every 1s at short range. 15s, or permanent in Normal |
-| ☄ Meteor shower | 20 meteors rain around your opponent (SuperHuman only) |
-| 🌩 Lightning | Strikes your opponent and stops them zooming for 5s (SuperHuman only) |
+| 🗡 Mega slash | Next attack is a 110m slash that cuts through buildings |
+| 🕳 Black hole | Next attack opens a giant black hole that pulls everything in (SuperHuman only) |
+| 🛸 Drone | Shoots the nearest enemy every 1s at short range. 15s, or permanent in Normal |
+| ☄ Meteor shower | 20 meteors rain around the nearest enemy (SuperHuman only) |
+| 🌩 Lightning | Strikes the nearest enemy and stops them zooming for 5s (SuperHuman only) |
 | 🛡 Shield | Blocks all damage for 2s |
 | 💚 Heal | Restores 35 HP |
-| 🐌 Slow | Slows your opponent for 5s |
-| ❄ Freeze | Freezes your opponent for 3s |
+| 🐌 Slow | Slows every enemy for 5s |
+| ❄ Freeze | Freezes every enemy for 3s |
 | 👻 Stealth | Nearly invisible for 10s. Firing briefly gives you away |
 
 ## Controls
