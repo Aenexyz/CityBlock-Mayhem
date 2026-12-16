@@ -170,7 +170,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <h1>CITYBLOCK MAYHEM</h1>
   <p>Rocket-zoom between skyscrapers, blast the city apart and take down the AI before it takes you down. Knock out a building's supports and everything above comes crashing down — don't be under it.</p>
   <div class="modes" id="modes">
-    <button data-m="super" class="sel"><b>SuperHuman Mode</b><span>Tap anywhere to zoom across the city. Power-ups float in the air and on the streets. Every power-up is in play.</span></button>
+    <button data-m="super" class="sel"><b>SuperHuman Mode</b><span>Tap anywhere to zoom across the city, and zoom into a building to run up its side. Extra power-ups float in the air and on the streets, and every power-up is in play.</span></button>
     <button data-m="normal"><b>Normal Mode</b><span>No zooming: walk and jump. Power-ups lie on the streets, and AK-47s, snipers and bazookas wait on the ground to swap with your gun.</span></button>
   </div>
   <p style="font-size:14px;color:#a9c3ea">Drag to look · Walk with the left stick or WASD · Hold the red button to fire (drag it to aim) · Stay inside the shrinking purple zone</p>
@@ -180,7 +180,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
     <div class="pu"><b style="color:#b9c9dc">👻 Stealth</b>Turn nearly invisible for 10s. Firing briefly gives you away</div>
     <div class="pu"><b style="color:#ff9a3c">💣 Bombs</b>Explosives that blow holes in buildings, 12s</div>
     <div class="pu"><b style="color:#ff5c8a">⚔ Sword</b>Slashes that carve buildings. Kept until another weapon replaces it</div>
-    <div class="pu"><b style="color:#ff2b62">🗡 Mega slash</b>Next attack is a 110m slash that cuts through buildings</div>
+    <div class="pu"><b style="color:#ff2b62">🗡 Mega slash</b>Your next 3 attacks are 110m slashes that cut through buildings</div>
     <div class="pu"><b style="color:#a77bff">🕳 Black hole</b>Next attack opens a giant black hole at the crosshair that pulls everything in <i>SuperHuman only</i></div>
     <div class="pu"><b style="color:#ffb020">🌟 Supernova</b>Explodes around you, hurting and burning every enemy within 50m <i>SuperHuman only</i></div>
     <div class="pu"><b style="color:#5dff3a">☣ Poison cloud shooter</b>Fires globs that leave a toxic cloud for 5s, 12s <i>SuperHuman only</i></div>
@@ -624,7 +624,7 @@ const SFX={
 
 // ================= ENTITIES =================
 function makeEnt(isAI){return{isAI,id:'e'+(entSeq++),name:'AI',color:0xff2d55,local:false,alive:true,kills:0,place:0,model:null,burnUntil:0,burnSrc:null,net:null,pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,hp:100,dashT:0,dashDir:new THREE.Vector3(),cdReady:0,noCdUntil:0,weapon:'gun',weaponUntil:0,slowUntil:0,frozenUntil:0,onGround:false,fireReady:0,lastHit:-9,think:0,los:false,losT:0,seenT:0,
-  special:null,shieldUntil:0,droneUntil:0,droneFire:0,stunUntil:0,meteor:null,walk:new THREE.Vector3(),walkUntil:0,
+  special:null,specialN:0,wallRun:false,wallDir:new THREE.Vector3(),shieldUntil:0,droneUntil:0,droneFire:0,stunUntil:0,meteor:null,walk:new THREE.Vector3(),walkUntil:0,
   base:'gun',stealthUntil:0,revealUntil:0,lastSeen:null,path:null,pi:0,navT:0,strafeDir:1,strafeUntil:0,stuckT:0,stuckPos:new THREE.Vector3(),goalKey:'',
   vest:0,helm:0,flash:0,smoke:0,blindUntil:0,ammo:null,nadeT:0};}
 const hidden=e=>now<e.stealthUntil&&now>=e.revealUntil;
@@ -654,7 +654,15 @@ function physics(e,dt){
   const slow=now<e.slowUntil?0.45:1;
   if(e.dashT>0){
     e.vel.copy(e.dashDir).multiplyScalar(DASH_SPEED*slow);
-    e.dashT-=dt;if(e.dashT<=0)e.vel.multiplyScalar(0.35);
+    // climbing a wall uses the zoom up more slowly, so you can scale tall buildings
+    e.dashT-=dt*(e.wallRun?0.45:1);
+    if(e.wallRun&&e.dashT>0){
+      // reached the top edge: hop forward onto the roof
+      if(!boxHits(e.pos.x+e.wallDir.x*0.4,e.pos.y,e.pos.z+e.wallDir.z*0.4)){
+        e.wallRun=false;e.dashT=0;e.vel.set(e.wallDir.x*16,12,e.wallDir.z*16);
+      }else if(Math.random()<.6){tc.set(0xbfe8ff);sparks.spawn(e.pos.x+e.wallDir.x*HX,e.pos.y-0.6,e.pos.z+e.wallDir.z*HX,(Math.random()-.5)*4,-6,(Math.random()-.5)*4,.3,tc,.9);}
+    }
+    if(e.dashT<=0){e.vel.multiplyScalar(0.35);e.wallRun=false;}
     if(e.isAI&&Math.random()<.7)sparks.spawn(e.pos.x,e.pos.y,e.pos.z,(Math.random()-.5)*6,(Math.random()-.5)*6,(Math.random()-.5)*6,.35,new THREE.Color(0xff3355),1.4);
   }else{
     e.vel.y=Math.max(-TERM,e.vel.y-G*dt);
@@ -675,10 +683,17 @@ function physics(e,dt){
       if(d[a]===0)continue;
       e.pos[a]+=d[a];
       if(boxHits(e.pos.x,e.pos.y,e.pos.z)){
+        const atEdge=a!=='y'&&(e.pos[a]<HX||e.pos[a]>W-HX); // hit the arena's outer wall, not a building
         e.pos[a]-=d[a];
         if(a==='y'&&d.y<0){e.onGround=true;impact=Math.max(impact,-e.vel.y);}
         e.vel[a]=0;d[a]=0;
-        if(e.dashT>0){e.dashDir[a]=0;if(e.dashDir.length()<0.35)e.dashT=0;else e.dashDir.normalize();}
+        if(e.dashT>0){
+          if(a!=='y'&&!atEdge&&mode==='super'&&Math.abs(e.dashDir[a])>0.15){
+            // zoomed into a building: turn the rest of the zoom into a run up its side
+            if(!e.wallRun){e.wallDir.set(a==='x'?Math.sign(e.dashDir.x):0,0,a==='z'?Math.sign(e.dashDir.z):0);e.wallRun=true;if(e===player){shake=Math.max(shake,0.35);SFX.land(.6);}}
+            e.dashDir[a]=0;e.dashDir.y=Math.max(e.dashDir.y,0.92);e.dashDir.normalize();
+          }else{e.dashDir[a]=0;if(e.dashDir.length()<0.35)e.dashT=0;else e.dashDir.normalize();}
+        }
       }
     }
   }
@@ -858,7 +873,7 @@ function rayMarch(o,d,maxD,ignore){
 function fire(e,dir,origin){
   if(over||now<e.frozenUntil||now<e.fireReady)return;
   if(e.special){
-    const sp=e.special;e.special=null;e.fireReady=now+0.7;
+    const sp=e.special;e.specialN=(e.specialN||1)-1;if(e.specialN<=0){e.special=null;e.specialN=0;}e.fireReady=now+0.7;
     if(sp==='blackhole'){const ea=eye(e),t=rayMarch(ea,dir,130,e);spawnHole(ea.addScaledVector(dir,Math.max(8,t-2)),e);}
     else megaSlash(e,dir);
     return;
@@ -1194,7 +1209,7 @@ function applyPU(e,k){
   else if(k==='slash'){e.weapon='slash';e.weaponUntil=Infinity;}
   else if(k==='slow'){foes.forEach(o=>affect(o,'slow',e));}
   else if(k==='freeze'){foes.forEach(o=>affect(o,'freeze',e));}
-  else if(k==='blackhole'||k==='mega'){e.special=k;}
+  else if(k==='blackhole'||k==='mega'){e.special=k;e.specialN=k==='mega'?3:1;}
   else if(k==='drone'){e.droneUntil=mode==='normal'?Infinity:now+15;e.droneFire=now+1;}
   else if(k==='stealth'){e.stealthUntil=now+10;e.revealUntil=0;}
   else if(k==='vest'){e.vest=50;}
@@ -1209,7 +1224,7 @@ function applyPU(e,k){
   if(!me)return;
   const nm=near?near.name:'';
   const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',slash:'⚔ SWORD (until replaced)',slow:'🐌 ENEMIES SLOWED · 5s',freeze:'❄ ENEMIES FROZEN · 3s',
-    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',mega:'🗡 NEXT ATTACK: MEGA SLASH',drone:mode==='normal'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
+    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode==='normal'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER ON '+nm,lightning:'🌩 LIGHTNING STRIKES '+nm,heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
     flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!'}[k];
   toast(msg,'#7dffb0');SFX.pick();
@@ -1274,6 +1289,7 @@ function updateClouds(dt){
 }
 function updatePUs(dt){
   for(const pu of pus){
+    if(pu.disabled)continue;
     if(!pu.active){if(authority()&&now>=pu.respawn){placePU(pu);worldDirty=true;}continue;}
     pu.ph+=dt;pu.g.position.y=pu.pos.y+Math.sin(pu.ph*2)*0.5;
     pu.core.rotation.y+=dt*2;pu.shell.rotation.y-=dt*0.8;pu.shell.rotation.x+=dt*0.5;
@@ -1675,7 +1691,7 @@ function chips(e){
   if(now<e.noCdUntil)a.push('⚡ '+s(e.noCdUntil));
   if(e.weapon==='bomb')a.push('💣 '+s(e.weaponUntil));
   if(e.weapon==='slash')a.push('⚔ SWORD');
-  if(e.special)a.push((e.special==='mega'?'🗡':'🕳')+' READY');
+  if(e.special)a.push(e.special==='mega'?'🗡×'+e.specialN:'🕳 READY');
   if(now<e.droneUntil)a.push('🛸 '+s(e.droneUntil));
   if(now<e.shieldUntil)a.push('🛡 '+s(e.shieldUntil));
   if(e.meteor)a.push('☄ '+e.meteor.left);
@@ -1731,10 +1747,10 @@ function updateHUD(){
   $('speed').style.opacity=player.dashT>0?1:0;
   $('slowv').style.opacity=now<player.slowUntil?0.8:0;
   const fr=$('frost');fr.style.opacity=frozen?1:0;if(frozen)fr.textContent='FROZEN '+(player.frozenUntil-now).toFixed(1);
-  const wk=(player.special||player.weapon)+(player.weapon==='bazooka'&&!player.special?player.ammo:'');
+  const wk=(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'');
   if(wk!==lastWeapon){lastWeapon=wk;const wn=player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
     $('fireIco').textContent={bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',blackhole:'🕳',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
-    $('fireLab').textContent=wn==='bazooka'?'ROCKET '+player.ammo:{bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
+    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:{bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('cross').style.opacity=scoping?0:1;
   // swap prompt
@@ -1803,7 +1819,9 @@ function resetGame(seed,roster,myId){
   buildRoster(roster,myId);
   now=0;over=false;shake=0;lastWeapon='';scoping=false;specTarget=null;
   resetZone(seed);
-  if(!pus.length)for(let i=0;i<16;i++)pus.push(makePU(i%2===0));else for(const pu of pus)placePU(pu);
+  const want=mode==='super'?21:16;
+  while(pus.length<want)pus.push(makePU(pus.length%2===0));
+  pus.forEach((pu,i)=>{pu.disabled=i>=want;if(pu.disabled){pu.active=false;pu.g.visible=false;}else placePU(pu);});
   for(const it of wpns)scene.remove(it.g);wpns.length=0;nearWpn=null;wpnT=12;
   if(mode==='normal'&&authority()){
     // a gun near every spawn, the rest around the city
@@ -2161,7 +2179,8 @@ function packWorld(){
     z:[+zone.cx.toFixed(1),+zone.cz.toFixed(1),+zone.r.toFixed(1),zone.stage,zone.phase==='wait'?0:1,+zone.t.toFixed(2),+zone.from.toFixed(1),zone.dps]};
 }
 function applyWorld(w){
-  if(w.pu)w.pu.forEach((d,i)=>{const pu=pus[i];if(!pu)return;setPUType(pu,d[0]);pu.pos.set(d[1],d[2],d[3]);const act=!!d[4];
+  if(w.pu)while(pus.length<w.pu.length)pus.push(makePU(false));
+  if(w.pu)w.pu.forEach((d,i)=>{const pu=pus[i];if(!pu)return;pu.disabled=false;setPUType(pu,d[0]);pu.pos.set(d[1],d[2],d[3]);const act=!!d[4];
     if(pu.active&&!act)burst(pu.g.position,PU[pu.type].color,12);pu.active=act;pu.g.visible=act;if(act){pu.g.position.x=d[1];pu.g.position.z=d[3];}});
   const wp=w.wp||[];
   while(wpns.length>wp.length){const it=wpns.pop();scene.remove(it.g);}

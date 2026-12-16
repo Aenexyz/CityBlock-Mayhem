@@ -31,7 +31,8 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 
 ### SuperHuman Mode
 - Tap anywhere to zoom in that direction (2 second cooldown).
-- Power-ups float in the air and lie on the streets.
+- Zoom into a building and you run up its side, then hop onto the roof when you reach the top. If the zoom runs out before then, you drop.
+- Power-ups float in the air and lie on the streets, 21 of them (30% more than Normal Mode).
 - Every power-up is in play.
 
 ### Normal Mode
@@ -65,7 +66,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 | ☣ Poison cloud shooter | Weapon for 12s: globs that leave a toxic cloud dealing damage for 5s (SuperHuman only) |
 | 💣 Bombs | Explosives that break buildings, 12s |
 | ⚔ Sword | Slashes that carve buildings. Kept until another weapon replaces it |
-| 🗡 Mega slash | Next attack is a 110m slash that cuts through buildings |
+| 🗡 Mega slash | 3 charges: each of your next 3 attacks is a 110m slash that cuts through buildings |
 | 🕳 Black hole | Next attack opens a giant black hole that pulls everything in (SuperHuman only) |
 | 🛸 Drone | Shoots the nearest enemy every 1s at short range. 15s, or permanent in Normal |
 | ☄ Meteor shower | 20 meteors rain around the nearest enemy (SuperHuman only) |
