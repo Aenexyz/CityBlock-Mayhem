@@ -65,6 +65,16 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
   - Collapses leave rubble piles that stay until you destroy them.
 - **AI difficulty:** choose Easy, Normal or Hard.
 
+## Sound
+
+All sound effects are synthesized in the browser, with no audio files:
+- **Weapons:** each one has its own sound.
+- **Around you:** footsteps (yours and nearby fighters'), bullets whizzing past your head, bullet impacts, explosions and building collapses.
+- **Alerts:** kill and elimination cues, a siren when the zone starts shrinking, a buzz while you're outside it, and a heartbeat below 30 HP.
+- **Background:** sound for each map (wind in the City, a low rumble in Tunnels, a humming, dripping warehouse in Deathmatch).
+- **Direction and echo:** other fighters' sounds come from their direction, and there's more echo indoors.
+- **Mute:** the 🔊 button or M mutes everything, and the setting is remembered.
+
 ## Power-ups
 
 | Power-up | Effect |
@@ -98,3 +108,4 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 | Throw flashbang (Normal) | 💥 button | 1 or Q |
 | Throw smoke (Normal) | 💨 button | 2 or R |
 | Flashlight on/off (Deathmatch) | 🔦 button | L |
+| Sound on/off | 🔊 button | M |
