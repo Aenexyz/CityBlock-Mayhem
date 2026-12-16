@@ -31,7 +31,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 #opps .score{display:block;width:min(46vw,230px);background:#000a;border:0;border-radius:10px;padding:6px 8px;font:inherit;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000;pointer-events:auto;cursor:pointer;text-align:left}
 #opps .score.col{width:auto;min-height:36px;padding:8px 12px;font-size:13px;border-radius:18px}
 #opps .score.col span{opacity:.7;margin-left:2px}
-#opps .sh,#opps .sr{display:grid;grid-template-columns:minmax(0,1fr) 26px 26px;gap:4px;align-items:center;text-align:right}
+#opps .sh,#opps .sr{display:grid;grid-template-columns:minmax(0,1fr) 34px 26px;gap:4px;align-items:center;text-align:right}
 #opps .sh{font-size:10px;letter-spacing:.08em;color:#a9c3ea;padding-bottom:3px;border-bottom:1px solid #ffffff22;margin-bottom:3px}
 #opps .sh span:first-child,#opps .sr .nm{text-align:left}
 #opps .sr{padding:2px 0}#opps .sr.me{color:#7dffb0}#opps .sr.down{opacity:.5}
@@ -155,7 +155,7 @@ details.legend[open] summary::after{content:' ▴'}
 .pus{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;max-width:560px;width:100%;margin:16px auto 0}
 .pu{background:#ffffff12;border:1px solid #ffffff26;border-radius:10px;padding:8px 10px;text-align:left;font-size:13px;line-height:1.35}
 .pu b{display:block;font-size:14px}
-.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;max-width:560px;width:100%;margin:18px auto 0}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;max-width:640px;width:100%;margin:18px auto 0}
 .modes button{font:inherit;text-align:left;color:#fff;background:#ffffff10;border:2px solid #ffffff40;border-radius:14px;padding:12px 14px;cursor:pointer;min-height:44px}
 .modes button b{display:block;font-size:17px;font-weight:900}
 .modes button span{display:block;font-size:13px;line-height:1.35;color:#c9d8f2;margin-top:3px}
@@ -194,6 +194,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <div class="modes" id="modes">
     <button data-m="super" class="sel"><b>SuperHuman Mode</b><span>Tap anywhere to zoom across the city, and zoom into a building to run up its side. Extra power-ups float in the air and on the streets, and every power-up is in play.</span></button>
     <button data-m="normal"><b>Normal Mode</b><span>No zooming: walk and jump. Power-ups lie on the streets, and AK-47s, snipers and bazookas wait on the ground to swap with your gun.</span></button>
+    <button data-m="zombie"><b>Zombie Mode</b><span>Survive 10 minutes in a dark facility as zombies close in faster and faster. Weapons on the floor, a flashlight in hand, points for every kill and for surviving.</span></button>
   </div>
   <p style="font-size:14px;color:#a9c3ea">Drag to look · Walk with the left stick or WASD · Hold the red button to fire (drag it to aim) · Shrinking zone: last one standing wins · Time limit: most eliminations wins, and you respawn</p>
   <details class="legend"><summary>Power-ups and weapons</summary>
@@ -244,7 +245,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <div id="lobList" class="loblist"></div>
   <div id="hostCtl">
     <div class="diff" id="lobMap"><button data-k="city">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button></div>
-    <div class="diff" id="lobMode"><button data-m="super">SuperHuman</button><button data-m="normal">Normal</button></div>
+    <div class="diff" id="lobMode"><button data-m="super">SuperHuman</button><button data-m="normal">Normal</button><button data-m="zombie">Zombie</button></div>
     <div class="diff" id="lobBots"><span class="lbl">AI bots</span><button data-n="0">0</button><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div>
     <div class="diff" id="lobRule"><button data-r="zone">Shrinking zone</button><button data-r="time">Time limit</button><button data-t="180">3 min</button><button data-t="300">5 min</button><button data-t="600">10 min</button></div>
     <div class="diff" id="lobDiff"><button data-d="easy">Easy AI</button><button data-d="normal">Normal AI</button><button data-d="hard">Hard AI</button></div>
@@ -388,7 +389,8 @@ let mapKey='city';
 const MAPS={
   city:{name:'City',ceil:W,dash:60,jump:17},
   tunnels:{name:'Tunnels',ceil:30,dash:30,jump:12},   // half the zoom distance and jump height; walls reach the 30m ceiling
-  dm:{name:'Deathmatch',ceil:25,dash:60,jump:15,dark:true,normalOnly:true}
+  dm:{name:'Deathmatch',ceil:25,dash:60,jump:15,dark:true,normalOnly:true},
+  zm:{name:'Zombie Facility',ceil:30,dash:0,jump:15,dark:true,zombieOnly:true}
 };
 const mapCfg=()=>MAPS[mapKey];
 let CEIL=W,mapSpawns=null,reach=null;
@@ -482,6 +484,48 @@ function genDM(seed){
     const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:col,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.8}));gl.scale.set(9,9,1);gl.position.set(px,py,pz);mapDecor.add(gl);
   }
 }
+// Zombie Facility: solid concrete with rooms carved out, linked by hallways and low tunnels, under a 30m block ceiling.
+// Lamps hang on a grid, but not every spot gets one, so some areas stay dark.
+function genZM(seed){
+  const R=mulberry(seed),ROOF=6,TUN=2;
+  const roof=newBid(0x26292e,true),wall=newBid(0x474c54,true);
+  for(let z=0;z<NZ;z++)for(let x=0;x<NX;x++){for(let y=0;y<ROOF;y++)put(x,y,z,wall);put(x,ROOF,z,roof);}
+  const carve=(x0,z0,x1,z1,h)=>{for(let z=Math.max(1,Math.min(z0,z1));z<=Math.min(NZ-2,Math.max(z0,z1));z++)for(let x=Math.max(1,Math.min(x0,x1));x<=Math.min(NX-2,Math.max(x0,x1));x++)for(let y=0;y<h;y++)solid[I(x,y,z)]=0;};
+  // rooms: one per 20x20 block of the map (most blocks), random size inside it
+  const rooms=[];
+  for(let gz=0;gz<4;gz++)for(let gx=0;gx<4;gx++){
+    if(R()<0.12&&rooms.length>3)continue;
+    const w=8+((R()*7)|0),d=8+((R()*7)|0),x0=gx*20+2+((R()*(16-w))|0),z0=gz*20+2+((R()*(16-d))|0);
+    carve(x0,z0,x0+w-1,z0+d-1,ROOF);rooms.push({x0,z0,x1:x0+w-1,z1:z0+d-1,cx:x0+(w>>1),cz:z0+(d>>1)});
+  }
+  // link every room (closest first, like a spanning tree) plus a few extra loops; some links are low tunnels
+  const link=(a,b)=>{const h=R()<0.3?TUN:ROOF,wd=R()<0.5?1:2;
+    if(R()<.5){carve(a.cx,a.cz-wd,b.cx,a.cz+wd,h);carve(b.cx-wd,a.cz,b.cx+wd,b.cz,h);}
+    else{carve(a.cx-wd,a.cz,a.cx+wd,b.cz,h);carve(a.cx,b.cz-wd,b.cx,b.cz+wd,h);}};
+  const inTree=[rooms[0]],rest=rooms.slice(1);
+  while(rest.length){let bi=0,bj=0,bd=1e9;for(let i=0;i<inTree.length;i++)for(let j=0;j<rest.length;j++){const d=Math.abs(inTree[i].cx-rest[j].cx)+Math.abs(inTree[i].cz-rest[j].cz);if(d<bd){bd=d;bi=i;bj=j;}}
+    link(inTree[bi],rest[bj]);inTree.push(rest.splice(bj,1)[0]);}
+  for(let k=0;k<4;k++){const a=rooms[(R()*rooms.length)|0],b=rooms[(R()*rooms.length)|0];if(a!==b)link(a,b);}
+  // obstacles: crates and pillars in rooms, low barricades in hallways
+  for(const r of rooms){
+    const n=2+((R()*4)|0);
+    for(let i=0;i<n;i++){const x=r.x0+1+((R()*(r.x1-r.x0-2))|0),z=r.z0+1+((R()*(r.z1-r.z0-2))|0);if(Math.abs(x-r.cx)<2&&Math.abs(z-r.cz)<2)continue;
+      const h=1+((R()*2)|0),id=newBid(CRATE_COLS[(R()*4)|0],false,[x,x+1,z,z]);for(let y=0;y<h;y++){put(x,y,z,id);if(R()<.5)put(x+1,y,z,id);}}
+    if(r.x1-r.x0>10&&r.z1-r.z0>10){const x=r.cx+((R()*4)|0)-2+3,z=r.cz+((R()*4)|0)-2+3;for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let y=0;y<ROOF;y++)if(x+a<r.x1&&z+b<r.z1)put(x+a,y,z+b,wall);}
+  }
+  for(let k=0;k<26;k++){const x=2+((R()*(NX-4))|0),z=2+((R()*(NZ-4))|0);if(solid[I(x,0,z)]||rooms.some(r=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1))continue;put(x,0,z,newBid(0x6b6f76,false,[x,x,z,z]));}
+  mapSpawns=rooms.map(r=>[(r.cx+.5)*S,(r.cz+.5)*S]).sort(()=>R()-.5).slice(0,8);
+  // lamps on a 12-block grid, only in tall spaces, and about half the spots left empty
+  const spots=[];
+  for(let gz=6;gz<NZ-4;gz+=12)for(let gx=6;gx<NX-4;gx+=12){const x=gx+((R()*3)|0)-1,z=gz+((R()*3)|0)-1;if(!solid[I(x,ROOF-1,z)]&&!solid[I(x,0,z)])spots.push([x,z]);}
+  spots.sort(()=>R()-.5);
+  for(const [x,z] of spots.slice(0,Math.min(14,Math.ceil(spots.length*0.55)))){
+    const col=[0xffd9a0,0xfff0c8,0x9fd8ff][(R()*3)|0],px=(x+.5)*S,pz=(z+.5)*S,py=ROOF*S-1.2;
+    const L=new THREE.PointLight(col,2.3,70,1.6);L.position.set(px,py,pz);mapDecor.add(L);
+    const bulb=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.5,1.6),new THREE.MeshBasicMaterial({color:col}));bulb.position.set(px,ROOF*S-0.3,pz);mapDecor.add(bulb);
+    const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:col,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.8}));gl.scale.set(9,9,1);gl.position.set(px,py,pz);mapDecor.add(gl);
+  }
+}
 // floor cells you can actually walk to from the first spawn (used to place items on Tunnels and Deathmatch)
 function computeReach(){
   if(mapKey==='city'){reach=null;return;}
@@ -504,7 +548,7 @@ function genMap(seed){
   if(mapKey==='city'){genCity(seed);hardIds.clear();}
   else{
     solid.fill(0);bid.fill(0);bcol=[new THREE.Color(0xffffff)];layerCnt=[null];bbox=[null];rubbleIds.clear();rubbleCache.clear();hardIds.clear();pendingCells=[];pendingBids.clear();
-    mapKey==='tunnels'?genTunnels(seed):genDM(seed);
+    mapKey==='tunnels'?genTunnels(seed):mapKey==='zm'?genZM(seed):genDM(seed);
   }
   computeReach();applyEnv();
 }
@@ -924,7 +968,10 @@ const SFX={
   start:()=>{[392,523,659,784].forEach((f,i)=>tone(f,f,i===3?.5:.22,'triangle',.11,{dry:1,delay:i*.11}));},
   win:()=>{[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,i===4?.7:.2,'triangle',.13,{dry:1,delay:i*.12}));},
   lose:()=>{[392,330,262,196].forEach((f,i)=>tone(f,f*0.98,i===3?.8:.25,'sawtooth',.06,{dry:1,delay:i*.18}));},
-  drip(){tone(1700+R1()*700,500,.08,'sine',.045,{pan:R1()*1.6-.8});}
+  drip(){tone(1700+R1()*700,500,.08,'sine',.045,{pan:R1()*1.6-.8});},
+  groan(p){const s=at(p);if(s.v<0.05)return;const o={pan:s.pan};tone(110+R1()*50,70,.7+R1()*.4,'sawtooth',.07*s.v,o);noise(.6,.05*s.v,500,'bandpass',250,o);},
+  bite(p){const s=at(p),o={pan:s.pan};noise(.12,.35*Math.max(.3,s.v),1400,'bandpass',500,o);tone(180,90,.12,'square',.08*s.v,o);},
+  splat(p){const s=at(p),o={pan:s.pan};noise(.3,.3*Math.max(.2,s.v),700,'lowpass',120,o);tone(140,50,.25,'sine',.15*s.v,o);}
 };
 // background sound for each map (wind in the city, a low rumble in Tunnels, a humming warehouse in Deathmatch)
 function startAmb(){
@@ -948,7 +995,7 @@ function setMuted(m){muted=m;try{localStorage.setItem('cbm_mute',m?'1':'0');}cat
 
 // ================= ENTITIES =================
 function makeEnt(isAI){return{isAI,id:'e'+(entSeq++),name:'AI',color:0xff2d55,local:false,alive:true,kills:0,place:0,model:null,burnUntil:0,burnSrc:null,net:null,pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,hp:100,dashT:0,dashDir:new THREE.Vector3(),cdReady:0,noCdUntil:0,weapon:'gun',weaponUntil:0,slowUntil:0,frozenUntil:0,onGround:false,fireReady:0,lastHit:-9,think:0,los:false,losT:0,seenT:0,
-  torch:false,torchOn:false,nvgUntil:0,spot:null,lens:null,
+  torch:false,torchOn:false,nvgUntil:0,spot:null,lens:null,pts:0,zk:0,
   special:null,specialN:0,wallRun:false,wallDir:new THREE.Vector3(),shieldUntil:0,droneUntil:0,droneFire:0,stunUntil:0,meteor:null,walk:new THREE.Vector3(),walkUntil:0,
   base:'gun',stealthUntil:0,revealUntil:0,lastSeen:null,path:null,pi:0,navT:0,strafeDir:1,strafeUntil:0,stuckT:0,stuckPos:new THREE.Vector3(),goalKey:'',
   vest:0,helm:0,flash:0,smoke:0,blindUntil:0,ammo:null,nadeT:0};}
@@ -1056,7 +1103,7 @@ function hitMarker(){const h=$('hitm');h.style.opacity=1;clearTimeout(h._t);h._t
 // damage is always applied by whoever controls the target; hits on other players' fighters are sent to them
 function damage(e,amt,src,quiet){
   if(over||amt<=0||!e.alive)return;
-  if(!owned(e)){if(net&&src&&owned(src))net.send('hit',{to:e.id,a:+amt.toFixed(2),s:src.id});if(src===player&&!quiet)hitMarker();return;}
+  if(!owned(e)){if(net&&(src?owned(src):authority()))net.send('hit',{to:e.id,a:+amt.toFixed(2),s:src?src.id:null});if(src===player&&!quiet)hitMarker();return;}
   if(now<e.shieldUntil){if(!quiet){burst(eye(e),0x4fd1ff,6);if(src===player)SFX.nope();}return;}
   // armor soaks 60% of each hit until it's used up (vest first, then helmet)
   if(e.vest+e.helm>0){
@@ -1072,7 +1119,7 @@ function killEnt(e,src){
   if(!e.alive)return;
   e.alive=false;e.hp=0;e.dashT=0;e.deaths=(e.deaths||0)+1;
   if(rule==='time'&&owned(e))e.respawnAt=now+RESPAWN;
-  if(src&&src!==e)src.kills++;
+  if(src&&src!==e){src.kills++;if(rule==='zombie')src.pts=(src.pts||0)+50;}
   feed(e,src);
   if(net&&owned(e))net.send('dead',{id:e.id,by:src?src.id:null});
   burst(eye(e),0xff3355,30);
@@ -1088,6 +1135,14 @@ function respawn(e){
   e.shieldUntil=now+2; // brief spawn protection
   if(e===player){$('elim').style.display='none';restoreControls();toast('BACK IN THE FIGHT','#7dffb0');SFX.start();}
 }
+// Zombie Mode ends when everyone's down or the clock hits 0 (survivors get +200); highest score wins
+function zombieEnd(timeUp){
+  if(over)return;
+  const surv=timeUp?ents.filter(e=>e.alive):[];for(const e of surv)e.pts=(e.pts||0)+200;
+  const top=Math.max(...ents.map(e=>e.pts||0)),lead=ents.filter(e=>(e.pts||0)===top),w=lead.length===1?lead[0]:null;
+  if(net)net.send('end',{w:w?w.id:null,draw:!w,zb:surv.map(e=>e.id)});
+  endGame(w===player,w,!w);
+}
 function feed(e,src){
   if(e===player)SFX.death();else if(src===player)SFX.kill();
   const who=src&&src!==e?src.name:null;
@@ -1097,7 +1152,8 @@ function feed(e,src){
 }
 function checkEnd(){
   if(over)return;
-  if(rule==='time'){if(!player.alive)showEliminated();return;} // time-limit matches end on the clock, not on deaths
+  if(rule==='time'){if(!player.alive)showEliminated();return;}
+  if(rule==='zombie'){if(authority()&&!ents.some(e=>e.alive))zombieEnd(false);else if(!player.alive)showEliminated();return;} // time-limit matches end on the clock, not on deaths
   if(net&&!net.isHost){if(!player.alive)showEliminated();return;}
   const alive=ents.filter(e=>e.alive);
   if(!net&&!player.alive){endGame(false,alive.length===1?alive[0]:null);return;}
@@ -1202,7 +1258,7 @@ const bulletMatS=new THREE.MeshBasicMaterial({color:0xffffff});
 const rocketGeo=new THREE.BoxGeometry(0.32,0.32,1.5);
 // gun stats. "gun" is the starting pistol (slower and harder hitting in Normal Mode)
 const GUNS={
-  gun:{name:'PISTOL',rate:()=>mode==='normal'?0.28:0.11,dmg:()=>mode==='normal'?9:6,speed:230,spread:0,life:1.6,range:()=>mode==='normal'?110:190,band:[15,60]},
+  gun:{name:'PISTOL',rate:()=>mode!=='super'?0.28:0.11,dmg:()=>mode!=='super'?9:6,speed:230,spread:0,life:1.6,range:()=>mode!=='super'?110:190,band:[15,60]},
   ak47:{name:'AK-47',rate:()=>0.09,dmg:()=>7,speed:260,spread:0.018,life:1.6,range:()=>140,band:[15,70]},
   sniper:{name:'SNIPER',rate:()=>1.1,dmg:()=>60,speed:700,spread:0,life:1,range:()=>320,band:[60,250]},
   bazooka:{name:'BAZOOKA',rate:()=>1.3,dmg:()=>45,speed:95,rocket:true,life:5,range:()=>150,band:[30,100]}
@@ -1211,7 +1267,8 @@ const WRANK={gun:0,sniper:1,bazooka:2,ak47:3};
 function rayMarch(o,d,maxD,ignore){
   for(let t=0;t<maxD;t+=0.8){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t;
     if(y<0||solidAt(x,y,z))return t;
-    for(const e of ents){if(e===ignore||!e.alive)continue;if(Math.abs(x-e.pos.x)<HX&&Math.abs(y-e.pos.y)<HY&&Math.abs(z-e.pos.z)<HX)return t;}}
+    for(const e of ents){if(e===ignore||!e.alive)continue;if(Math.abs(x-e.pos.x)<HX&&Math.abs(y-e.pos.y)<HY&&Math.abs(z-e.pos.z)<HX)return t;}
+    for(const e of zombies){if(!e.alive)continue;if(Math.abs(x-e.pos.x)<HX&&Math.abs(y-e.pos.y)<HY&&Math.abs(z-e.pos.z)<HX)return t;}}
   return maxD;
 }
 function fire(e,dir,origin){
@@ -1316,7 +1373,9 @@ function updateProjs(dt){
       pr.pos.addScaledVector(pr.vel,dt/n);
       const p=pr.pos;
       let tgt=null;for(const o of ents)if(o!==pr.owner&&o.alive&&inBox(p,o,pr.bomb?0.6:0.3)){tgt=o;break;}
-      if(tgt){
+      let zt=null;if(!tgt&&zombies.length)for(const z of zombies)if(z.alive&&inBox(p,z,pr.bomb?0.6:0.35)){zt=z;break;}
+      if(zt){if(!pr.ghost){if(pr.bomb)boom(p);else hitZombie(zt,pr.dmg,pr.owner);}else if(!pr.bomb)burst(p,0x7dff4d,3);dead=true;}
+      else if(tgt){
         if(pr.ghost){if(!pr.bomb&&tgt!==player)burst(p,0xffe08a,4);}
         else if(pr.bomb)boom(p);else{damage(tgt,pr.dmg,pr.owner);if(tgt!==player)burst(p,0xffe08a,6);}
         dead=true;
@@ -1343,6 +1402,7 @@ function explode(p,owner,o={},remote){
     const dx=(x+.5)*S-p.x,dy=(y+.5)*S-p.y,dz=(z+.5)*S-p.z;
     if(dx*dx+dy*dy+dz*dz<R*R&&removeVoxel(x,y,z,removed<14))removed++;
   }
+  if(authority())for(const z of zombies){if(!z.alive)continue;const d=z.pos.distanceTo(p);if(d<DR)hitZombie(z,DMG*(0.4+0.6*(1-d/DR)),owner);}
   for(const e of ents){
     if(!e.alive||!owned(e))continue;
     const d=e.pos.distanceTo(p);
@@ -1516,7 +1576,7 @@ const NORMAL_PU=['bomb','slash','slow','freeze','drone','mega','shield','heal','
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&k!=='nvg'&&k!=='torch');
 const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,torch:1.6,shield:.35,slash:.3,slow:.3,freeze:.3,drone:.3,mega:.3,stealth:.4};
 const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:.7,shield:1,meteor:.8,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9};
-function pickType(){const dm=mapKey==='dm',ks=dm?Object.keys(DM_W):mode==='normal'?NORMAL_PU:SUPER_PU,Wt=dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
+function pickType(){const dm=mapKey==='dm',ks=dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU,Wt=dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
 function getIcon(k){if(iconTex[k])return iconTex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(PU[k].icon,64,70);return iconTex[k]=new THREE.CanvasTexture(c);}
@@ -1527,7 +1587,7 @@ function placePU(pu){
   const p=new THREE.Vector3();
   for(let t=0;t<60;t++){
     if(mapKey!=='city'){p.copy(floorSpot(2.6));}
-    else if(pu.road||mode==='normal'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
+    else if(pu.road||mode!=='super'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
     else p.set(15+Math.random()*(W-30),5+Math.random()*95,15+Math.random()*(W-30));
     if(freeSpot(p))break;}
   setPUType(pu,pickType());pu.pos.copy(p);pu.active=true;
@@ -1559,7 +1619,7 @@ function applyPU(e,k){
   else if(k==='slow'){foes.forEach(o=>affect(o,'slow',e));}
   else if(k==='freeze'){foes.forEach(o=>affect(o,'freeze',e));}
   else if(k==='blackhole'||k==='mega'){e.special=k;e.specialN=k==='mega'?3:1;}
-  else if(k==='drone'){e.droneUntil=mode==='normal'?Infinity:now+15;e.droneFire=now+1;}
+  else if(k==='drone'){e.droneUntil=mode!=='super'?Infinity:now+15;e.droneFire=now+1;}
   else if(k==='stealth'){e.stealthUntil=now+10;e.revealUntil=0;}
   else if(k==='vest'){e.vest=50;}
   else if(k==='helmet'){e.helm=25;}
@@ -1575,7 +1635,7 @@ function applyPU(e,k){
   if(!me)return;
   const nm=near?near.name:'';
   const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',slash:'⚔ SWORD (until replaced)',slow:'🐌 ENEMIES SLOWED · 5s',freeze:'❄ ENEMIES FROZEN · 3s',
-    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode==='normal'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
+    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER ON '+nm,lightning:'🌩 LIGHTNING STRIKES '+nm,heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
     flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · 30s',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
   toast(msg,'#7dffb0');SFX.pick();
@@ -1709,9 +1769,9 @@ function swapWeapon(e,it){
 }
 let nearWpn=null;
 function updateWpns(dt){
-  if(mode!=='normal')return;
-  const wMax=mapKey==='dm'?16:8;
-  wpnT-=dt;if(wpnT<=0){wpnT=mapKey==='dm'?5:12;if(wpns.length<wMax)wpns.push(makeWpn(randGun(),streetSpot(1)));}
+  if(mode==='super')return;
+  const wMax=mode==='zombie'?24:mapKey==='dm'?16:8;
+  wpnT-=dt;if(wpnT<=0){wpnT=mode==='zombie'?4:mapKey==='dm'?5:12;if(wpns.length<wMax)wpns.push(makeWpn(randGun(),streetSpot(1)));}
   nearWpn=null;let nd=4.2;
   for(const it of wpns){
     it.ph+=dt;it.model.rotation.y+=dt*1.2;it.model.position.y=Math.sin(it.ph*2)*0.15;it.ring.material.opacity=.5+.3*Math.sin(it.ph*4);
@@ -1794,7 +1854,7 @@ function flashBang(p,remote,owner){
 }
 function ghostNade(d){const o=entById(d.o);if(!o)return;const mesh=new THREE.Mesh(nadeGeo,nadeMat[d.k]);scene.add(mesh);
   nades.push({ghost:true,kind:d.k,owner:o,pos:new THREE.Vector3(...d.p),vel:new THREE.Vector3(...d.v),fuse:9,mesh,spin:0});}
-function playerThrow(kind){if(!running||over||mode!=='normal')return;throwNade(player,kind,fwd(player.yaw,player.pitch));}
+function playerThrow(kind){if(!running||over||mode==='super')return;throwNade(player,kind,fwd(player.yaw,player.pitch));}
 
 // ================= SHRINKING ZONE =================
 const ZSTAGES=[{wait:25,to:220,dur:25,dps:2},{wait:20,to:140,dur:25,dps:4},{wait:20,to:80,dur:20,dps:6},{wait:15,to:35,dur:20,dps:9},{wait:15,to:8,dur:25,dps:14}];
@@ -1809,7 +1869,7 @@ const zoneTex=zoneTexture();
 const zoneMesh=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,96,1,true),new THREE.MeshBasicMaterial({map:zoneTex,color:0x9a5cff,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
 zoneMesh.visible=false;scene.add(zoneMesh);
 function resetZone(seed){
-  if(rule==='time'){zone={cx:W/2,cz:W/2,r:1e5,stage:ZSTAGES.length,phase:'wait',t:0,from:1e5,dps:0};return;}
+  if(rule!=='zone'){zone={cx:W/2,cz:W/2,r:1e5,stage:ZSTAGES.length,phase:'wait',t:0,from:1e5,dps:0};return;}
   const R=mulberry((seed??((Math.random()*1e9)|0))+7);
   const cx=W/2+(R()-.5)*120,cz=W/2+(R()-.5)*120;
   zone={cx,cz,r:380,stage:0,phase:'wait',t:0,from:380,dps:1};
@@ -1820,7 +1880,7 @@ function zoneHurt(e,amt){
   if(e.hp<=0)killEnt(e,e.lastSrc||null);
 }
 function updateZone(dt){
-  if(rule==='time'){zoneMesh.visible=false;return;}
+  if(rule!=='zone'){zoneMesh.visible=false;return;}
   const z=zone;z.t+=dt;
   if(z.stage<ZSTAGES.length){
     const st=ZSTAGES[z.stage];
@@ -1905,6 +1965,93 @@ function aiNormal(a,dt,T,to,dist){
   a.stuckT+=dt;if(a.stuckT>0.8){if(a.pos.distanceTo(a.stuckPos)<1.2&&a.walk.lengthSq()>0)jump(a);a.stuckPos.copy(a.pos);a.stuckT=0;}
 }
 
+// ================= ZOMBIES (Zombie Mode) =================
+// The host (or you, in solo) runs the zombies. They follow a flow field toward the nearest living
+// fighter, bite at close range, and come in bigger, tougher, faster waves as the clock runs down.
+const zombies=[];let zSeq=0,zSpawnT=0,zFlowT=0,zDist=null;
+const zMat={body:new THREE.MeshLambertMaterial({color:0x56783f}),skin:new THREE.MeshLambertMaterial({color:0x8dab68}),cloth:new THREE.MeshLambertMaterial({color:0x3a3750}),eye:new THREE.MeshBasicMaterial({color:0xff3a2a})};
+const zGeo={leg:new THREE.BoxGeometry(.45,1,.5),torso:new THREE.BoxGeometry(1.3,1.3,.8),head:new THREE.BoxGeometry(.85,.8,.85),arm:new THREE.BoxGeometry(.3,.3,1.1),eye:new THREE.BoxGeometry(.16,.1,.05)};
+function makeZombieModel(){
+  const g=new THREE.Group(),add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o;};
+  add(zGeo.leg,zMat.cloth,-.35,-.8,0);add(zGeo.leg,zMat.cloth,.35,-.8,0);add(zGeo.torso,zMat.body,0,.15,0);add(zGeo.head,zMat.skin,0,1.02,0);
+  add(zGeo.arm,zMat.skin,-.85,.45,-.5);add(zGeo.arm,zMat.skin,.85,.45,-.5);add(zGeo.eye,zMat.eye,-.18,1.08,-.44);add(zGeo.eye,zMat.eye,.18,1.08,-.44);
+  scene.add(g);return g;
+}
+function spawnZombie(p,hp,id){
+  const z={isZombie:true,id:id||('z'+(zSeq++)),name:'ZOMBIE',pos:p.clone(),vel:new THREE.Vector3(),walk:new THREE.Vector3(),dashDir:new THREE.Vector3(),yaw:Math.random()*6,pitch:0,hp,alive:true,
+    atkT:0,onGround:false,dashT:0,frozenUntil:0,slowUntil:0,stunUntil:0,shieldUntil:0,stealthUntil:0,revealUntil:0,burnUntil:0,vest:0,helm:0,stuckT:0,stuckPos:p.clone(),phase:Math.random()*6,model:makeZombieModel(),netP:null};
+  zombies.push(z);return z;
+}
+function removeZombie(z,fx){z.alive=false;if(z.model){scene.remove(z.model);z.model=null;}if(fx){burst(eye(z),0x7dff4d,20);burst(eye(z),0x8a1010,12);}}
+function clearZombies(){for(const z of zombies)removeZombie(z,false);zombies.length=0;zDist=null;}
+const zAliveN=()=>zombies.reduce((n,z)=>n+(z.alive?1:0),0);
+function hitZombie(z,dmg,src){
+  if(!z.alive)return;
+  burst(eye(z),0x7dff4d,4);if(src===player)hitMarker();
+  if(!authority()){if(net&&src&&owned(src))net.send('zhit',{id:z.id,a:+dmg.toFixed(1),s:src.id});return;}
+  z.hp-=dmg;if(z.hp<=0)killZombie(z,src);
+}
+function killZombie(z,src,remote){
+  if(!z.alive)return;
+  removeZombie(z,true);SFX.splat(z.pos);
+  if(src){src.pts=(src.pts||0)+10;src.zk=(src.zk||0)+1;}
+  if(!remote&&net)net.send('zkill',{id:z.id,by:src?src.id:null});
+}
+// steps from every open floor cell to the nearest living fighter
+function zFlow(){
+  zDist=zDist||new Int16Array(NX*NZ);zDist.fill(-1);const q=[];
+  for(const f of ents){if(!f.alive)continue;const c=Math.floor(f.pos.x/S)+NX*Math.floor(f.pos.z/S);if(c>=0&&c<NX*NZ&&zDist[c]<0){zDist[c]=0;q.push(c);}}
+  for(let h=0;h<q.length;h++){const c=q[h],x=c%NX,z=(c/NX)|0,d=zDist[c];
+    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Z=z+b;if(X<0||Z<0||X>=NX||Z>=NZ)continue;const n=X+NX*Z;if(zDist[n]>=0||solid[I(X,0,Z)])continue;zDist[n]=d+1;q.push(n);}}
+}
+// new zombies appear out of sight: far from every fighter
+function zSpawnSpot(){
+  let fallback=null,far=null;
+  for(let t=0;t<50;t++){const p=floorSpot(HY+0.01);if(!p)continue;let md=1e9;for(const f of ents)if(f.alive)md=Math.min(md,f.pos.distanceTo(p));
+    if(md>45&&md<150)return p;if(md>=150&&!far)far=p;if(md>25&&md<=45&&!fallback)fallback=p;}
+  return far||fallback;
+}
+function updateZombies(dt){
+  if(rule!=='zombie')return;
+  const k=Math.min(1,now/timeLimit),fs=ents.filter(e=>e.alive);
+  if(authority()&&!over){
+    const target=Math.min(42,Math.round((4+30*Math.pow(k,1.3))*(0.7+0.15*fs.length)));
+    zSpawnT-=dt;
+    if(zSpawnT<=0&&fs.length){zSpawnT=Math.max(0.5,2.6-2*k);if(zAliveN()<target){const p=zSpawnSpot();if(p)spawnZombie(p,Math.round(35+45*k));}}
+    zFlowT-=dt;if(zFlowT<=0){zFlowT=0.35;zFlow();}
+    const sp=8+6*k;
+    for(const z of zombies){
+      if(!z.alive)continue;
+      let tgt=null,td=1e9;for(const f of fs){const d=f.pos.distanceTo(z.pos);if(d<td){td=d;tgt=f;}}
+      let dx=0,dz=0;
+      if(tgt&&td<9&&Math.abs(tgt.pos.y-z.pos.y)<4){dx=tgt.pos.x-z.pos.x;dz=tgt.pos.z-z.pos.z;}
+      else if(zDist){
+        const cx=Math.floor(z.pos.x/S),cz=Math.floor(z.pos.z/S),d0=zDist[cx+NX*cz];let best=null,bd=d0<0?1e9:d0;
+        for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+          const X=cx+a,Z=cz+b;if(X<0||Z<0||X>=NX||Z>=NZ)continue;const dd=zDist[X+NX*Z];
+          if(dd<0||dd>=bd)continue;if(a&&b&&(solid[I(cx+a,0,cz)]||solid[I(cx,0,cz+b)]))continue;bd=dd;best=[X,Z];}
+        if(best){dx=(best[0]+.5)*S-z.pos.x;dz=(best[1]+.5)*S-z.pos.z;}else if(tgt){dx=tgt.pos.x-z.pos.x;dz=tgt.pos.z-z.pos.z;}
+      }
+      // don't all stack up in one spot
+      for(const o of zombies){if(o===z||!o.alive)continue;const ox=z.pos.x-o.pos.x,oz=z.pos.z-o.pos.z,od=ox*ox+oz*oz;if(od<4&&od>1e-4){dx+=ox/od*3;dz+=oz/od*3;}}
+      const L=Math.hypot(dx,dz)||1;z.walk.set(dx/L*sp/WALK,0,dz/L*sp/WALK);
+      if(L>0.5)z.yaw=lerpAng(z.yaw,Math.atan2(-dx,-dz),1-Math.exp(-8*dt));
+      physics(z,dt);
+      z.stuckT+=dt;if(z.stuckT>1){if(z.pos.distanceTo(z.stuckPos)<1)jump(z);z.stuckPos.copy(z.pos);z.stuckT=0;}
+      z.atkT-=dt;
+      if(tgt&&td<2.6&&z.atkT<=0){z.atkT=0.9;damage(tgt,10+8*k,null);SFX.bite(z.pos);}
+    }
+    if(zombies.length>60){for(let i=zombies.length-1;i>=0;i--)if(!zombies[i].alive)zombies.splice(i,1);}
+  }
+  // how they look, on every screen
+  for(const z of zombies){
+    if(!z.alive||!z.model)continue;
+    if(!authority()&&z.netP){z.pos.lerp(z.netP,1-Math.exp(-12*dt));if(z.netYaw!=null)z.yaw=lerpAng(z.yaw,z.netYaw,1-Math.exp(-10*dt));}
+    z.phase+=dt*6;z.model.position.copy(z.pos);z.model.position.y+=Math.abs(Math.sin(z.phase))*0.12;z.model.rotation.set(0,z.yaw,Math.sin(z.phase*0.5)*0.08);
+    if(Math.random()<dt*0.12&&z.pos.distanceTo(camera.position)<45)SFX.groan(z.pos);
+  }
+}
+
 // ================= AI =================
 function lerpAng(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t;}
 const rv=s=>new THREE.Vector3((Math.random()-.5)*2*s,(Math.random()-.5)*2*s,(Math.random()-.5)*2*s);
@@ -1913,7 +2060,8 @@ function aiUpdate(a,dt){
   // pick a target: the nearest enemy, re-checked a few times a second (sticks with a visible one)
   a.tgtT=(a.tgtT||0)-dt;
   if(a.tgtT<=0||!a.target||!a.target.alive){a.tgtT=0.5;const cur=a.target&&a.target.alive&&a.los?a.target:null,n=nearestEnemy(a,true)||nearestEnemy(a,false);
-    a.target=cur&&n&&n.pos.distanceTo(a.pos)>cur.pos.distanceTo(a.pos)*0.7?cur:n;}
+    a.target=cur&&n&&n.pos.distanceTo(a.pos)>cur.pos.distanceTo(a.pos)*0.7?cur:n;
+    if(rule==='zombie'){let zb=null,zd=1e9;for(const z of zombies){if(!z.alive)continue;const d=z.pos.distanceTo(a.pos)*0.6;if(d<zd){zd=d;zb=z;}}if(zb&&(!a.target||zd<a.target.pos.distanceTo(a.pos)))a.target=zb;}}
   const p=a.target;if(!p){a.walk.set(0,0,0);return;}
   const ea=eye(a),ep=eye(p),to=ep.clone().sub(ea),dist=to.length();
   a.losT-=dt;if(a.losT<=0){a.los=now>=a.blindUntil&&clearLine(ea,ep)&&(!hidden(p)||dist<14);a.losT=0.15;}
@@ -1935,7 +2083,7 @@ function aiUpdate(a,dt){
       }
     }
   }else a.seenT=Math.max(0,a.seenT-dt*2);
-  if(mode==='normal'){aiNormal(a,dt,p,to,dist);return;}
+  if(mode!=='super'){aiNormal(a,dt,p,to,dist);return;}
   if(now>a.walkUntil)a.walk.set(0,0,0);
   // SuperHuman: get back inside the zone first
   if(zone&&dashReady(a)&&Math.hypot(a.pos.x-zone.cx,a.pos.z-zone.cz)>zoneSafeR()-10){
@@ -2073,11 +2221,15 @@ let scoreKey='',scoreCollapsed=innerWidth<700;
 try{const v=localStorage.getItem('cbm_score');if(v)scoreCollapsed=v==='1';}catch(_){}
 function renderScore(){
   const box=$('opps');
-  if(rule!=='time'){if(scoreKey!==''){box.innerHTML='';scoreKey='';}return;}
-  const rows=[...ents].sort((a,b)=>b.kills-a.kills||(a.deaths||0)-(b.deaths||0));
-  const key=(scoreCollapsed?'c':'o')+rows.map(e=>e.id+e.kills+'/'+(e.deaths||0)+(e.alive?1:0)).join('|');if(key===scoreKey)return;scoreKey=key;
-  // collapsed: just your place and kills; tap to open the full table
-  if(scoreCollapsed){box.innerHTML='<button class="score col" aria-label="Show scoreboard">🏆 #'+(rows.indexOf(player)+1)+' · '+player.kills+' K <span>▾</span></button>';return;}
+  if(rule==='zone'){if(scoreKey!==''){box.innerHTML='';scoreKey='';}return;}
+  const zm=rule==='zombie';
+  const rows=zm?[...ents].sort((a,b)=>(b.pts||0)-(a.pts||0)):[...ents].sort((a,b)=>b.kills-a.kills||(a.deaths||0)-(b.deaths||0));
+  const key=(scoreCollapsed?'c':'o')+rows.map(e=>e.id+(zm?(e.pts||0)+'/'+(e.zk||0):e.kills+'/'+(e.deaths||0))+(e.alive?1:0)).join('|');if(key===scoreKey)return;scoreKey=key;
+  // collapsed: just your place and score; tap to open the full table
+  if(scoreCollapsed){box.innerHTML='<button class="score col" aria-label="Show scoreboard">🏆 #'+(rows.indexOf(player)+1)+' · '+(zm?(player.pts||0)+' pts':player.kills+' K')+' <span>▾</span></button>';return;}
+  if(zm){box.innerHTML='<button class="score" aria-label="Hide scoreboard"><div class="sh"><span>PLAYER ▴</span><span>PTS</span><span>🧟</span></div>'+rows.map((e,i)=>
+    `<div class="sr${e===player?' me':''}${e.alive?'':' down'}"><span class="nm"><i>${i+1}</i><span class="dot" style="background:#${new THREE.Color(e.color).getHexString()}"></span><span class="n"></span></span><b>${e.pts||0}</b><span>${e.zk||0}</span></div>`).join('')+'</button>';
+    box.querySelectorAll('.sr .n').forEach((n,i)=>n.textContent=rows[i]===player?'YOU':rows[i].name);return;}
   box.innerHTML='<button class="score" aria-label="Hide scoreboard"><div class="sh"><span>PLAYER ▴</span><span>K</span><span>D</span></div>'+rows.map((e,i)=>
     `<div class="sr${e===player?' me':''}${e.alive?'':' down'}"><span class="nm"><i>${i+1}</i><span class="dot" style="background:#${new THREE.Color(e.color).getHexString()}"></span><span class="n"></span></span><b>${e.kills}</b><span>${e.deaths||0}</span></div>`).join('')+'</button>';
   box.querySelectorAll('.sr .n').forEach((n,i)=>n.textContent=rows[i]===player?'YOU':rows[i].name);
@@ -2105,7 +2257,7 @@ function updateHUD(){
   $('pArmT').style.display=pa>0?'block':'none';$('pArm').style.width=(pa/75*100)+'%';
   renderScore();
   // grenade buttons
-  const nb=(id,n)=>{const b=$(id);b.style.display=mode==='normal'&&isTouch&&n>0&&!over?'flex':'none';const t='×'+n;if(b.lastChild.textContent!==t)b.lastChild.textContent=t;};
+  const nb=(id,n)=>{const b=$(id);b.style.display=mode!=='super'&&isTouch&&n>0&&!over?'flex':'none';const t='×'+n;if(b.lastChild.textContent!==t)b.lastChild.textContent=t;};
   nb('gFlash',player.flash);nb('gSmoke',player.smoke);
   {const tb=$('gTorch'),show=isTouch&&player.torch&&player.alive&&!over;tb.style.display=show?'flex':'none';
    if(show){tb.classList.toggle('off',!player.torchOn);const t=player.torchOn?'ON':'OFF';if(tb.lastChild.textContent!==t)tb.lastChild.textContent=t;}}
@@ -2137,13 +2289,13 @@ function updateHUD(){
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('cross').style.opacity=scoping?0:1;
   // swap prompt
-  const showSwap=mode==='normal'&&nearWpn&&!over;
+  const showSwap=mode!=='super'&&nearWpn&&!over;
   sb.style.display=showSwap?'flex':'none';
   if(showSwap){const t=(isTouch?'SWAP → ':'G · SWAP → ')+GUNS[nearWpn.type].name;if(sb.textContent!==t)sb.textContent=t;}
   // match clock (time limit) or zone banner
-  if(rule==='time'){
+  if(rule!=='zone'){
     const zb=$('zone'),left=Math.max(0,Math.ceil(timeLimit-now));zb.classList.toggle('out',left<=30);
-    $('zoneTxt').textContent='⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+(left<=30?' · FINAL SECONDS':'');
+    $('zoneTxt').textContent='⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+(rule==='zombie'?' · 🧟 '+zAliveN():'')+(left<=30?' · FINAL SECONDS':'');
     $('zonev').style.opacity=0;
     if(left<=10&&left!==lastTick&&left>0){lastTick=left;tone(1000,1000,.06,'square',.06,{dry:1});}
   }
@@ -2195,6 +2347,7 @@ function buildRoster(roster,myId){
     e.pos.set(sx,HY+0.01,sz);e.yaw=Math.atan2(-(W/2-sx),-(W/2-sz));e.pitch=e===player?0.15:0;e.think=1.2+i*0.2;
     if(e!==player)e.model=makeAvatar(e.color,e.name);
     if(MAPS[mapKey].dark)addSpot(e);
+    if(mode==='zombie'){e.torch=true;e.torchOn=true;}
     ents.push(e);if(r.isAI)bots.push(e);
   });
   player.name='YOU';
@@ -2208,17 +2361,18 @@ function resetGame(seed,roster,myId){
   for(const c of clouds)c.puffs.forEach(p=>scene.remove(p));clouds.length=0;
   for(const h of holes)scene.remove(h.g);holes.length=0;
   for(const ch of chunks)scene.remove(ch.mesh);chunks.length=0;
+  clearZombies();zSpawnT=3;zFlowT=0;
   buildRoster(roster,myId);
   now=0;over=false;shake=0;lastWeapon='';scoping=false;specTarget=null;
   resetZone(seed);
-  const want=mode==='super'?21:16;
+  const want=mode==='zombie'?0:mode==='super'?21:16;
   while(pus.length<want)pus.push(makePU(pus.length%2===0));
   pus.forEach((pu,i)=>{pu.disabled=i>=want;if(pu.disabled){pu.active=false;pu.g.visible=false;}else placePU(pu);});
   for(const it of wpns)scene.remove(it.g);wpns.length=0;nearWpn=null;wpnT=12;
-  if(mode==='normal'&&authority()){
+  if(mode!=='super'&&authority()){
     // a gun near every spawn, the rest around the city
     ents.forEach((e,i)=>{const SP=spawnList(),[sx,sz]=SP[i%SP.length];let p=new THREE.Vector3(sx+(sx<W/2?12:-12),1,sz);if(solidAt(p.x,1,p.z))p=new THREE.Vector3(sx,1,sz+(sz<W/2?12:-12));if(solidAt(p.x,1,p.z))p.set(sx+3,1,sz);wpns.push(makeWpn(randGun(),p));});
-    for(let i=0;i<(mapKey==='dm'?12:6);i++)wpns.push(makeWpn(randGun(),streetSpot(1)));
+    for(let i=0;i<(mode==='zombie'?16:mapKey==='dm'?12:6);i++)wpns.push(makeWpn(randGun(),streetSpot(1)));
   }
   $('elim').style.display='none';
 }
@@ -2227,7 +2381,7 @@ function showHud(){
   for(const id of ['bars','cross','hint'])$(id).style.display='';$('zone').style.display='block';
   $('cd').style.display=mode==='super'?'':'none';
   fb.style.display='flex';if(isTouch)joy.style.display='block';
-  jb.style.display=mode==='normal'&&isTouch?'flex':'none';
+  jb.style.display=mode!=='super'&&isTouch?'flex':'none';
   $('hintMain').textContent=mode==='super'?'Tap to zoom · Drag to look':'Drag to look · Walk over guns to swap';
   $('hintMain').textContent=finePtr?(mode==='super'?'Click to fire · Right-click to zoom · Drag to look':'Click to fire · Drag to look · Walk over guns to swap'):$('hintMain').textContent;
   $('hintPc').textContent=mode==='super'?'WASD walk · Space/F also fire · E zooms at crosshair':(mapKey==='dm'?'WASD walk · Space jump · G swap · 1 flashbang · 2 smoke · L flashlight':'WASD walk · Space jump · G swap · 1 flashbang · 2 smoke');
@@ -2241,11 +2395,11 @@ function startGame(){
   for(let i=1;i<=soloBots;i++)roster.push({id:'b'+i,name:soloBots>1?'AI-'+i:'AI',isAI:true});
   resetGame((Math.random()*1e9)|0,roster,'p0');running=true;showHud();
   SFX.start();startAmb();checkSound();
-  toast(soloBots>1?'FREE-FOR-ALL · LAST ONE STANDING WINS':(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
+  if(mode==='zombie')toast('🧟 SURVIVE 10 MINUTES · THEY GET FASTER','#9dff6a');else toast(soloBots>1?'FREE-FOR-ALL · LAST ONE STANDING WINS':(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
 }
 function restoreControls(){
   for(const id of ['cross','hint'])$(id).style.display='';$('cd').style.display=mode==='super'?'':'none';
-  fb.style.display='flex';if(isTouch)joy.style.display='block';jb.style.display=mode==='normal'&&isTouch?'flex':'none';
+  fb.style.display='flex';if(isTouch)joy.style.display='block';jb.style.display=mode!=='super'&&isTouch?'flex':'none';
 }
 function showEliminated(){
   if(over)return;
@@ -2262,7 +2416,11 @@ function endGame(win,winner,draw){
     const alive=ents.length;
     $('endSub').textContent=win?(alive>2?'Last one standing out of '+alive+' after '+time+', with '+player.kills+' elimination'+(player.kills===1?'':'s')+'.':'You took down '+(ents.find(e=>e!==player)||{}).name+' in '+time+' with '+Math.ceil(player.hp)+' HP left.')
       :(winner?winner.name+' won after '+time:ents.some(e=>e.alive)?'You were eliminated'+(player.lastSrc&&player.lastSrc!==player?' by '+player.lastSrc.name:'')+' after '+time:'Nobody survived after '+time)+'. You got '+player.kills+' elimination'+(player.kills===1?'':'s')+'.';
-    if(rule==='time'){
+    if(rule==='zombie'){
+      const rows=[...ents].sort((a,b)=>(b.pts||0)-(a.pts||0)),place=rows.indexOf(player)+1,mine=player.pts||0;
+      $('endSub').textContent=(draw?'Tied for the top score. ':win?'Top score! ':(winner?winner.name+' won with '+(winner.pts||0)+' points. ':''))+'You finished #'+place+' of '+rows.length+' with '+mine+' points: '+(player.zk||0)+' zombie'+((player.zk||0)===1?'':'s')+', '+player.kills+' player'+(player.kills===1?'':'s')+(player.alive?' and +200 for surviving.':'.');
+    }
+    else if(rule==='time'){
       const rows=[...ents].sort((a,b)=>b.kills-a.kills),place=rows.indexOf(player)+1,k=n=>n+' elimination'+(n===1?'':'s');
       $('endSub').textContent=(draw?'Tied for the most eliminations. ':win?'Top of the scoreboard. ':(winner?winner.name+' won with '+k(winner.kills)+'. ':''))+'You finished #'+place+' of '+rows.length+' with '+k(player.kills)+' and '+(player.deaths||0)+' death'+((player.deaths||0)===1?'':'s')+'.';
     }
@@ -2271,19 +2429,28 @@ function endGame(win,winner,draw){
   },900);
 }
 function hideHud(){stopAmb();for(const id of ['bars','cross','cd','hint','zone','edge','elim'])$(id).style.display='none';zoneMesh.visible=false;}
-const MAP_DESC={city:'A city of tall blocks under open sky.',tunnels:'Walled pathways from the Tunnels floor plan, with crates for cover. Half the zoom and jump height; walls go up to the ceiling.',
+const MAP_DESC={zm:'Zombie Mode only: a dark facility with rooms, hallways and low tunnels under a 30m ceiling, lit by lamps placed with gaps so some areas stay pitch black.',city:'A city of tall blocks under open sky.',tunnels:'Walled pathways from the Tunnels floor plan, with crates for cover. Half the zoom and jump height; walls go up to the ceiling.',
   dm:'Normal Mode only. A dark, roofed warehouse lit by scattered lamps, with extra guns, bombs and grenades, and night vision goggles.'};
 function syncPickers(){
+  const zm=mode==='zombie';
   for(const x of $('modes').children){x.classList.toggle('sel',x.dataset.m===mode);x.classList.toggle('off',x.dataset.m==='super'&&!!MAPS[mapKey].normalOnly);}
-  for(const x of $('maps').querySelectorAll('button'))x.classList.toggle('sel',x.dataset.k===mapKey);
+  for(const x of $('maps').querySelectorAll('button')){x.classList.toggle('sel',x.dataset.k===mapKey);x.classList.toggle('off',zm);}
   $('mapDesc').textContent=MAP_DESC[mapKey];
+  if(typeof syncRules==='function'){for(const b of $('rules').querySelectorAll('button'))b.classList.toggle('off',zm||(!b.dataset.r&&rule!=='time'));if(!zm)syncRules();}
+}
+// Zombie Mode has its own map and rules (10 minutes, last one standing, no zone)
+function setMode(m){
+  const was=mode;mode=m;
+  if(m==='zombie'){mapKey='zm';rule='zombie';timeLimit=600;}
+  else if(was==='zombie'){mapKey='city';rule='zone';timeLimit=300;}
+  syncPickers();
 }
 function syncRules(){
   for(const b of $('rules').querySelectorAll('button')){if(b.dataset.r)b.classList.toggle('sel',b.dataset.r===rule);else{b.classList.toggle('off',rule!=='time');b.classList.toggle('sel',+b.dataset.t===timeLimit);}}
 }
-$('rules').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off'))return;if(b.dataset.r)rule=b.dataset.r;else timeLimit=+b.dataset.t;syncRules();});
-function setMap(k){mapKey=k;if(MAPS[k].normalOnly)mode='normal';syncPickers();}
-$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off'))return;mode=b.dataset.m;syncPickers();});
+$('rules').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||mode==='zombie')return;if(b.dataset.r)rule=b.dataset.r;else timeLimit=+b.dataset.t;syncRules();});
+function setMap(k){if(mode==='zombie')return;mapKey=k;if(MAPS[k].normalOnly)mode='normal';syncPickers();}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off'))return;setMode(b.dataset.m);});
 $('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMap(b.dataset.k);});
 syncPickers();
 $('menuBtn').addEventListener('click',()=>{if(net)leaveRoom();$('end').classList.add('hidden');$('start').classList.remove('hidden');hideHud();});
@@ -2312,7 +2479,7 @@ function update(dt){
     const m=Math.hypot(ix,iz);if(m>1){ix/=m;iz/=m;}
     const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
     player.walk.set(-sy*iz+cy*ix,0,-cy*iz-sy*ix);
-    if(mode==='normal'&&(keys.Space||jumpHeld))jump(player);
+    if(mode!=='super'&&(keys.Space||jumpHeld))jump(player);
     const wantFire=!over&&(shooting||mouseFire||keys.KeyF||(mode==='super'&&keys.Space));
     if(player.weapon==='sniper'&&!player.special){
       // sniper: hold to scope in, release to take the shot
@@ -2330,7 +2497,7 @@ function update(dt){
       if(Math.random()<.5){tc.set(Math.random()<.5?0xff7a1a:0xffd040);sparks.spawn(e.pos.x+(Math.random()-.5)*1.4,e.pos.y+(Math.random()-.5)*2,e.pos.z+(Math.random()-.5)*1.4,0,5+Math.random()*4,0,.45,tc,1.1);}
     }
   }
-  updatePUs(dt);updateProjs(dt);updateHoles(dt);updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
+  updateZombies(dt);updatePUs(dt);updateProjs(dt);updateHoles(dt);updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
   // building physics is decided by the host; clients get the results
   if(authority()){structT-=dt;if(structT<=0&&(pendingCells.length||pendingBids.size)){checkStructure();structT=0.12;}}
   else{pendingCells.length=0;pendingBids.clear();}
@@ -2354,6 +2521,7 @@ function update(dt){
     const ms=e.meteor;
     if(ms&&owned(e)&&now>=ms.next){if(ms.target.alive)dropMeteor(e,ms.target);ms.left--;ms.next=now+0.25;if(ms.left<=0)e.meteor=null;}
   }
+  if(rule==='zombie'&&authority()&&now>=timeLimit&&!over)zombieEnd(true);
   if(rule==='time'){
     for(const e of ents)if(!e.alive&&owned(e)&&e.respawnAt&&now>=e.respawnAt){e.respawnAt=0;respawn(e);}
     // the host (or you, in solo) calls time
@@ -2557,6 +2725,7 @@ function enterRoom(db,code,me,isHost){
     applyNetState(c.key,v);};
   st.on('child_added',onSt);st.on('child_changed',onSt);
   R.child('world').on('value',s=>{if(net&&!net.isHost&&s.val())applyWorld(s.val());});
+  R.child('zs').on('value',s=>{if(net&&!net.isHost&&running)applyZombies(s.val()||[]);});
   showLobby();
 }
 function showLobby(){
@@ -2572,19 +2741,19 @@ function renderLobby(){
   $('lobList').innerHTML=ids.map((id,i)=>`<div><i style="background:#${new THREE.Color(COLORS[i%8]).getHexString()}"></i><span></span>${id===m.host?'<small>HOST</small>':''}</div>`).join('')
     +Array.from({length:nb},(_,i)=>`<div><i style="background:#${new THREE.Color(COLORS[(ids.length+i)%8]).getHexString()}"></i><span>BOT-${i+1}</span><small>AI</small></div>`).join('');
   [...$('lobList').children].forEach((d,i)=>{if(i<ids.length)d.querySelector('span').textContent=(net.players[ids[i]].name||'PLAYER')+(ids[i]===net.me?' (you)':'');});
-  $('lobInfo').textContent=(MAPS[m.map||'city']||MAPS.city).name+' · '+(m.rule==='time'?(m.tl||300)/60+'-min time limit':'Shrinking zone')+' · '+(m.mode==='normal'?'Normal Mode':'SuperHuman Mode')+' · '+ids.length+'/'+MAX_PLAYERS+' players'+(nb?' + '+nb+' AI':'')+' · '+({easy:'Easy',normal:'Normal',hard:'Hard'}[m.diff]||'Normal')+' AI';
+  $('lobInfo').textContent=(MAPS[m.map||'city']||MAPS.city).name+' · '+(m.mode==='zombie'?'10 min, last one standing':m.rule==='time'?(m.tl||300)/60+'-min time limit':'Shrinking zone')+' · '+(m.mode==='zombie'?'Zombie Mode':m.mode==='normal'?'Normal Mode':'SuperHuman Mode')+' · '+ids.length+'/'+MAX_PLAYERS+' players'+(nb?' + '+nb+' AI':'')+' · '+({easy:'Easy',normal:'Normal',hard:'Hard'}[m.diff]||'Normal')+' AI';
   $('hostCtl').style.display=net.isHost?'':'none';$('lobStart').style.display=net.isHost?'':'none';
   for(const b of $('lobMode').children){b.classList.toggle('sel',b.dataset.m===m.mode);b.classList.toggle('off',b.dataset.m==='super'&&m.map==='dm');}
-  for(const b of $('lobMap').children)b.classList.toggle('sel',b.dataset.k===(m.map||'city'));
+  for(const b of $('lobMap').children){b.classList.toggle('sel',b.dataset.k===(m.map||'city'));b.classList.toggle('off',m.mode==='zombie');}
   for(const b of $('lobRule').querySelectorAll('button'))b.classList.toggle('sel',b.dataset.r?b.dataset.r===(m.rule||'zone'):m.rule==='time'&&+b.dataset.t===(m.tl||300));
-  $('lobRule').querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('off',m.rule!=='time'));
+  $('lobRule').querySelectorAll('button').forEach(b=>b.classList.toggle('off',m.mode==='zombie'||(!b.dataset.r&&m.rule!=='time')));
   for(const b of $('lobBots').querySelectorAll('button'))b.classList.toggle('sel',+b.dataset.n===nb);
   for(const b of $('lobDiff').children)b.classList.toggle('sel',b.dataset.d===m.diff);
   $('lobStatus').textContent=net.isHost?(ids.length+nb<2?'Share the code. You need at least one other player or an AI bot.':'Ready when you are.'):'Waiting for the host to start…';
 }
 function startNetMatch(m){
   if(!net)return;
-  mode=m.mode;mapKey=MAPS[m.map]?m.map:'city';rule=m.rule==='time'?'time':'zone';timeLimit=m.tl||300;diffKey=m.diff;diff=DIFF[diffKey];
+  mode=m.mode;mapKey=MAPS[m.map]?m.map:'city';rule=m.mode==='zombie'?'zombie':m.rule==='time'?'time':'zone';timeLimit=m.mode==='zombie'?600:(m.tl||300);diffKey=m.diff;diff=DIFF[diffKey];
   for(const pu of pus)pu.claimT=0;
   resetGame(m.seed,m.roster,net.me);
   // only the host keeps its city randomness for power-ups; everyone else waits for the host's world
@@ -2600,7 +2769,7 @@ function hostStart(){
   const roster=ids.map(id=>({id,name:(net.players[id].name||'PLAYER').slice(0,12)}));
   for(let i=1;i<=(m.bots||0);i++)roster.push({id:'b'+i,name:'BOT-'+i,isAI:true});
   net.R.child('ev').remove();net.seen.clear();net.evKeys=[];
-  net.R.child('st').remove();net.R.child('world').remove();
+  net.R.child('st').remove();net.R.child('world').remove();net.R.child('zs').remove();
   net.R.child('meta').update({state:'play',seed:(Math.random()*1e9)|0,roster,round:(m.round||0)+1});
 }
 function roomGone(msg){
@@ -2613,7 +2782,7 @@ function roomGone(msg){
 }
 function leaveRoom(silent){
   if(!net)return;const n=net;net=null;voxOut=null;
-  try{n.R.child('ev').off();n.R.child('meta').off();n.R.child('players').off();n.R.child('st').off();n.R.child('world').off();
+  try{n.R.child('ev').off();n.R.child('meta').off();n.R.child('players').off();n.R.child('st').off();n.R.child('world').off();n.R.child('zs').off();
     if(n.isHost)n.R.remove();else{n.R.child('players/'+n.me).remove();n.R.child('st/'+n.me).remove();}}catch(e){}
 }
 // ---- syncing fighters ----
@@ -2631,8 +2800,8 @@ function applyNetState(id,v){
   const f=v.f,u=t=>t?now+0.6:0;
   e.stealthUntil=u(f&FL.stealth);e.revealUntil=0;e.shieldUntil=u(f&FL.shield);e.frozenUntil=u(f&FL.frozen);e.slowUntil=u(f&FL.slow);
   e.netDrone=!!(f&FL.drone);e.torch=e.torchOn=!!(f&FL.torch);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);
-  if(!v.al&&e.alive){e.alive=false;checkEnd();}
-  else if(v.al&&!e.alive&&rule==='time'){e.alive=true;e.seen=false;e.pos.copy(e.net.p);}
+  if(!v.al&&e.alive){e.alive=false;e.awaitDead=true;checkEnd();}
+  else if(v.al&&!e.alive&&rule==='time'){e.awaitDead=false;e.alive=true;e.seen=false;e.pos.copy(e.net.p);}
   e.deaths=v.d||0;
 }
 // smooth other players' movement between updates
@@ -2666,6 +2835,7 @@ function netTick(dt){
     const out={};for(const e of ents)if(owned(e))out[e.id]=packState(e);
     n.R.child('st').update(out);}
   if(n.isHost){
+    if(rule==='zombie'){n.zsT=(n.zsT||0)-dt;if(n.zsT<=0){n.zsT=1/8;n.R.child('zs').set(zombies.filter(z=>z.alive).map(z=>[z.id,+z.pos.x.toFixed(1),+z.pos.y.toFixed(1),+z.pos.z.toFixed(1),+z.yaw.toFixed(2),Math.round(z.hp)]));}}
     n.worldT-=dt;if(n.worldT<=0||worldDirty){n.worldT=0.5;worldDirty=false;n.R.child('world').set(packWorld());}
     n.voxT-=dt;if(n.voxT<=0&&voxOut&&(voxOut.r.length||voxOut.a.length)){n.voxT=0.15;const d={r:voxOut.r,a:voxOut.a};voxOut.r=[];voxOut.a=[];n.send('vox',d);}
     // keep the event list short
@@ -2691,8 +2861,8 @@ function onNetEvent(d){
     case 'bolt':{const t=entById(d.id);if(t)strike(t,null,true);break;}
     case 'hit':{const t=entById(d.to);if(t&&owned(t))damage(t,d.a,entById(d.s));break;}
     case 'fx':{const t=entById(d.to);if(t&&owned(t))affect(t,d.k,entById(d.s));break;}
-    case 'dead':{const e=entById(d.id);if(e&&e.alive){e.alive=false;e.hp=0;const k=d.by?entById(d.by):null;if(k&&k!==e)k.kills++;feed(e,k);burst(eye(e),0xff3355,30);checkEnd();}break;}
-    case 'end':{const w=d.w?entById(d.w):null;endGame(w===player,w,!!d.draw);break;}
+    case 'dead':{const e=entById(d.id);if(e&&(e.alive||e.awaitDead)){e.awaitDead=false;e.alive=false;e.hp=0;const k=d.by?entById(d.by):null;if(k&&k!==e){k.kills++;if(rule==='zombie')k.pts=(k.pts||0)+50;}feed(e,k);burst(eye(e),0xff3355,30);checkEnd();}break;}
+    case 'end':{for(const id of d.zb||[]){const e=entById(id);if(e)e.pts=(e.pts||0)+200;}const w=d.w?entById(d.w):null;endGame(w===player,w,!!d.draw);break;}
     case 'claim':if(net.isHost){const pu=pus[d.i],e=entById(d.id);if(pu&&e&&pu.active&&pu.type===d.t)takePU(pu,e);}break;
     case 'grant':if(d.to===player.id)applyPU(player,d.k);else{const e=entById(d.to);if(e&&owned(e))applyPU(e,d.k);}break;
     case 'swapReq':if(net.isHost){const it=wpns[d.i];if(it&&it.type===d.t){const nt=it.type,na=it.ammo;
@@ -2703,7 +2873,18 @@ function onNetEvent(d){
     case 'vox':if(!net.isHost){for(const c of d.r||[]){const [x,y,z]=cellXYZ(c);removeVoxel(x,y,z,false);}for(const [c,hex] of d.a||[]){const [x,y,z]=cellXYZ(c);addVoxel(x,y,z,rubbleExact(hex));}
       for(const e of ents){if(!owned(e))continue;let t=0;while(boxHits(e.pos.x,e.pos.y,e.pos.z)&&t++<60)e.pos.y+=1;}}break;
     case 'chunk':if(!net.isHost)makeChunk((d.c||[]).filter(c=>solid[c]));break;
+    case 'zhit':if(net.isHost){const z=zombies.find(q=>q.id===d.id);if(z)hitZombie(z,d.a,entById(d.s));}break;
+    case 'zkill':{const z=zombies.find(q=>q.id===d.id);const by=d.by?entById(d.by):null;if(z&&z.alive)killZombie(z,by,true);else if(by){by.pts=(by.pts||0)+10;by.zk=(by.zk||0)+1;}break;}
   }
+}
+function applyZombies(list){
+  const seen=new Set();
+  for(const [id,x,y,zz,yw,hp] of list){
+    seen.add(id);let z=zombies.find(q=>q.id===id);
+    if(!z){z=spawnZombie(new THREE.Vector3(x,y,zz),hp,id);}
+    if(!z.netP)z.netP=new THREE.Vector3();z.netP.set(x,y,zz);z.netYaw=yw;z.hp=hp;
+  }
+  for(const z of zombies)if(z.alive&&!seen.has(z.id))removeZombie(z,true);
 }
 // online weapon swap goes through the host
 function requestSwap(it){
@@ -2718,9 +2899,11 @@ $('joinBtn').addEventListener('click',joinRoom);
 $('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
 $('lobStart').addEventListener('click',hostStart);
 $('lobLeave').addEventListener('click',()=>{leaveRoom();$('lobby').classList.add('hidden');$('online').classList.remove('hidden');olStatus('');});
-$('lobMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.classList.contains('off')&&net&&net.isHost)net.R.child('meta').update({mode:b.dataset.m});});
-$('lobRule').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost)return;net.R.child('meta').update(b.dataset.r?{rule:b.dataset.r}:{tl:+b.dataset.t});});
-$('lobMap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!net||!net.isHost)return;const k=b.dataset.k,u={map:k};if(MAPS[k].normalOnly)u.mode='normal';net.R.child('meta').update(u);});
+$('lobMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost)return;const m=net.meta||{},k=b.dataset.m;
+  if(k==='zombie')net.R.child('meta').update({mode:'zombie',map:'zm',rule:'zombie',tl:600});
+  else net.R.child('meta').update(m.mode==='zombie'?{mode:k,map:'city',rule:'zone',tl:300}:{mode:k});});
+$('lobRule').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost||(net.meta||{}).mode==='zombie')return;net.R.child('meta').update(b.dataset.r?{rule:b.dataset.r}:{tl:+b.dataset.t});});
+$('lobMap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost)return;const k=b.dataset.k,u={map:k};if(MAPS[k].normalOnly)u.mode='normal';net.R.child('meta').update(u);});
 $('lobBots').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!net||!net.isHost)return;const n=+b.dataset.n;net.R.child('meta').update({bots:n});});
 $('lobDiff').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&net&&net.isHost)net.R.child('meta').update({diff:b.dataset.d});});
 addEventListener('beforeunload',()=>{if(net)leaveRoom(true);});
@@ -2737,7 +2920,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>

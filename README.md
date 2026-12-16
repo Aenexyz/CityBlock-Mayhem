@@ -16,6 +16,8 @@ Pick the rules on the start screen, or the host picks them in the online lobby:
 - **Shrinking zone:** a purple wall closes in and hurts anyone outside it. No respawns; the last one standing wins.
 - **Time limit (3, 5 or 10 minutes):** no zone, and you respawn 3 seconds after being eliminated, with 2 seconds of spawn protection at the spawn point furthest from everyone. Most eliminations when the clock runs out wins, and a tie is a draw. A scoreboard of eliminations (K) and deaths (D) sits on the right. Tap it to collapse it into a small "🏆 #1 · 3 K" pill and tap again to open it. It starts collapsed on phones and remembers your choice.
 
+Zombie Mode has its own fixed rules, below.
+
 There are no health bars over other fighters in either rule; only their name tags show.
 
 ## Maps
@@ -25,6 +27,7 @@ There are no health bars over other fighters in either rule; only their name tag
 | **City** | Both | Tall breakable blocks under open sky, with streets between them. |
 | **Tunnels** | Both | Walled pathways traced from the Tunnels floor plan: B site, CT spawn, A site, the tunnel, upper tunnel, the bridge, underpass, main corridor and T spawn, with breakable crates for cover. The walls can't be destroyed and reach the 30m ceiling, and zoom distance and jump height are halved. |
 | **Deathmatch** | Normal only | A dark warehouse with a low roof, concrete walls with doorways, pillars and crates. It's lit by about a dozen lamps placed differently each match. It has twice as many guns as the other maps (snipers, AK-47s, bazookas), bombs and grenades come up most often, 🥽 night vision goggles are common pickups that let you see in the dark and make other fighters glow for 30s, and a 🔦 flashlight is yours for the rest of the match once you pick it up (switch it with the 🔦 button or L). |
+| **Zombie Facility** | Zombie only | A new layout every match: rooms with open entrances and exits (no doors), linked by hallways and low tunnels, with crates, barricades and pillars in the way. Walls and the 30m block ceiling can't be destroyed. Lamps hang from the ceiling at intervals with gaps between them, so some areas stay pitch dark. |
 
 ## Play offline
 
@@ -73,7 +76,15 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
   - **💥 Flashbang** (carry up to 3): blinds anyone near it who is looking at it when it goes off. A blinded AI can't see you and backs away.
   - **💨 Smoke grenade** (carry up to 3): a cloud lasting about 12 seconds that blocks sight, including the AI's and drones'.
 
-### In both modes
+### Zombie Mode
+- 10 minutes on the Zombie Facility map. No zone, no respawns, no zooming, and no power-ups: only guns (AK-47, Sniper, Bazooka) on the floor, which come back every few seconds.
+- Everyone starts with the 🔦 flashlight on.
+- Zombies hunt the nearest living player and bite at close range. More of them come as the clock runs down, and they get tougher and faster (from about 4 at the start to around 35 near the end, more with more players).
+- Points: **+10** per zombie, **+50** per player you eliminate, **+200** for still standing when the timer reaches 0. The match also ends if everyone is down. Highest score wins; a tie is a draw.
+- The scoreboard shows points (PTS) and zombie kills (🧟), and the clock shows how many zombies are alive.
+- AI bots go after zombies first. Online, the host runs the zombies and everyone sees them move.
+
+### In every mode
 - **Shrinking zone (zone matches):** a purple wall closes in over five stages. You take damage while you're outside it.
 - **Building physics:**
   - A floor that has lost most of its blocks gives way, and everything above it falls.
