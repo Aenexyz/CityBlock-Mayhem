@@ -58,6 +58,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ## Modes
 
 ### SuperHuman Mode
+- A round minimap sits just under your health bar. It turns with you (up is the way you're facing, with N marking north) and shows the nearby blocks and your field of view. You're the glowing blue dot in the middle; an enemy shows as a red dot only while they're actually in your view (on screen, not hidden behind a building, in smoke or stealthed).
 - Casting a big spell (Black hole, Energy ball, Laser beam, Meteor shower, Firestorm, Supernova, Lightning) flashes a glowing runed magic circle in front of the caster, about twice their size, coloured to match the spell.
 - Before you become the Giant Samurai, a bright pillar of light comes down on you (you're shielded meanwhile); you transform about a second in, and the pillar fades out after 2 seconds.
 - Tap anywhere (or the ZOOM button) to zoom about 30m in that direction. Zooming has a 7 second cooldown, shown by the ring around the ZOOM button that fills back up. You can also walk and jump.

@@ -53,6 +53,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 .opp .mini b{display:block;height:100%;background:#5aa2ff}
 .opp .ic{font-size:11px;font-weight:700;opacity:.95}
 .chips{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap}
+#mini{display:block;width:116px;height:116px;margin-top:8px;border-radius:50%;box-shadow:0 0 0 2px #ffffff40,0 3px 12px #0009;pointer-events:none}
 #aBar .chips{justify-content:flex-end}
 .chip{background:#000b;border:1px solid #ffffff55;border-radius:12px;padding:2px 8px;font-size:12px;font-weight:700}
 #cross{left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px}
@@ -160,7 +161,7 @@ html.w820 #zone{top:auto;bottom:calc(60px + env(safe-area-inset-bottom));font-si
 #fire.slash{background:radial-gradient(circle at 40% 35%,#ff86b3,#c2185b)}
 </style>
 <div id="bars" class="hud" style="display:none">
-  <div class="bar" id="pBar"><div class="lab"><span>YOU</span><span id="pHp">100</span></div><div class="track"><div class="fill" id="pFill"></div></div><div class="track arm" id="pArmT"><div class="fill" id="pArm"></div></div><div class="chips" id="pChips"></div></div>
+  <div class="bar" id="pBar"><div class="lab"><span>YOU</span><span id="pHp">100</span></div><div class="track"><div class="fill" id="pFill"></div></div><div class="track arm" id="pArmT"><div class="fill" id="pArm"></div></div><div class="chips" id="pChips"></div><canvas id="mini" width="232" height="232" style="display:none"></canvas></div>
   <div class="bar" id="aBar"><div id="opps"></div></div>
 </div>
 <div id="speed" class="hud fs"></div>
@@ -3261,7 +3262,66 @@ function renderOpps(){
   }
   for(const [id,r] of oppRows)if(!ents.some(e=>e.id===id&&e!==player)){r.remove();oppRows.delete(id);}
 }
+// SuperHuman minimap: a round top-down map under your health bar that turns with you (straight up = where
+// you're facing). You are the glowing blue dot; an enemy shows as a red dot only while they're in your view
+const MINI_R=90; // metres from the centre to the edge
+let miniT=0,gridT=-1e9;const gridCv=document.createElement('canvas');gridCv.width=NX;gridCv.height=NZ;
+const inViewCache=new Map();
+function inView(o){
+  const c=inViewCache.get(o),t=performance.now();if(c&&t-c.t<120)return c.v;
+  let v=false;
+  if(o.alive&&!hidden(o)){
+    const ep=eye(o),q=ep.clone().project(camera);
+    if(q.z>-1&&q.z<1&&Math.abs(q.x)<1.02&&Math.abs(q.y)<1.02){
+      const from=camera.position.clone(),to=ep.sub(from),d=to.length();
+      v=rayMarch(from,to.normalize(),d,player)>=d-2.5&&!(smokes.length&&smokeBlocks(camera.position,eye(o)));
+    }
+  }
+  inViewCache.set(o,{t,v});return v;
+}
+function drawMini(){
+  const cv=$('mini'),show=mode==='super'&&running;
+  if(cv.style.display!==(show?'block':'none'))cv.style.display=show?'block':'none';
+  if(!show)return;
+  const t=performance.now();if(t-miniT<66)return;miniT=t;
+  if(t-gridT>1000){ // the blocks change as buildings get smashed: re-read the ground floor once a second
+    gridT=t;const g=gridCv.getContext('2d'),img=g.createImageData(NX,NZ),a=img.data;
+    for(let z=0;z<NZ;z++)for(let x=0;x<NX;x++){const i=(z*NX+x)*4,b=solid[I(x,0,z)];a[i]=b?96:22;a[i+1]=b?112:34;a[i+2]=b?140:58;a[i+3]=255;}
+    g.putImageData(img,0,0);
+  }
+  const ctx=cv.getContext('2d'),D=cv.width,c=D/2,sc=c/MINI_R,y=player.yaw,px=player.pos.x,pz=player.pos.z;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,D,D);
+  ctx.save();ctx.beginPath();ctx.arc(c,c,c-1,0,Math.PI*2);ctx.clip();
+  ctx.fillStyle='#070d1c';ctx.fillRect(0,0,D,D);
+  // the city, turned so you always face up
+  ctx.save();ctx.translate(c,c);ctx.rotate(y);ctx.scale(sc,sc);ctx.translate(-px,-pz);
+  ctx.imageSmoothingEnabled=false;ctx.globalAlpha=0.9;ctx.drawImage(gridCv,0,0,W,W);ctx.globalAlpha=1;
+  ctx.strokeStyle='#ff5a5a66';ctx.lineWidth=3/sc;ctx.strokeRect(0,0,W,W); // edge of the map
+  ctx.restore();
+  // your field of view
+  const hf=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),R=c-2;
+  const fg=ctx.createRadialGradient(c,c,4,c,c,R);fg.addColorStop(0,'rgba(140,210,255,.35)');fg.addColorStop(1,'rgba(140,210,255,.04)');
+  ctx.fillStyle=fg;ctx.beginPath();ctx.moveTo(c,c);ctx.arc(c,c,R,-Math.PI/2-hf,-Math.PI/2+hf);ctx.closePath();ctx.fill();
+  // enemies you can see right now
+  for(const o of enemiesOf(player)){
+    if(!inView(o))continue;
+    const dx=o.pos.x-px,dz=o.pos.z-pz;let sx=(dx*Math.cos(y)-dz*Math.sin(y))*sc,sy=(dx*Math.sin(y)+dz*Math.cos(y))*sc;
+    const L=Math.hypot(sx,sy),M=c-8;if(L>M){sx*=M/L;sy*=M/L;}
+    ctx.shadowColor='#ff2a3a';ctx.shadowBlur=12;ctx.fillStyle='#ff3a4a';ctx.beginPath();ctx.arc(c+sx,c+sy,L>M?6:7,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='#ffd0d4';ctx.beginPath();ctx.arc(c+sx,c+sy,2.5,0,Math.PI*2);ctx.fill();
+  }
+  // you: a glowing blue dot with a little pointer
+  ctx.shadowColor='#3ab8ff';ctx.shadowBlur=16;ctx.fillStyle='#3ab8ff';ctx.beginPath();ctx.arc(c,c,8,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(c,c-16);ctx.lineTo(c-6,c-6);ctx.lineTo(c+6,c-6);ctx.closePath();ctx.fill();
+  ctx.shadowBlur=0;ctx.fillStyle='#e8f7ff';ctx.beginPath();ctx.arc(c,c,3.2,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  // rim, and N turning round it
+  ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(c,c,c-2,0,Math.PI*2);ctx.stroke();
+  const nx=c+Math.sin(y)*(c-14),ny=c-Math.cos(y)*(c-14);
+  ctx.font='900 18px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#000a';ctx.strokeText('N',nx,ny);ctx.fillStyle='#ffd166';ctx.fillText('N',nx,ny);
+}
 function updateHUD(){
+  drawMini();
   $('pFill').style.width=player.hp+'%';
   const pa=player.vest+player.helm;
   $('pArmT').style.display=pa>0?'block':'none';$('pArm').style.width=(pa/75*100)+'%';
@@ -4123,7 +4183,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
