@@ -33,7 +33,7 @@ There are no health bars over other fighters in either rule; only their name tag
 
 Solo mode works without internet:
 1. Open the GitHub Pages link once while online. A service worker (`sw.js`) saves the game, Three.js and the icons on your device.
-2. Optionally add it to your home screen: in Safari, tap **Share → Add to Home Screen**; in Chrome, choose **Install app** or **Add to Home screen**. It opens full screen like an app.
+2. Optionally add it to your home screen: in Safari, tap **Share → Add to Home Screen**; in Chrome, choose **Install app** or **Add to Home screen**. It opens full screen like an app, with the CityBlock Mayhem icon (a voxel tower getting blasted under a red crosshair).
 3. From then on, solo matches (any map, mode or rules) work offline. Online play still needs a connection, and the game says so if you try it offline.
 
 When the game is updated, the next time you open it online it loads the new version and saves that copy instead. If you change `index.html`, bump `CACHE` in `sw.js` so the other saved files refresh too.
