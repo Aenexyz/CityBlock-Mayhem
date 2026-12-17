@@ -416,7 +416,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 34</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 35</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -559,7 +559,14 @@ const rubbleCache=new Map();
 function rubbleId(hex){let id=rubbleCache.get(hex);if(id==null){id=bcol.length;bcol.push(new THREE.Color(hex).multiplyScalar(0.78));rubbleIds.add(id);rubbleCache.set(hex,id);}return id;}
 const I=(x,y,z)=>x+NX*(z+NZ*y);
 function isSolid(x,y,z){if(y<0)return 1;if(x<0||z<0||x>=NX||z>=NZ||y>=NY)return 0;return solid[x+NX*(z+NZ*y)];}
-function solidAt(px,py,pz){return py<0?1:isSolid(Math.floor(px/S),Math.floor(py/S),Math.floor(pz/S));}
+function solidAt(px,py,pz){
+  if(py<0)return 1;
+  if(tunLin.length&&py<S&&tunMask[Math.floor(px/S)+NX*Math.floor(pz/S)]){for(const b of tunLin)if(px>b[0]&&px<b[1]&&py>b[2]&&py<b[3]&&pz>b[4]&&pz<b[5])return 1;}
+  return isSolid(Math.floor(px/S),Math.floor(py/S),Math.floor(pz/S));
+}
+// Tunnels map: narrow crawl tunnels through the big wall blocks. Each is carved 2 blocks wide and 1 high,
+// then lined with solid walls and a ceiling so the opening just fits a player (2.2m wide, 3m high)
+const tunLin=[],tunMask=new Uint8Array(NX*NZ),TUN_W=2.2,TUN_H=3;
 const PAL=[0xe8e1d4,0xc9d0d8,0xdcc9ae,0xaebbc7,0xf0ece4,0xbfae96,0xcfd8d1,0xa2aebd,0xdcbfa8,0xb7c4cf];
 // same seed = same city on every player's screen
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -630,6 +637,44 @@ const TUNNEL_PATHS=[
   [18,14,20,23],[14,23,30,25],[14,25,17,32],[24,25,30,33],[30,24,34,27],         // underpass, the bridge, main corridor up to A
   [1,32,30,38],[3,31,6,32]                                                       // T spawn
 ];
+// one straight crawl tunnel through the middle of each big wall block, from open floor to open floor
+function carveCrawlTunnels(open,G2,wall){
+  const inner=(x,y)=>x>0&&y>0&&x<G2-1&&y<G2-1,comp=new Int16Array(G2*G2).fill(-1),comps=[];
+  for(let y=0;y<G2;y++)for(let x=0;x<G2;x++){
+    if(open[x+y*G2]||comp[x+y*G2]>=0||!inner(x,y))continue;
+    const q=[[x,y]];comp[x+y*G2]=comps.length;
+    for(let i=0;i<q.length;i++){const [cx,cy]=q[i];for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=cx+a,Y=cy+b;if(inner(X,Y)&&!open[X+Y*G2]&&comp[X+Y*G2]<0){comp[X+Y*G2]=comps.length;q.push([X,Y]);}}}
+    comps.push(q);
+  }
+  const line=(c,hz,ln,mid)=>{
+    const at=t=>hz?[t,ln]:[ln,t],ok=(x,y)=>x>=0&&y>=0&&x<G2&&y<G2;
+    let [x,y]=at(mid);if(!ok(x,y)||open[x+y*G2]||comp[x+y*G2]!==c)return null;
+    let a=mid,b=mid;
+    for(;;){[x,y]=at(a-1);if(!ok(x,y))return null;if(open[x+y*G2])break;if(!inner(x,y))return null;a--;}
+    for(;;){[x,y]=at(b+1);if(!ok(x,y))return null;if(open[x+y*G2])break;if(!inner(x,y))return null;b++;}
+    return b-a>=2?[a,b]:null;
+  };
+  const mat=new THREE.MeshLambertMaterial({color:0x5c6169}),strip=new THREE.MeshBasicMaterial({color:0xffe2a8});
+  comps.forEach((q,c)=>{
+    if(q.length<12)return;
+    let x0=99,x1=-1,y0=99,y1=-1;for(const [x,y] of q){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+    const cx=(x0+x1)>>1,cy=(y0+y1)>>1;
+    for(const hz of (x1-x0>=y1-y0?[true,false]:[false,true]))for(const off of [0,1,-1,2,-2,3,-3])for(const m of [0,1,-1,2,-2]){
+      const ln=(hz?cy:cx)+off,r=line(c,hz,ln,(hz?cx:cy)+m);if(!r)continue;
+      // carve the bottom layer of the two block rows along the line
+      const a=r[0]*2,b=r[1]*2+1,lv=ln*2;
+      for(let t=a;t<=b;t++)for(let d=0;d<2;d++){const X=hz?t:lv+d,Z=hz?lv+d:t,ci=I(X,0,Z);solid[ci]=0;bid[ci]=0;tunMask[X+NX*Z]=1;}
+      // lining: two side walls and a ceiling, leaving a TUN_W x TUN_H hole down the middle
+      const c0=(ln*2+1)*S,L0=a*S,L1=(b+1)*S,hw=TUN_W/2;
+      const box=(u0,u1,y0b,y1b,v0,v1)=>{const bx=hz?[u0,u1,y0b,y1b,v0,v1]:[v0,v1,y0b,y1b,u0,u1];tunLin.push(bx);
+        const m=new THREE.Mesh(new THREE.BoxGeometry(bx[1]-bx[0],bx[3]-bx[2],bx[5]-bx[4]),mat);m.position.set((bx[0]+bx[1])/2,(bx[2]+bx[3])/2,(bx[4]+bx[5])/2);mapDecor.add(m);};
+      box(L0,L1,0,S,c0-S,c0-hw);box(L0,L1,0,S,c0+hw,c0+S);box(L0,L1,TUN_H,S,c0-hw,c0+hw);
+      // a thin light strip along the ceiling so you can see inside
+      const st=new THREE.Mesh(new THREE.BoxGeometry(hz?L1-L0-0.4:0.25,0.06,hz?0.25:L1-L0-0.4),strip);st.position.set(hz?(L0+L1)/2:c0,TUN_H-0.04,hz?c0:(L0+L1)/2);mapDecor.add(st);
+      return;
+    }
+  });
+}
 const TUNNEL_SPAWNS=[[16,36],[20,6],[4,4],[35,4],[5,27],[27,30],[6,35],[17,7]];
 function genTunnels(seed){
   const R=mulberry(seed),G2=40,H=6;
@@ -640,6 +685,7 @@ function genTunnels(seed){
     if(open[cx+cz*G2])continue;
     for(let dz=0;dz<2;dz++)for(let dx=0;dx<2;dx++)for(let y=0;y<H;y++)put(cx*2+dx,y,cz*2+dz,wall);
   }
+  carveCrawlTunnels(open,G2,wall);
   // breakable crates in the open rooms (never in corridors or on spawns)
   const isOpen=(x,y)=>x>=0&&y>=0&&x<G2&&y<G2&&open[x+y*G2];
   for(let cz=0;cz<G2;cz++)for(let cx=0;cx<G2;cx++){
@@ -807,7 +853,7 @@ function floorSpot(y){
 }
 function genMap(seed){
   for(const o of [...mapDecor.children]){mapDecor.remove(o);o.geometry&&o.geometry.dispose();}
-  mapSpawns=null;CEIL=mapCfg().ceil;
+  mapSpawns=null;CEIL=mapCfg().ceil;tunLin.length=0;tunMask.fill(0);
   if(mapKey==='city'){genCity(seed);hardIds.clear();}
   else{
     solid.fill(0);bid.fill(0);bcol=[new THREE.Color(0xffffff)];layerCnt=[null];bbox=[null];rubbleIds.clear();rubbleCache.clear();hardIds.clear();pendingCells=[];pendingBids.clear();
@@ -1295,6 +1341,7 @@ let now=0,running=false,over=false,shake=0;
 
 function boxHits(x,y,z){
   if(y-HY<0||x<HX||z<HX||x>W-HX||z>W-HX||y>CEIL-HY)return true;
+  if(tunLin.length&&y-HY<S)for(const b of tunLin)if(x+HX>b[0]&&x-HX<b[1]&&y+HY>b[2]&&y-HY<b[3]&&z+HX>b[4]&&z-HX<b[5])return true;
   const x0=Math.floor((x-HX)/S),x1=Math.floor((x+HX)/S),y0=Math.floor((y-HY)/S),y1=Math.floor((y+HY)/S),z0=Math.floor((z-HX)/S),z1=Math.floor((z+HX)/S);
   for(let yy=y0;yy<=y1;yy++)for(let zz=z0;zz<=z1;zz++)for(let xx=x0;xx<=x1;xx++)if(isSolid(xx,yy,zz))return true;
   return false;
@@ -4398,7 +4445,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
