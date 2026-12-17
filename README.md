@@ -67,6 +67,9 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ### Normal Mode
 - No zooming. You walk and jump.
 - Power-ups lie on the streets. Lightning, Black hole, No cooldown and Meteor shower are left out.
+- **🧭 Compass** (Normal Mode and Deathmatch pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. There's no other arrow pointing at enemies in Normal Mode.
+- In Deathmatch everyone starts with a 🔦 flashlight.
+- Player names aren't shown over fighters in any mode.
 - Guns lie on the streets and can be swapped for the one you're holding:
   - **AK-47:** fast and a little inaccurate.
   - **Sniper:** hold to look through the scope, release to fire. Does 60 damage.
@@ -77,17 +80,18 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
   - **💥 Flashbang** (carry up to 3): blinds anyone near it who is looking at it when it goes off. A blinded AI can't see you and backs away.
   - **💨 Smoke grenade** (carry up to 3): a cloud lasting about 12 seconds that blocks sight, including the AI's and drones'.
 
-### Zombie Mode
-- 10 minutes on the Zombie Facility map. No zone, no respawns and no zooming. Guns (AK-47, Shotgun, Sniper, Bazooka) lie on the floor and come back every few seconds.
-- Pickups (14 at a time): 🦺 Kevlar vest, ⛑ Helmet, ⚔ Sword, 💚 Heal, 👻 Stealth (zombies lose track of you unless they're right next to you), 🥽 Night vision (15s, and zombies glow), plus three that are only in Zombie Mode:
+### Zombie Mode (co-op survival)
+- Everyone is on the same team: survive 10 minutes on the Zombie Facility map together. Survivors can't hurt each other (bullets and blasts pass through teammates). No zone, no respawns, no zooming.
+- **Waves:** 15 zombies per surviving player at the start, then every minute 10 more per minute played, per surviving player (20 each at minute 2, up to 90 each at minute 9). Each wave is let out steadily over its minute; at most 64 walk around at once (48 when a phone is hosting) and the rest wait their turn. They also get tougher and faster as time goes on. The clock shows the wave and how many zombies are alive.
+- **Mutation:** anyone killed by a zombie (or by a mutant) rises as a **mutated zombie**: a big, bulky zombie with about 250 HP that hunts the survivors. Mutants can't use guns or pick anything up. Fire swipes with claws, and **CHARGE** (the button that replaces ZOOM, or E / right-click) rams forward towards the crosshair for about 34m, dealing 40 damage to every survivor it hits (6s cooldown). A mutant sees in zombie vision, with a faint bloody red glow round the edges of the screen. A mutant that's killed is out for good.
+- **Points:** **+10** per zombie, **+50** to a survivor for killing a mutant, **+50** to a mutant for each survivor it kills, **+200** for every survivor still standing when the timer reaches 0. The match ends at 10:00 or when nobody is left unmutated. The end screen ranks everyone by points, and the player with the most points wins.
+- Guns (AK-47, Shotgun, Sniper, Bazooka) lie on the floor and come back every few seconds.
+- **Items:** pickups go into 4 slots at the bottom of the screen (like SuperHuman); use one whenever you like by tapping it or pressing 1–4. Pickups (14 at a time): 🦺 Kevlar vest, ⛑ Helmet, ⚔ Sword, 💚 Heal, 👻 Stealth (zombies lose track of you unless they're right next to you), 🥽 Night vision (15s, and zombies glow), 🍯 Sticky bombs (3 throws that cling to zombies, players or walls and blow 5s later), plus:
   - **💥 Shotgun:** fires 8 pellets in a spread. Deadly up close, weak at range.
-  - **🧨 Grenades:** +2 frag grenades (carry up to 6) that explode 1.8s after you throw them. Button 🧨, or 3 / T.
-  - **🎆 Flares:** +3 flares (carry up to 6) that light the area where they land for 15 seconds. Button 🎆, or 4 / V.
+  - **🧨 Grenades:** +2 frag grenades (carry up to 6) that explode 1.8s after you throw them. Button 🧨, or T.
+  - **🎆 Flares:** +3 flares (carry up to 6) that light the area where they land for 15 seconds. Button 🎆, or V.
 - Everyone starts with a 🔦 flashlight, switched on. Turn it off and on with the 🔦 button or L (handy for hiding in the dark).
-- Zombies hunt the nearest living player and bite at close range. More of them come as the clock runs down, and they get tougher and faster (from about 4 at the start to around 35 near the end, more with more players).
-- Points: **+10** per zombie, **+50** per player you eliminate, **+200** for still standing when the timer reaches 0. The match also ends if everyone is down. Highest score wins; a tie is a draw.
-- The scoreboard shows points (PTS) and zombie kills (🧟), and the clock shows how many zombies are alive.
-- AI bots go after zombies first. Online, the host runs the zombies and everyone sees them move.
+- AI bots fight alongside you, and turn into mutant bots that hunt you if the zombies get them. Online, the host runs the zombies and everyone sees them move.
 
 ### In every mode
 - **Shrinking zone (zone matches):** a purple wall closes in over five stages. You take damage while you're outside it.
@@ -150,7 +154,8 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | Swap weapon (Normal) | SWAP button | G |
 | Throw flashbang (Normal) | 💥 button | 1 or Q |
 | Throw smoke (Normal) | 💨 button | 2 or R |
-| Flashlight on/off (Deathmatch, Zombie Mode) | 🔦 button | L |
+| Flashlight on/off (Deathmatch, Zombie Mode, where everyone starts with one) | 🔦 button | L |
+| Mutant charge (Zombie Mode) | CHARGE button | E or right-click |
 | Throw a grenade / flare (Zombie Mode) | 🧨 / 🎆 buttons | 3 or T / 4 or V |
 | Menu (pause, sound, power-up info, leave) | ⚙ button, top left | Esc (also frees the cursor) |
 | Pause / resume (solo only) | ⚙ › Pause | P |
