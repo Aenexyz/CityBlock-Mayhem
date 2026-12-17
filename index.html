@@ -241,6 +241,9 @@ details.legend[open] summary::after{content:' ▴'}
 .mapgrid button b{display:block;font-size:15px;font-weight:900;padding:8px 10px}
 .mapgrid button.sel{border-color:#ffd166;box-shadow:0 0 0 3px #ffd16655}.mapgrid button:hover,.modes button:hover{border-color:#fff}
 .mapgrid button.hide{display:none}
+#tlRow.hide,#sgRow.hide,#zmRules.hide,#rulesRow.hide{display:none}
+.sgwrap{display:flex;align-items:center;gap:12px;flex:1;min-width:200px}.sgwrap input{flex:1;accent-color:#ffd166;height:32px}.sgwrap b{min-width:40px;font-size:20px;font-weight:900;color:#ffd166;text-align:right}
+#lobSg{min-width:220px;margin:4px 8px}
 #start.flow-online .soloOnly,#start:not(.flow-online) .onlineOnly{display:none!important}
 .setsum{font-size:16px;font-weight:900;margin:0 0 4px}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%}
@@ -360,22 +363,26 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
     </div>
     <div class="stepnav"><button class="go alt" data-back="map">BACK</button></div>
   </section>
-  <!-- 4 · the rest of the settings -->
+  <!-- 4 · how to win -->
   <section class="step" data-s="set">
-    <h2 class="stp"><span class="stn">3/3</span> Match settings</h2>
+    <h2 class="stp"><span class="stn"></span> Match rules</h2>
     <section class="st-card">
-      <p id="setSum" class="setsum"></p>
-      <p id="modeDesc" class="desc"></p>
-      <p id="mapDesc" class="desc"></p>
-      <div class="srow" id="rulesRow"><span class="rl">Rules</span><div class="diff" id="rules"><button data-r="zone" class="sel">Shrinking zone</button><button data-r="time">Time limit</button><button data-t="180" class="off">3 min</button><button data-t="300" class="off sel">5 min</button><button data-t="600" class="off">10 min</button></div></div>
-      <p id="ruleDesc" class="desc"></p>
-      <div class="srow soloOnly"><span class="rl">AI opponents</span><div class="diff" id="botsSolo"><button data-n="1" class="sel">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
-      <div class="srow soloOnly"><span class="rl">AI skill</span><div class="diff" id="diff"><button data-d="easy">Easy</button><button data-d="normal" class="sel">Normal</button><button data-d="hard">Hard</button></div></div>
-      <p class="desc onlineOnly">You'll pick AI bots and their skill in the room once it's open.</p>
+      <div class="srow" id="rulesRow"><span class="rl">Win by</span><div class="diff" id="rules"><button data-r="time" class="sel">Time limit</button><button data-r="score">Score goal</button></div></div>
+      <div class="srow" id="tlRow"><span class="rl">Time limit</span><div class="diff" id="tls"><button data-t="180">3 min</button><button data-t="300" class="sel">5 min</button><button data-t="600">10 min</button></div></div>
+      <div class="srow" id="sgRow"><span class="rl">Score goal</span><div class="sgwrap"><input type="range" id="sgIn" min="10" max="100" step="5" value="20" aria-label="Score goal"><b id="sgVal">20</b></div></div>
+      <p class="desc" id="zmRules">Zombie Mode: survive 10 minutes together.</p>
     </section>
-    <details class="legend st-card"><summary id="puSum">Power-ups</summary><div class="pus" id="puList"></div></details>
     <p id="setStatus" class="olst"></p>
-    <div class="playbar"><button class="go alt" data-back="set">BACK</button><button class="go soloOnly" id="goBtn">PLAY</button><button class="go onlineOnly" id="createGo">CREATE ROOM</button></div>
+    <div class="playbar"><button class="go alt" data-back="set">BACK</button><button class="go soloOnly" id="nextAi">NEXT</button><button class="go onlineOnly" id="createGo">CREATE ROOM</button></div>
+  </section>
+  <!-- 5 · AI -->
+  <section class="step" data-s="ai">
+    <h2 class="stp"><span class="stn"></span> <span id="aiTitle">AI opponents</span></h2>
+    <section class="st-card">
+      <div class="srow"><span class="rl" id="aiLab">How many</span><div class="diff" id="botsSolo"><button data-n="1" class="sel">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
+      <div class="srow"><span class="rl">Difficulty</span><div class="diff" id="diff"><button data-d="easy">Easy</button><button data-d="normal" class="sel">Normal</button><button data-d="hard">Hard</button></div></div>
+    </section>
+    <div class="playbar"><button class="go alt" data-back="ai">BACK</button><button class="go" id="goBtn">PLAY</button></div>
   </section>
 </div>
 <div id="online" class="overlay hidden">
@@ -396,7 +403,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
     <div class="diff" id="lobMap"><button data-k="city">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button><button data-k="col">Colosseum</button></div>
     <div class="diff" id="lobMode"><button data-m="super">SuperHuman</button><button data-m="normal">Normal</button><button data-m="zombie">Zombie</button></div>
     <div class="diff" id="lobBots"><span class="lbl">AI bots</span><button data-n="0">0</button><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div>
-    <div class="diff" id="lobRule"><button data-r="zone">Shrinking zone</button><button data-r="time">Time limit</button><button data-t="180">3 min</button><button data-t="300">5 min</button><button data-t="600">10 min</button></div>
+    <div class="diff" id="lobRule"><button data-r="time">Time limit</button><button data-r="score">Score goal</button><button data-t="180">3 min</button><button data-t="300">5 min</button><button data-t="600">10 min</button><span class="sgwrap" id="lobSg"><input type="range" id="lobSgIn" min="10" max="100" step="5" value="20" aria-label="Score goal"><b id="lobSgVal">20</b></span></div>
     <div class="diff" id="lobDiff"><button data-d="easy">Easy AI</button><button data-d="normal">Normal AI</button><button data-d="hard">Hard AI</button></div>
   </div>
   <p id="lobStatus" class="olst"></p>
@@ -416,7 +423,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 35</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 36</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -444,8 +451,10 @@ const NCELL=NX*NY*NZ;
 const $=id=>document.getElementById(id);
 const DIFF={easy:{spread:.09,rate:.36,think:.95,react:.7,dmg:4},normal:{spread:.05,rate:.24,think:.6,react:.4,dmg:5},hard:{spread:.025,rate:.17,think:.35,react:.2,dmg:6}};
 let diffKey='normal',diff=DIFF.normal,mode='super';
-// match rules: 'zone' = shrinking zone, last one standing; 'time' = time limit, respawns, most eliminations wins
-let rule='zone',timeLimit=300;
+// match rules: 'time' = time limit, respawns, most eliminations wins; 'score' = respawns, first to scoreGoal eliminations wins
+// ('zone', the old shrinking zone, is no longer offered)
+let rule='time',timeLimit=300,scoreGoal=20;
+const respawning=()=>rule==='time'||rule==='score';
 const RESPAWN=3;
 
 // ================= RENDERER / SCENE =================
@@ -1456,7 +1465,7 @@ function killEnt(e,src){
   if(!e.alive)return;
   if(rule==='zombie'&&!e.mutant&&(!src||src.mutant)){mutate(e,src);return;}
   e.alive=false;e.hp=0;e.dashT=0;e.giantUntil=0;e.deaths=(e.deaths||0)+1;
-  if(rule==='time'&&owned(e))e.respawnAt=now+RESPAWN;
+  if(respawning()&&owned(e))e.respawnAt=now+RESPAWN;
   if(src&&src!==e){src.kills++;if(rule==='zombie')src.pts=(src.pts||0)+MUT_PTS;}
   if(rule==='zombie'&&e.mutant&&e.model)e.model.g.visible=false;
   feed(e,src);
@@ -1806,7 +1815,7 @@ function feed(e,src){
 }
 function checkEnd(){
   if(over)return;
-  if(rule==='time'){if(!player.alive)showEliminated();return;}
+  if(respawning()){if(!player.alive)showEliminated();return;}
   if(rule==='zombie'){if(authority()&&!ents.some(e=>e.alive&&!e.mutant))zombieEnd(false);else if(!player.alive)showEliminated();return;} // time-limit matches end on the clock, not on deaths
   if(net&&!net.isHost){if(!player.alive)showEliminated();return;}
   const alive=ents.filter(e=>e.alive);
@@ -3627,11 +3636,14 @@ function updateHUD(){
   if(showSwap){const t=(isTouch?'SWAP → ':'G · SWAP → ')+GUNS[nearWpn.type].name;if(sb.textContent!==t)sb.textContent=t;}
   // match clock (time limit) or zone banner
   if(rule!=='zone'){
+    if(rule==='score'){const top=Math.max(0,...ents.map(e=>e.kills||0));$('zone').classList.toggle('out',top>=scoreGoal-2);
+      $('zoneTxt').textContent='🎯 FIRST TO '+scoreGoal+' · YOU '+(player.kills||0)+' · TOP '+top;$('zonev').style.opacity=0;}
+    else{
     const zb=$('zone'),left=Math.max(0,Math.ceil(timeLimit-now));zb.classList.toggle('out',left<=30);
     $('zoneTxt').textContent='⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+(rule==='zombie'?' · WAVE '+(Math.min(9,Math.floor(now/60))+1)+' · 🧟 '+zAliveN():'')+(left<=30?' · FINAL SECONDS':'');
     $('zonev').style.opacity=0;
     if(left<=10&&left!==lastTick&&left>0){lastTick=left;tone(1000,1000,.06,'square',.06,{dry:1});}
-  }
+  }}
   else if(zone){
     const zb=$('zone'),dx=zone.cx-player.pos.x,dz=zone.cz-player.pos.z,dd=Math.hypot(dx,dz),out=dd>zone.r;
     zb.classList.toggle('out',out);
@@ -3752,7 +3764,7 @@ function startGame(){
   for(let i=1;i<=soloBots;i++)roster.push({id:'b'+i,name:soloBots>1?'AI-'+i:'AI',isAI:true});
   resetGame((Math.random()*1e9)|0,roster,'p0');running=true;showHud();lockMouse();
   SFX.start();startAmb();checkSound();
-  if(mode==='zombie')toast('🧟 CO-OP: SURVIVE 10 MINUTES TOGETHER · 🔦 '+(isTouch?'TAP 🔦':'PRESS L'),'#9dff6a');else toast(soloBots>1?'FREE-FOR-ALL · LAST ONE STANDING WINS':(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
+  if(mode==='zombie')toast('🧟 CO-OP: SURVIVE 10 MINUTES TOGETHER · 🔦 '+(isTouch?'TAP 🔦':'PRESS L'),'#9dff6a');else toast(soloBots>1?'FREE-FOR-ALL · '+(rule==='score'?'FIRST TO '+scoreGoal+' ELIMINATIONS WINS':'MOST ELIMINATIONS IN '+timeLimit/60+' MIN WINS'):(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
 }
 function restoreControls(){
   for(const id of ['cross','hint'])$(id).style.display='';$('cd').style.display='none';$('inv').style.display=mode==='super'||mode==='zombie'?'flex':'none';invKey=null;
@@ -3781,7 +3793,7 @@ function endGame(win,winner,draw){
       const tbl='<div class="rank">'+rows.map((e,i)=>`<div class="rr${e===player?' me':''}"><b>${i===0&&!draw?'🏆':'#'+(i+1)}</b><span>${esc(e===player?'YOU':e.name)}${e.mutant?' 🧟':e.alive?' ✅':' 💀'}</span><span>${e.zk||0} 🧟 · ${e.kills||0} ⚔</span><b>${e.pts||0}</b></div>`).join('')+'</div>';
       $('endSub').innerHTML=esc(head+(draw?'Tied for the top score.':win?'You have the most points!':(winner?winner.name+' wins with the most points.':'')))+tbl;
     }
-    else if(rule==='time'){
+    else if(respawning()){
       const rows=[...ents].sort((a,b)=>b.kills-a.kills),place=rows.indexOf(player)+1,k=n=>n+' elimination'+(n===1?'':'s');
       $('endSub').textContent=(draw?'Tied for the most eliminations. ':win?'Top of the scoreboard. ':(winner?winner.name+' won with '+k(winner.kills)+'. ':''))+'You finished #'+place+' of '+rows.length+' with '+k(player.kills)+' and '+(player.deaths||0)+' death'+((player.deaths||0)===1?'':'s')+'.';
     }
@@ -3899,43 +3911,47 @@ function syncPickers(){
   const zm=mode==='zombie';
   for(const x of $('modes').children)x.classList.toggle('sel',x.dataset.m===mode);
   for(const x of $('maps').querySelectorAll('button')){x.classList.toggle('sel',x.dataset.k===mapKey);x.classList.toggle('hide',!mapFits(x.dataset.k));}
-  $('setSum').textContent=MODE_NAME[mode]+' · '+MAPS[mapKey].name;
-  $('mapDesc').textContent=(zm?'Map: Zombie Facility. ':'')+MAP_DESC[mapKey].replace(/^(Zombie|Normal|SuperHuman) Mode only[:.] ?/,'').replace(/^./,c=>c.toUpperCase());
-  $('modeDesc').textContent=MODE_DESC[mode];
-  if(zm)$('ruleDesc').textContent='';$('rulesRow').style.display=zm?'none':'';
-  renderPuList($('puList'));$('puSum').textContent='Power-ups in '+MODE_NAME[mode]+' Mode'+(mapKey==='dm'?' · Deathmatch':'');
-  if(typeof syncRules==='function'){for(const b of $('rules').querySelectorAll('button'))b.classList.toggle('off',zm||(!b.dataset.r&&rule!=='time'));if(!zm)syncRules();}
+  $('aiTitle').textContent=zm?'AI teammates':'AI opponents';
+  if(typeof syncRules==='function')syncRules();
 }
 // Zombie Mode has its own map and rules (10 minutes, last one standing, no zone)
 // which maps each mode can be played on
 function mapFits(k,m=mode){const c=MAPS[k];return m==='zombie'?!!c.zombieOnly:!c.zombieOnly&&!(m==='super'&&c.normalOnly)&&!(m==='normal'&&c.superOnly);}
 // start screen steps: play (solo/online) → mode → map → set (the rest of the settings)
 let flow='solo';
+function stepList(){return flow==='online'?['mode','map','set']:mode==='zombie'?['mode','map','ai']:['mode','map','set','ai'];}
 function showStep(st){
   const S=$('start');for(const x of S.querySelectorAll('.step'))x.classList.toggle('on',x.dataset.s===st);
-  for(const k of ['play','mode','map','set'])S.classList.toggle('s-'+k,k===st);
+  for(const k of ['play','mode','map','set','ai'])S.classList.toggle('s-'+k,k===st);
   S.classList.toggle('flow-online',flow==='online');S.scrollTop=0;$('setStatus').textContent='';syncPickers();
+  const list=stepList(),n=list.indexOf(st);for(const x of S.querySelectorAll('.step[data-s="'+st+'"] .stn'))x.textContent=(n+1)+'/'+list.length;
 }
 function setMode(m){
   const was=mode;mode=m;
   if(m==='super'&&MAPS[mapKey].normalOnly)mapKey='city';
   if(m==='zombie'){mapKey='zm';rule='zombie';timeLimit=600;}
-  else if(was==='zombie'){mapKey='city';rule='zone';timeLimit=300;}
+  else if(was==='zombie'){mapKey='city';rule='time';timeLimit=300;}
   else if(m==='normal'&&MAPS[mapKey].superOnly)mapKey='city';
   syncPickers();
 }
 function syncRules(){
-  for(const b of $('rules').querySelectorAll('button')){if(b.dataset.r)b.classList.toggle('sel',b.dataset.r===rule);else{b.classList.toggle('off',rule!=='time');b.style.display=rule==='time'?'':'none';b.classList.toggle('sel',+b.dataset.t===timeLimit);}}
-  $('ruleDesc').textContent=mode==='zombie'?'':rule==='time'?'Respawn after each elimination. Most eliminations when time runs out wins.':'The safe zone shrinks over time. Last one standing wins.';
+  const zm=mode==='zombie';
+  for(const b of $('rules').children)b.classList.toggle('sel',b.dataset.r===rule);
+  for(const b of $('tls').children)b.classList.toggle('sel',+b.dataset.t===timeLimit);
+  $('rulesRow').classList.toggle('hide',zm);$('tlRow').classList.toggle('hide',zm||rule!=='time');$('sgRow').classList.toggle('hide',zm||rule!=='score');$('zmRules').classList.toggle('hide',!zm);
+  $('sgIn').value=scoreGoal;$('sgVal').textContent=scoreGoal;
 }
-$('rules').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||mode==='zombie')return;if(b.dataset.r)rule=b.dataset.r;else timeLimit=+b.dataset.t;syncRules();});
+$('rules').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||mode==='zombie')return;rule=b.dataset.r;syncRules();});
+$('tls').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;timeLimit=+b.dataset.t;syncRules();});
+$('sgIn').addEventListener('input',()=>{scoreGoal=+$('sgIn').value;$('sgVal').textContent=scoreGoal;});
+$('nextAi').addEventListener('click',()=>showStep('ai'));
 function setMap(k){if(mode==='zombie')return;mapKey=k;if(MAPS[k].normalOnly)mode='normal';if(MAPS[k].superOnly)mode='super';syncPickers();}
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;initAudio();setMode(b.dataset.m);if(!mapFits(mapKey))mapKey=Object.keys(MAPS).find(k=>mapFits(k));showStep('map');});
-$('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!mapFits(b.dataset.k))return;if(mode!=='zombie')setMap(b.dataset.k);showStep('set');});
+$('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!mapFits(b.dataset.k))return;if(mode!=='zombie')setMap(b.dataset.k);showStep(stepList()[2]);});
 $('soloBtn').addEventListener('click',()=>{initAudio();flow='solo';showStep('mode');});
 $('start').addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(!b)return;const k=b.dataset.back;
   if(k==='mode'){if(flow==='online'){$('start').classList.add('hidden');$('online').classList.remove('hidden');}showStep('play');}
-  else showStep(k==='map'?'mode':'map');});
+  else{const L=stepList();showStep(L[Math.max(0,L.indexOf(k)-1)]);}});
 syncPickers();
 $('menuBtn').addEventListener('click',()=>{if(net)leaveRoom();$('end').classList.add('hidden');$('start').classList.remove('hidden');hideHud();flow='solo';showStep('mode');});
 $('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;diffKey=b.dataset.d;diff=DIFF[diffKey];for(const x of $('diff').children)x.classList.toggle('sel',x===b);});
@@ -4012,10 +4028,10 @@ function update(dt){
     if(ms&&owned(e)&&now>=ms.next){dropMeteor(e,ms.tp);ms.left--;ms.next=now+0.25;if(ms.left<=0)e.meteor=null;}
   }
   if(rule==='zombie'&&authority()&&now>=timeLimit&&!over)zombieEnd(true);
-  if(rule==='time'){
+  if(respawning()){
     for(const e of ents)if(!e.alive&&owned(e)&&e.respawnAt&&now>=e.respawnAt){e.respawnAt=0;respawn(e);}
-    // the host (or you, in solo) calls time
-    if(authority()&&now>=timeLimit&&!over){
+    // the host (or you, in solo) calls time, or the first to the score goal
+    if(authority()&&!over&&(rule==='time'?now>=timeLimit:ents.some(e=>e.kills>=scoreGoal))){
       const top=Math.max(...ents.map(e=>e.kills)),leaders=ents.filter(e=>e.kills===top),w=leaders.length===1?leaders[0]:null;
       if(net)net.send('end',{w:w?w.id:null,draw:!w});
       endGame(w===player,w,!w);
@@ -4061,7 +4077,7 @@ function render(dt){
       const t=specTarget,back=fwd(t.yaw,0).multiplyScalar(-10);
       const want=new THREE.Vector3(t.pos.x+back.x,t.pos.y+4.5,t.pos.z+back.z);
       camera.position.lerp(want,1-Math.exp(-6*dt));camera.lookAt(t.pos.x,t.pos.y+1,t.pos.z);
-      $('elimTxt').textContent=(rule==='time'&&player.respawnAt?'Back in '+Math.max(1,Math.ceil(player.respawnAt-now))+'… · ':'')+'Watching '+t.name+(rule==='time'?'':' · tap to switch');
+      $('elimTxt').textContent=(respawning()&&player.respawnAt?'Back in '+Math.max(1,Math.ceil(player.respawnAt-now))+'… · ':'')+'Watching '+t.name+(respawning()?'':' · tap to switch');
     }
     fov+=(75-fov)*0.1;
   }else{
@@ -4189,7 +4205,7 @@ async function createRoom(){
   initAudio();const db=await withDb();if(!db)return;
   let code='';for(let i=0;i<5;i++){code=rid(4);const s=await db.ref('rooms/'+code+'/meta').once('value');if(!s.exists())break;}
   const me=rid(6);
-  await db.ref('rooms/'+code).set({meta:{host:me,mode,map:mapKey,rule,tl:timeLimit,diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now()},players:{[me]:{name:myName(),j:Date.now()}}});
+  await db.ref('rooms/'+code).set({meta:{host:me,mode,map:mapKey,rule,tl:timeLimit,sg:scoreGoal,diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now()},players:{[me]:{name:myName(),j:Date.now()}}});
   db.ref('rooms/'+code).onDisconnect().remove();
   enterRoom(db,code,me,true);
 }
@@ -4248,19 +4264,20 @@ function renderLobby(){
   $('lobList').innerHTML=ids.map((id,i)=>`<div><i style="background:#${new THREE.Color(COLORS[i%8]).getHexString()}"></i><span></span>${id===m.host?'<small>HOST</small>':''}</div>`).join('')
     +Array.from({length:nb},(_,i)=>`<div><i style="background:#${new THREE.Color(COLORS[(ids.length+i)%8]).getHexString()}"></i><span>BOT-${i+1}</span><small>AI</small></div>`).join('');
   [...$('lobList').children].forEach((d,i)=>{if(i<ids.length)d.querySelector('span').textContent=(net.players[ids[i]].name||'PLAYER')+(ids[i]===net.me?' (you)':'');});
-  $('lobInfo').textContent=(MAPS[m.map||'city']||MAPS.city).name+' · '+(m.mode==='zombie'?'10 min, last one standing':m.rule==='time'?(m.tl||300)/60+'-min time limit':'Shrinking zone')+' · '+(m.mode==='zombie'?'Zombie Mode':m.mode==='normal'?'Normal Mode':'SuperHuman Mode')+' · '+ids.length+'/'+MAX_PLAYERS+' players'+(nb?' + '+nb+' AI':'')+' · '+({easy:'Easy',normal:'Normal',hard:'Hard'}[m.diff]||'Normal')+' AI';
+  $('lobInfo').textContent=(MAPS[m.map||'city']||MAPS.city).name+' · '+(m.mode==='zombie'?'10 min, last one standing':m.rule==='score'?'First to '+(m.sg||20):(m.tl||300)/60+'-min time limit')+' · '+(m.mode==='zombie'?'Zombie Mode':m.mode==='normal'?'Normal Mode':'SuperHuman Mode')+' · '+ids.length+'/'+MAX_PLAYERS+' players'+(nb?' + '+nb+' AI':'')+' · '+({easy:'Easy',normal:'Normal',hard:'Hard'}[m.diff]||'Normal')+' AI';
   $('hostCtl').style.display=net.isHost?'':'none';$('lobStart').style.display=net.isHost?'':'none';
   for(const b of $('lobMode').children){b.classList.toggle('sel',b.dataset.m===m.mode);b.classList.toggle('off',(b.dataset.m==='super'&&m.map==='dm')||(b.dataset.m==='normal'&&m.map==='col'));}
   for(const b of $('lobMap').children){b.classList.toggle('sel',b.dataset.k===(m.map||'city'));b.classList.toggle('off',m.mode==='zombie');}
-  for(const b of $('lobRule').querySelectorAll('button'))b.classList.toggle('sel',b.dataset.r?b.dataset.r===(m.rule||'zone'):m.rule==='time'&&+b.dataset.t===(m.tl||300));
-  $('lobRule').querySelectorAll('button').forEach(b=>b.classList.toggle('off',m.mode==='zombie'||(!b.dataset.r&&m.rule!=='time')));
+  {const lr=m.rule==='score'?'score':'time';
+  for(const b of $('lobRule').querySelectorAll('button')){b.classList.toggle('sel',b.dataset.r?b.dataset.r===lr:lr==='time'&&+b.dataset.t===(m.tl||300));b.classList.toggle('off',m.mode==='zombie');if(!b.dataset.r)b.style.display=lr==='time'?'':'none';}
+  $('lobSg').style.display=lr==='score'&&m.mode!=='zombie'?'':'none';if(document.activeElement!==$('lobSgIn'))$('lobSgIn').value=m.sg||20;$('lobSgVal').textContent=m.sg||20;$('lobSgIn').disabled=!net.isHost;}
   for(const b of $('lobBots').querySelectorAll('button'))b.classList.toggle('sel',+b.dataset.n===nb);
   for(const b of $('lobDiff').children)b.classList.toggle('sel',b.dataset.d===m.diff);
   $('lobStatus').textContent=net.isHost?(ids.length+nb<2?'Share the code. You need at least one other player or an AI bot.':'Ready when you are.'):'Waiting for the host to start…';
 }
 function startNetMatch(m){
   if(!net)return;
-  mode=m.mode;mapKey=MAPS[m.map]?m.map:'city';rule=m.mode==='zombie'?'zombie':m.rule==='time'?'time':'zone';timeLimit=m.mode==='zombie'?600:(m.tl||300);diffKey=m.diff;diff=DIFF[diffKey];
+  mode=m.mode;mapKey=MAPS[m.map]?m.map:'city';rule=m.mode==='zombie'?'zombie':m.rule==='score'?'score':'time';timeLimit=m.mode==='zombie'?600:(m.tl||300);scoreGoal=m.sg||20;diffKey=m.diff;diff=DIFF[diffKey];
   for(const pu of pus)pu.claimT=0;
   resetGame(m.seed,m.roster,net.me);
   // only the host keeps its city randomness for power-ups; everyone else waits for the host's world
@@ -4309,7 +4326,7 @@ function applyNetState(id,v){
   e.netDrone=!!(f&FL.drone);e.torch=e.torchOn=!!(f&FL.torch);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);e.giantUntil=f&FL.giant?now+0.6:0;
   if(f&FL.mut&&!e.mutant)mutate(e,null,true);
   if(!v.al&&e.alive){e.alive=false;e.awaitDead=true;checkEnd();}
-  else if(v.al&&!e.alive&&rule==='time'){e.awaitDead=false;e.alive=true;e.seen=false;e.pos.copy(e.net.p);}
+  else if(v.al&&!e.alive&&respawning()){e.awaitDead=false;e.alive=true;e.seen=false;e.pos.copy(e.net.p);}
   e.deaths=v.d||0;
 }
 // smooth other players' movement between updates
@@ -4426,8 +4443,10 @@ $('lobStart').addEventListener('click',hostStart);
 $('lobLeave').addEventListener('click',()=>{leaveRoom();$('lobby').classList.add('hidden');$('online').classList.remove('hidden');olStatus('');});
 $('lobMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost)return;const m=net.meta||{},k=b.dataset.m;
   if(k==='zombie')net.R.child('meta').update({mode:'zombie',map:'zm',rule:'zombie',tl:600});
-  else net.R.child('meta').update(m.mode==='zombie'?{mode:k,map:'city',rule:'zone',tl:300}:k==='normal'&&MAPS[m.map]&&MAPS[m.map].superOnly?{mode:k,map:'city'}:{mode:k});});
+  else net.R.child('meta').update(m.mode==='zombie'?{mode:k,map:'city',rule:'time',tl:300}:k==='normal'&&MAPS[m.map]&&MAPS[m.map].superOnly?{mode:k,map:'city'}:{mode:k});});
 $('lobRule').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost||(net.meta||{}).mode==='zombie')return;net.R.child('meta').update(b.dataset.r?{rule:b.dataset.r}:{tl:+b.dataset.t});});
+$('lobSgIn').addEventListener('input',()=>{$('lobSgVal').textContent=$('lobSgIn').value;});
+$('lobSgIn').addEventListener('change',()=>{if(net&&net.isHost&&(net.meta||{}).mode!=='zombie')net.R.child('meta').update({sg:+$('lobSgIn').value});});
 $('lobMap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost)return;const k=b.dataset.k,u={map:k};if(MAPS[k].normalOnly)u.mode='normal';if(MAPS[k].superOnly)u.mode='super';net.R.child('meta').update(u);});
 $('lobBots').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!net||!net.isHost)return;const n=+b.dataset.n;net.R.child('meta').update({bots:n});});
 $('lobDiff').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&net&&net.isHost)net.R.child('meta').update({diff:b.dataset.d});});

@@ -15,15 +15,18 @@ To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy
 1. **Solo or Online:** two big buttons. Online opens the room screen, where you can join with a code or create a room.
 2. **Mode:** pick SuperHuman, Normal or Zombie from three illustrated cards.
 3. **Map:** pick from preview pictures of the maps that work in that mode (Zombie Mode has its own Zombie Facility).
-4. **Settings:** rules, AI opponents and AI skill (solo), then **PLAY**. When you're creating an online room this screen ends with **CREATE ROOM**, and you add AI bots in the room.
+4. **Match rules:** win by time limit (3, 5 or 10 minutes) or by score goal (a slider from 10 to 100). Zombie Mode skips this step. When you're creating an online room this screen ends with **CREATE ROOM**, and you add AI bots in the room.
+5. **AI opponents** (solo): how many, then the difficulty, then **PLAY**. In Zombie Mode they're your AI teammates.
 
 Every step has a BACK button. **CHANGE MODE** at the end of a match goes straight back to the mode cards.
 
 ## Match rules
 
 Pick the rules on the start screen, or the host picks them in the online lobby:
-- **Shrinking zone:** a purple wall closes in and hurts anyone outside it. No respawns; the last one standing wins.
-- **Time limit (3, 5 or 10 minutes):** no zone, and you respawn 3 seconds after being eliminated, with 2 seconds of spawn protection at the spawn point furthest from everyone. Most eliminations when the clock runs out wins, and a tie is a draw. A scoreboard of eliminations (K) and deaths (D) sits on the right. Tap it to collapse it into a small "🏆 #1 · 3 K" pill and tap again to open it. It starts collapsed on phones and remembers your choice.
+- **Time limit (3, 5 or 10 minutes):** you respawn 3 seconds after being eliminated, with 2 seconds of spawn protection at the spawn point furthest from everyone. Most eliminations when the clock runs out wins, and a tie is a draw.
+- **Score goal (10 to 100, picked with a slider):** same respawns, no clock. The first fighter to reach that many eliminations wins. The banner at the top shows the goal, your score and the top score.
+
+Both rules show a scoreboard of eliminations (K) and deaths (D) sits on the right. Tap it to collapse it into a small "🏆 #1 · 3 K" pill and tap again to open it. It starts collapsed on phones and remembers your choice.
 
 Zombie Mode has its own fixed rules, below.
 
