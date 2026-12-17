@@ -2300,6 +2300,7 @@ function makePU(road){
 }
 const INV_MAX=4;
 function applyPU(e,k,use){
+  if(mode==='zombie'&&(k==='freeze'||k==='slow'))return; // no time freeze or domain expansion in Zombie Mode
   // SuperHuman: what you pick up goes into your 4 slots, to use whenever you like
   // Zombie Mode: grenades and flares each take one item slot, as a stack you throw straight from the slot
   if(e===player&&!use&&mode==='zombie'&&(k==='frag'||k==='flare'||k==='mine')){
@@ -3412,7 +3413,7 @@ const escH=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function renderPuList(box,m=mode,k=mapKey){
   const rows=puKeysFor(m,k).map(key=>{const d=PU[key],nm=d.name.charAt(0)+d.name.slice(1).toLowerCase();
     return '<div class="pu"><b style="color:'+(key==='helmet'||key==='frag'?'#b7d48a':key==='vest'?'#8ec5ff':hexCss(d.color))+'">'+d.icon+' '+escH(nm)+'</b>'+escH(PU_INFO[key](m))+'</div>';});
-  if(m!=='super')rows.push('<div class="pu"><b style="color:#ffd166">🔫 Ground weapons</b>'+(m==='zombie'?'AK-47, Shotgun, ':'AK-47, ')+'Sniper (hold to scope, release to fire), Bazooka (5 rockets). Walk over one and swap'+(isTouch?'':' with G')+'</div>');
+  if(m!=='super')rows.push('<div class="pu"><b style="color:#ffd166">🔫 Ground weapons</b>'+(m==='zombie'?'AK-47, Shotgun, Gatling gun (100 rounds, 5s reload), ':'AK-47, ')+'Sniper (hold to scope, release to fire), Bazooka (5 rockets). Walk over one and swap'+(isTouch?'':' with G')+'</div>');
   if(m==='zombie')rows.push('<div class="pu"><b style="color:#fff1a8">🔦 Flashlight</b>Everyone starts with one. Switch it with the 🔦 button or L</div>');
   box.innerHTML=rows.join('');
 }
