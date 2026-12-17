@@ -70,7 +70,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **🧭 Compass** (Normal Mode and Deathmatch pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. There's no other arrow pointing at enemies in Normal Mode.
 - In Deathmatch everyone starts with a 🔦 flashlight.
 - Player names aren't shown over fighters in any mode.
-- Guns lie on the streets and can be swapped for the one you're holding:
+- Guns lie on the streets and can be swapped for the one you're holding. In Normal and Zombie Mode guns have magazines: pistol 8 rounds, AK-47 30, shotgun 6, sniper 5 (spare ammo is unlimited). When a magazine runs dry you reload automatically (with an animation: the gun tips down, the magazine drops out and slides back in, then the slide or pump is worked); reload early with R or the ⟳ button.
   - **AK-47:** fast and a little inaccurate.
   - **Sniper:** hold to look through the scope, release to fire. Does 60 damage.
   - **Bazooka:** fires explosive rockets that break buildings. Holds 5 rockets, then you're back to the pistol.
@@ -84,10 +84,10 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - Everyone is on the same team: survive 10 minutes on the Zombie Facility map together. Survivors can't hurt each other (bullets and blasts pass through teammates). No zone, no respawns, no zooming.
 - **Waves:** 15 zombies per surviving player at the start, then every minute 10 more per minute played, per surviving player (20 each at minute 2, up to 90 each at minute 9). Each wave is let out steadily over its minute; at most 64 walk around at once (48 when a phone is hosting) and the rest wait their turn. They also get tougher and faster as time goes on. The clock shows the wave and how many zombies are alive.
 - **Mutation:** anyone killed by a zombie (or by a mutant) rises as a **mutated zombie**: a big, bulky zombie with about 250 HP that hunts the survivors. Mutants can't use guns or pick anything up. Fire swipes with claws, and **CHARGE** (the button that replaces ZOOM, or E / right-click) rams forward towards the crosshair for about 34m, dealing 40 damage to every survivor it hits (6s cooldown). A mutant sees in zombie vision, with a faint bloody red glow round the edges of the screen. A mutant that's killed is out for good.
-- **Points:** **+10** per zombie, **+50** to a survivor for killing a mutant, **+50** to a mutant for each survivor it kills, **+200** for every survivor still standing when the timer reaches 0. The match ends at 10:00 or when nobody is left unmutated. The end screen ranks everyone by points, and the player with the most points wins.
+- **Points:** **+10** per zombie, **+500** to a survivor for killing a mutant, **+500** to a mutant for each survivor it kills, **+200** for every survivor still standing when the timer reaches 0. The match ends at 10:00 or when nobody is left unmutated. The end screen ranks everyone by points, and the player with the most points wins.
 - Guns (AK-47, Shotgun, Sniper, Bazooka) lie on the floor and come back every few seconds.
 - **Items:** pickups go into 4 slots at the bottom of the screen (like SuperHuman); use one whenever you like by tapping it or pressing 1–4. Pickups (14 at a time): 🦺 Kevlar vest, ⛑ Helmet, ⚔ Sword, 💚 Heal, 👻 Stealth (zombies lose track of you unless they're right next to you), 🥽 Night vision (15s, and zombies glow), 🍯 Sticky bombs (3 throws that cling to zombies, players or walls and blow 5s later), plus:
-  - **💥 Shotgun:** fires 8 pellets in a spread. Deadly up close, weak at range.
+  - **💥 Shotgun:** fires 8 pellets in a spread. Kills any zombie in one shot up close (within about 14m, but not mutants); weak at range.
   - **🧨 Grenades:** +2 frag grenades (carry up to 6) that explode 1.8s after you throw them. Button 🧨, or T.
   - **🎆 Flares:** +3 flares (carry up to 6) that light the area where they land for 15 seconds. Button 🎆, or V.
 - Everyone starts with a 🔦 flashlight, switched on. Turn it off and on with the 🔦 button or L (handy for hiding in the dark).
@@ -153,9 +153,10 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | Use a stored power-up (SuperHuman) | Tap its slot at the bottom | 1, 2, 3 or 4 |
 | Swap weapon (Normal) | SWAP button | G |
 | Throw flashbang (Normal) | 💥 button | 1 or Q |
-| Throw smoke (Normal) | 💨 button | 2 or R |
+| Throw smoke (Normal) | 💨 button | 2 |
 | Flashlight on/off (Deathmatch, Zombie Mode, where everyone starts with one) | 🔦 button | L |
 | Mutant charge (Zombie Mode) | CHARGE button | E or right-click |
+| Reload (Normal, Zombie Mode) | ⟳ button | R |
 | Throw a grenade / flare (Zombie Mode) | 🧨 / 🎆 buttons | 3 or T / 4 or V |
 | Menu (pause, sound, power-up info, leave) | ⚙ button, top left | Esc (also frees the cursor) |
 | Pause / resume (solo only) | ⚙ › Pause | P |
