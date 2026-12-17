@@ -1770,14 +1770,32 @@ function getIcon(k){if(iconTex[k])return iconTex[k];const c=document.createEleme
 const octGeo=new THREE.OctahedronGeometry(1.5,0),icoGeo=new THREE.IcosahedronGeometry(2.3,0);
 const pus=[];
 function freeSpot(p){for(const [a,b,c] of [[0,0,0],[3,0,0],[-3,0,0],[0,3,0],[0,-3,0],[0,0,3],[0,0,-3]])if(solidAt(p.x+a,p.y+b,p.z+c))return false;return true;}
+// SuperHuman: each power-up owns one square of a checkerboard over the map and always respawns there
+function cellSpot(pu,p){
+  const g=pu.cell.g,x0=pu.cell.c*W/g,z0=pu.cell.r*W/g,x1=x0+W/g,z1=z0+W/g,m=6;
+  const rx=()=>x0+m+Math.random()*(x1-x0-2*m),rz=()=>z0+m+Math.random()*(z1-z0-2*m);
+  if(mapKey!=='city'){
+    // Tunnels: any open floor inside the square (air ones float above it)
+    for(let t=0;t<40;t++){const f=floorSpot(2.6);if(f.x>=x0&&f.x<x1&&f.z>=z0&&f.z<z1){p.copy(f);break;}if(t===39)p.copy(f);}
+    if(!pu.road)p.y=6+Math.random()*Math.max(2,CEIL-12);
+    return;
+  }
+  if(pu.road){
+    const sx=STREETS.filter(v=>v>=x0&&v<x1),sz=STREETS.filter(v=>v>=z0&&v<z1);
+    const opts=[...sx.map(v=>['x',v]),...sz.map(v=>['z',v])];
+    if(opts.length){const [a,v]=opts[(Math.random()*opts.length)|0];if(a==='x')p.set(v,2.6,rz());else p.set(rx(),2.6,v);return;}
+  }
+  p.set(rx(),5+Math.random()*95,rz());
+}
 function placePU(pu){
   const p=new THREE.Vector3();
   for(let t=0;t<60;t++){
-    if(mapKey!=='city'){p.copy(floorSpot(2.6));}
+    if(mode==='super'&&pu.cell){cellSpot(pu,p);}
+    else if(mapKey!=='city'){p.copy(floorSpot(2.6));}
     else if(pu.road||mode!=='super'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
     else p.set(15+Math.random()*(W-30),5+Math.random()*95,15+Math.random()*(W-30));
     if(freeSpot(p))break;}
-  setPUType(pu,pickType());pu.pos.copy(p);pu.active=true;
+  setPUType(pu,(mode==='super'&&pu.fixedType)||pickType());pu.pos.copy(p);pu.active=true;
   pu.g.visible=true;pu.g.position.copy(p);
 }
 function setPUType(pu,k){
@@ -2677,10 +2695,17 @@ function resetGame(seed,roster,myId){
   buildRoster(roster,myId);
   now=0;over=false;shake=0;lastWeapon='';scoping=false;specTarget=null;
   resetZone(seed);
-  const want=mode==='zombie'?14:mode==='super'?42:16;
+  // SuperHuman: two of every power-up type, one on the ground and one in the air, one per square of a checkerboard
+  const want=mode==='zombie'?14:mode==='super'?SUPER_PU.length*2:16;
   while(pus.length<want)pus.push(makePU(pus.length%2===0));
-  // half of SuperHuman's power-ups sit on the ground, half float in the air
-  pus.forEach((pu,i)=>{pu.road=i%2===0;pu.disabled=i>=want;if(pu.disabled){pu.active=false;pu.g.visible=false;}else placePU(pu);});
+  for(const pu of pus){pu.cell=null;pu.fixedType=null;}
+  if(mode==='super'){
+    const T=SUPER_PU.length,g=Math.ceil(Math.sqrt(2*T)),shuf=a=>{for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+    const gc=[],ac=[];for(let r=0;r<g;r++)for(let c=0;c<g;c++)((r+c)%2?ac:gc).push({r,c,g});
+    const gC=shuf(gc).slice(0,T),aC=shuf(ac).slice(0,T),gT=shuf([...SUPER_PU]),aT=shuf([...SUPER_PU]);
+    for(let i=0;i<T;i++){const a=pus[2*i],b=pus[2*i+1];a.road=true;a.cell=gC[i];a.fixedType=gT[i];b.road=false;b.cell=aC[i];b.fixedType=aT[i];}
+  }
+  pus.forEach((pu,i)=>{if(mode!=='super')pu.road=i%2===0;pu.disabled=i>=want;if(pu.disabled){pu.active=false;pu.g.visible=false;}else placePU(pu);});
   for(const it of wpns)scene.remove(it.g);wpns.length=0;nearWpn=null;wpnT=12;
   if(mode!=='super'&&authority()){
     // a gun near every spawn, the rest around the city

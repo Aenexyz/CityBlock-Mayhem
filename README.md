@@ -60,7 +60,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ### SuperHuman Mode
 - Tap anywhere to zoom in that direction (2 second cooldown).
 - Zoom into a building and you run up its side, then hop onto the roof when you reach the top. If the zoom runs out before then, you drop.
-- 42 power-ups: half lie on the ground, half float in the air.
+- Two of every power-up type (36 in all): one lies on the ground and one floats in the air. The map is split into a 6×6 checkerboard with one power-up per square, ground and air squares alternating, so they're spread evenly. A taken power-up comes back as the same type in the same square.
 - Every power-up except the plain Sword is in play (Mega slash takes its place).
 
 ### Normal Mode
