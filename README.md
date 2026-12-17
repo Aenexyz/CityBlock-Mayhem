@@ -86,6 +86,8 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - No zooming. You walk and jump.
 - Power-ups lie on the streets. Lightning, Black hole, No cooldown and Meteor shower are left out.
 - **Item slots:** 🧨 frag grenades, 💥 flashbangs, 💨 smoke grenades, 🪤 landmines and 🍾 molotovs (a fire that burns anyone in it but you for 8s) go into the 4 slots at the bottom as stacks (×2, ×3…). Tap a slot or press 1–4 to throw one, or tap the gold ⟳ button (Q) to pick a slot: FIRE then throws that grenade until the stack runs out. 🦺 Kevlar vests and ⛑ helmets go straight onto you as armor.
+- **Headshots:** a bullet that hits the top of a fighter's body (the head) deals 90–100 damage straight through a vest. A ⛑ helmet stops one headshot and breaks. A shotgun blast counts one headshot at most.
+- **SWAP button:** when you stand by a gun on the ground, the SWAP button shows in the middle of the screen, just above the item slots.
 - **Minimap:** the round map under your health bar (same as SuperHuman) shows where you are and any enemy you can currently see.
 - **🪤 Landmines** (Normal Mode, Deathmatch and Zombie Mode pickup): +3 mines (carry up to 6). Drop one at your feet with B or from its item slot. It arms after 1.5 seconds and explodes when an enemy, a mutant or a zombie steps near it; never on you or your teammates. Only 5 of your mines can be out at once.
 - **🧭 Compass** (Normal Mode and Deathmatch pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. 
@@ -126,6 +128,10 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
   - Heavy falling pieces crush the floors below them.
   - Collapses leave rubble piles that stay until you destroy them.
 - **AI difficulty:** choose Easy, Normal or Hard.
+
+## Kill feed
+
+Every elimination shows a line under the top banner: **KILLER [weapon] killed VICTIM**, with a small gun silhouette (pistol, AK-47, sniper, shotgun, gatling, bazooka) or an icon for grenades 🧨, landmines 🪤, molotovs 🍾, explosions 💥 and the SuperHuman powers. A 🎯 after the weapon marks a headshot. Your own kills and deaths are outlined. The last 4 show, and each fades after a few seconds.
 
 ## Sound
 
