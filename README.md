@@ -137,16 +137,16 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 
 | Action | Touch | Keyboard / mouse |
 |---|---|---|
-| Look | Drag the screen or the fire button | Drag with the mouse |
+| Look | Drag the screen or the fire button | Move the mouse (the cursor is captured during a match; click the game to recapture it) |
 | Walk | Left stick | WASD or arrow keys |
-| Fire | Hold the red button | Hold the left mouse button, or F (or Space in SuperHuman) |
-| Zoom (SuperHuman) | ZOOM button above the fire button (zooms where you're facing), or tap where you want to go | Right-click where you want to go, or E to zoom at the crosshair |
+| Fire / attack | Hold the red button | Hold the left mouse button (or F) |
+| Zoom (SuperHuman) | ZOOM button above the fire button (zooms where you're facing), or tap where you want to go | Right-click, Space or E (zooms where you're facing) |
 | Jump (Normal) | JUMP button | Space |
 | Swap weapon (Normal) | SWAP button | G |
 | Throw flashbang (Normal) | 💥 button | 1 or Q |
 | Throw smoke (Normal) | 💨 button | 2 or R |
 | Flashlight on/off (Deathmatch, Zombie Mode) | 🔦 button | L |
 | Throw a grenade / flare (Zombie Mode) | 🧨 / 🎆 buttons | 3 or T / 4 or V |
-| Menu (pause, sound, power-up info, leave) | ⚙ button, top left | Esc |
+| Menu (pause, sound, power-up info, leave) | ⚙ button, top left | Esc (also frees the cursor) |
 | Pause / resume (solo only) | ⚙ › Pause | P |
 | Sound on/off | ⚙ › Sound | M |

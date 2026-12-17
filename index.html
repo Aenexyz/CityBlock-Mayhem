@@ -267,11 +267,10 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   </section>
   <details class="legend st-card"><summary>How to play</summary>
     <ul class="howto">
-      <li><b>Look</b> Drag anywhere on the screen (or the mouse)</li>
-      <li><b>Move</b> Left stick, or WASD</li>
-      <li><b>Fire</b> Hold the red button (drag it to aim), or click / Space / F</li>
-      <li><b>SuperHuman</b> ZOOM button above fire (zooms where you're facing), or tap a spot · right-click or E on a computer</li>
-      <li><b>Menu</b> ⚙ at the top left: pause, sound, power-up info and leave · Esc on a keyboard</li>
+      <li><b>Phone</b> Drag to look · left stick to walk · hold the red button to fire · ZOOM button (SuperHuman) zooms where you're facing</li>
+      <li><b>Computer</b> Mouse to look · WASD or arrow keys to move · left-click to fire · right-click to zoom (SuperHuman) · Space jumps, or zooms ahead in SuperHuman</li>
+      <li><b>Keys</b> G swap gun · 1 flashbang · 2 smoke · 3 grenade · 4 flare · L flashlight · P pause · M sound</li>
+      <li><b>Menu</b> ⚙ at the top left, or Esc: pause, sound, power-up info and leave</li>
     </ul>
   </details>
   <details class="legend st-card"><summary id="puSum">Power-ups</summary><div class="pus" id="puList"></div></details>
@@ -2361,8 +2360,34 @@ function aiUpdate(a,dt){
 // ================= INPUT =================
 let look=null,shooting=false,scoping=false,jumpHeld=false,mouseFire=false;
 const keys={};
+// ---- PC: the cursor is captured during a match, so the mouse turns the view without holding a button ----
+const deskMouse=matchMedia('(pointer:fine)').matches;
+const locked=()=>document.pointerLockElement===canvas;
+function lockMouse(){if(!deskMouse||locked()||!running||over||paused)return;try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(_){}}
+function unlockMouse(){if(locked())try{document.exitPointerLock();}catch(_){}}
+document.addEventListener('pointerlockchange',()=>{
+  if(locked())return;
+  mouseFire=false;
+  // Esc frees the cursor: open the menu so the match isn't left running with no way to aim
+  if(inMatch()&&!paused&&$('gearMenu').classList.contains('hidden'))openMenu();
+});
+document.addEventListener('mousemove',e=>{
+  if(!locked()||!running||!player.alive||now<player.frozenUntil)return;
+  const dx=Math.max(-250,Math.min(250,e.movementX||0)),dy=Math.max(-250,Math.min(250,e.movementY||0));
+  const sens=0.0022*(scoping?0.3:1);
+  player.yaw-=dx*sens;player.pitch=Math.max(-1.5,Math.min(1.5,player.pitch-dy*sens));
+});
+document.addEventListener('mousedown',e=>{
+  if(!locked()||!running||over)return;
+  if(e.button===0&&player.alive)mouseFire=true;
+  else if(e.button===2&&mode==='super'&&player.alive)zoomTo(innerWidth/2,innerHeight/2);
+});
+document.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false;});
 canvas.addEventListener('pointerdown',e=>{
   if(!running||over)return;initAudio();
+  if(locked())return;
+  // first click on a PC captures the cursor (and doesn't fire)
+  if(e.pointerType==='mouse'&&deskMouse&&!paused&&'pointerLockElement' in document){lockMouse();return;}
   // mouse: left button fires (hold to keep firing, drag to aim while firing); right button zooms in SuperHuman
   if(e.pointerType==='mouse'){
     if(e.button===2){if(mode==='super'&&player.alive)zoomTo(e.clientX,e.clientY);return;}
@@ -2412,19 +2437,20 @@ const endStick=e=>{if(e.pointerId!==stick.id)return;stick.id=null;stick.x=stick.
 joy.addEventListener('pointerup',endStick);joy.addEventListener('pointercancel',endStick);
 const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='INPUT')return;
   if(e.code==='Escape'){e.preventDefault();if(!$('gearMenu').classList.contains('hidden'))closeMenu();else if(paused)setPaused(false);else openMenu();return;}
   if(e.code==='KeyP'&&inMatch()&&!net&&!e.repeat){setPaused(!paused);closeMenu();return;}
   if(e.code==='KeyM'&&!e.repeat){initAudio();setMuted(!muted);return;}
   if(paused||!$('gearMenu').classList.contains('hidden'))return;
   keys[e.code]=true;
-  if(e.code==='KeyE'&&running&&mode==='super')zoomTo(innerWidth/2,innerHeight/2);
+  if((e.code==='KeyE'||(e.code==='Space'&&!e.repeat))&&running&&!over&&mode==='super'&&player.alive)zoomTo(innerWidth/2,innerHeight/2);
   if(e.code==='KeyG'&&running&&nearWpn&&!over)requestSwap(nearWpn);
   if(e.code==='Digit1'||e.code==='KeyQ')playerThrow('flash');
   if(e.code==='Digit2'||e.code==='KeyR')playerThrow('smoke');
   if(e.code==='Digit3'||e.code==='KeyT')playerThrow('frag');
   if(e.code==='Digit4'||e.code==='KeyV')playerThrow('flare');
   if(e.code==='KeyL')toggleTorch();
-  if(e.code==='Space')e.preventDefault();});
+  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();});
 const jb=$('jump'),sb=$('swap');
 jb.addEventListener('pointerdown',e=>{e.preventDefault();jumpHeld=true;jb.classList.add('on');try{jb.setPointerCapture(e.pointerId);}catch(_){}});
 const endJump=()=>{jumpHeld=false;jb.classList.remove('on');};
@@ -2640,11 +2666,11 @@ function showHud(){
   $('start').classList.add('hidden');$('end').classList.add('hidden');$('online').classList.add('hidden');$('lobby').classList.add('hidden');
   for(const id of ['bars','cross','hint'])$(id).style.display='';$('zone').style.display='block';
   $('cd').style.display=mode==='super'?'':'none';
-  fb.style.display='flex';if(isTouch)joy.style.display='block';
+  fb.style.display=isTouch?'flex':'none';if(isTouch)joy.style.display='block';
   jb.style.display=mode!=='super'&&isTouch?'flex':'none';$('zoomBtn').style.display=mode==='super'&&isTouch?'flex':'none';
   $('hintMain').textContent=mode==='super'?'ZOOM button or tap to zoom · Drag to look':'Drag to look · Walk over guns to swap';
-  $('hintMain').textContent=finePtr?(mode==='super'?'Click to fire · Right-click to zoom · Drag to look':'Click to fire · Drag to look · Walk over guns to swap'):$('hintMain').textContent;
-  $('hintPc').textContent=mode==='super'?'WASD walk · Space/F also fire · E zooms at crosshair':mode==='zombie'?'WASD · Space jump · G swap · 3 grenade · 4 flare · L light':(mapKey==='dm'?'WASD walk · Space jump · G swap · 1 flashbang · 2 smoke · L flashlight':'WASD walk · Space jump · G swap · 1 flashbang · 2 smoke');
+  $('hintMain').textContent=finePtr&&!isTouch?(mode==='super'?'Mouse to look · Left-click to fire · Right-click to zoom':'Mouse to look · Left-click to fire · Walk over guns to swap'):$('hintMain').textContent;
+  $('hintPc').textContent=(mode==='super'?'WASD/arrows move · Space or E zoom ahead':mode==='zombie'?'WASD/arrows move · Space jump · G swap · 3 grenade · 4 flare · L light':(mapKey==='dm'?'WASD/arrows move · Space jump · G swap · 1 flashbang · 2 smoke · L light':'WASD/arrows move · Space jump · G swap · 1 flashbang · 2 smoke'))+' · Esc menu';
   $('hintPc').style.display=finePtr?'':'none';
 }
 function checkSound(){setTimeout(()=>{if(!muted&&(!AC||AC.state!=='running'))toast('🔇 Sound is blocked · tap ⚙ › Sound to turn it on','#ffffff');},1800);}
@@ -2653,13 +2679,13 @@ function startGame(){
   if(net)leaveRoom();
   const roster=[{id:'p0',name:'YOU'}];
   for(let i=1;i<=soloBots;i++)roster.push({id:'b'+i,name:soloBots>1?'AI-'+i:'AI',isAI:true});
-  resetGame((Math.random()*1e9)|0,roster,'p0');running=true;showHud();
+  resetGame((Math.random()*1e9)|0,roster,'p0');running=true;showHud();lockMouse();
   SFX.start();startAmb();checkSound();
   if(mode==='zombie')toast('🧟 SURVIVE 10 MINUTES · 🔦 '+(isTouch?'TAP 🔦':'PRESS L')+' TO SWITCH YOUR LIGHT','#9dff6a');else toast(soloBots>1?'FREE-FOR-ALL · LAST ONE STANDING WINS':(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
 }
 function restoreControls(){
   for(const id of ['cross','hint'])$(id).style.display='';$('cd').style.display=mode==='super'?'':'none';
-  fb.style.display='flex';if(isTouch)joy.style.display='block';jb.style.display=mode!=='super'&&isTouch?'flex':'none';$('zoomBtn').style.display=mode==='super'&&isTouch?'flex':'none';
+  fb.style.display=isTouch?'flex':'none';if(isTouch)joy.style.display='block';jb.style.display=mode!=='super'&&isTouch?'flex':'none';$('zoomBtn').style.display=mode==='super'&&isTouch?'flex':'none';
 }
 function showEliminated(){
   if(over)return;
@@ -2668,7 +2694,7 @@ function showEliminated(){
   for(const id of ['cross','cd','hint'])$(id).style.display='none';
 }
 function endGame(win,winner,draw){
-  if(over)return;over=true;stopFire();stopAmb();setTimeout(()=>win?SFX.win():SFX.lose(),700);
+  if(over)return;over=true;stopFire();stopAmb();unlockMouse();setTimeout(()=>win?SFX.win():SFX.lose(),700);
   setTimeout(()=>{
     running=false;
     const t=$('endTitle');t.textContent=draw?'DRAW':win?'VICTORY':'DEFEATED';t.className=win?'win':'lose';
@@ -2741,7 +2767,7 @@ function setPaused(p){
   if(p&&(!inMatch()||net))return;
   if(p===paused)return;paused=p;releaseInput();
   $('paused').classList.toggle('hidden',!p);
-  if(p)stopAmb();else{startAmb();last=performance.now();}
+  if(p){stopAmb();unlockMouse();}else{startAmb();last=performance.now();lockMouse();}
 }
 function syncMenu(){
   const live=inMatch();
@@ -2751,15 +2777,15 @@ function syncMenu(){
   $('gmLeaveLab').textContent=net?'Leave room':'Leave to main menu';$('gmLeave').classList.remove('confirm');leaveArm=0;
   $('gmInfoNote').textContent='Power-ups in '+MODE_NAME[mode]+' Mode';
 }
-function openMenu(){initAudio();releaseInput();syncMenu();showInfo(false);$('gearMenu').classList.remove('hidden');$('gearBtn').setAttribute('aria-expanded','true');}
-function closeMenu(){$('gearMenu').classList.add('hidden');$('gearBtn').setAttribute('aria-expanded','false');}
+function openMenu(){initAudio();releaseInput();unlockMouse();syncMenu();showInfo(false);$('gearMenu').classList.remove('hidden');$('gearBtn').setAttribute('aria-expanded','true');}
+function closeMenu(){$('gearMenu').classList.add('hidden');$('gearBtn').setAttribute('aria-expanded','false');lockMouse();}
 function showInfo(on){
   $('gmMain').classList.toggle('hidden',on);$('gmInfoView').classList.toggle('hidden',!on);
   if(on){$('gmInfoTitle').textContent=MODE_NAME[mode]+' Mode power-ups';renderPuList($('gmPuList'));}
 }
 function leaveMatch(){
   setPaused(false);if(net)leaveRoom();
-  over=true;running=false;closeMenu();stopFire();scoping=false;
+  over=true;running=false;closeMenu();unlockMouse();stopFire();scoping=false;
   for(const pr of projs)scene.remove(pr.mesh);projs.length=0;
   for(const n of nades)scene.remove(n.mesh);nades.length=0;
   for(const sm of smokes)sm.puffs.forEach(p=>scene.remove(p));smokes.length=0;
@@ -2839,7 +2865,7 @@ function update(dt){
     const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
     player.walk.set(-sy*iz+cy*ix,0,-cy*iz-sy*ix);
     if(mode!=='super'&&(keys.Space||jumpHeld))jump(player);
-    const wantFire=!over&&(shooting||mouseFire||keys.KeyF||(mode==='super'&&keys.Space));
+    const wantFire=!over&&(shooting||mouseFire||keys.KeyF);
     if(player.weapon==='sniper'&&!player.special){
       // sniper: hold to scope in, release to take the shot
       if(wantFire&&now>=player.frozenUntil)scoping=true;
