@@ -91,7 +91,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **Minimap:** the round map under your health bar (same as SuperHuman) shows where you are and any enemy you can currently see.
 - **🪤 Landmines** (Normal Mode, Deathmatch and Zombie Mode pickup): +3 mines (carry up to 6). Drop one at your feet with B or from its item slot. It arms after 1.5 seconds and explodes when an enemy, a mutant or a zombie steps near it; never on you or your teammates. Only 5 of your mines can be out at once.
 - **🧭 Compass** (Normal Mode and Deathmatch pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. 
-- In Deathmatch everyone starts with a 🔦 flashlight.
+- In Deathmatch everyone starts with a 🔦 flashlight and keeps it after respawning.
 - Player names aren't shown over fighters in any mode.
 - Guns lie on the streets and can be swapped for the one you're holding. In Normal and Zombie Mode guns have magazines: pistol 8 rounds, AK-47 30, shotgun 6, sniper 5 (spare ammo is unlimited). When a magazine runs dry you reload automatically (with an animation: the gun tips down, the magazine drops out and slides back in, then the slide or pump is worked); reload early with R or the ⟳ button.
   - **AK-47:** fast and a little inaccurate.

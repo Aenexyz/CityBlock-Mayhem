@@ -435,7 +435,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 41</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 42</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1496,8 +1496,10 @@ function killEnt(e,src){
 }
 // time-limit matches: bring a fighter back at the spawn point furthest from everyone else
 function respawn(e){
-  const keep={pos:e.pos,vel:e.vel,dashDir:e.dashDir,walk:e.walk,wallDir:e.wallDir,stuckPos:e.stuckPos,id:e.id,name:e.name,color:e.color,slot:e.slot,local:e.local,model:e.model,spot:e.spot,lens:e.lens,kills:e.kills,deaths:e.deaths,isAI:e.isAI};
+  const keep={pos:e.pos,vel:e.vel,dashDir:e.dashDir,walk:e.walk,wallDir:e.wallDir,stuckPos:e.stuckPos,id:e.id,name:e.name,color:e.color,slot:e.slot,local:e.local,model:e.model,spot:e.spot,lens:e.lens,kills:e.kills,deaths:e.deaths,isAI:e.isAI,torch:e.torch,torchOn:e.torchOn};
   Object.assign(e,makeEnt(e.isAI),keep);
+  // the flashlight stays yours for the whole match (Deathmatch hands everyone one)
+  if(mapKey==='dm'&&!e.torch){e.torch=true;e.torchOn=true;}
   let best=null,bd=-1;
   for(const [sx,sz] of spawnList()){let md=1e9;for(const o of ents)if(o!==e&&o.alive)md=Math.min(md,Math.hypot(o.pos.x-sx,o.pos.z-sz));if(md>bd){bd=md;best=[sx,sz];}}
   e.pos.set(best[0],HY+0.01,best[1]);e.vel.set(0,0,0);e.yaw=Math.atan2(-(W/2-best[0]),-(W/2-best[1]));e.pitch=0;
