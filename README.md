@@ -105,9 +105,12 @@ All sound effects are synthesized in the browser, with no audio files:
 - **Alerts:** kill and elimination cues, a siren when the zone starts shrinking, a buzz while you're outside it, and a heartbeat below 30 HP.
 - **Background:** sound for each map (wind in the City, a low rumble in Tunnels, a humming, dripping warehouse in Deathmatch).
 - **Direction and echo:** other fighters' sounds come from their direction, and there's more echo indoors.
-- **Mute:** the 🔊 button or M mutes everything, and the setting is remembered.
+- **Mute:** ⚙ › Sound, or M, mutes everything, and the setting is remembered.
 
 ## Power-ups
+
+In a match, ⚙ › Info lists just the power-ups that can show up in the mode you're playing.
+
 
 | Power-up | Effect |
 |---|---|
@@ -118,6 +121,8 @@ All sound effects are synthesized in the browser, with no audio files:
 | ⚔ Sword | Slashes that carve buildings. Kept until another weapon replaces it |
 | 🗡 Mega slash | 3 charges: each of your next 3 attacks is a 110m slash that cuts through buildings |
 | 🕳 Black hole | Next attack opens a giant black hole that pulls everything in (SuperHuman only) |
+| 🌕 Energy ball | 3 charges: each attack launches a big bright white ball with a yellow aura that flies to the crosshair and blasts on impact (SuperHuman only) |
+| 🔴 Laser beam | Next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches (30 damage per second) and cutting into buildings (SuperHuman only) |
 | 🛸 Drone | Shoots the nearest enemy every 1s at short range. 15s, or permanent in Normal |
 | ☄ Meteor shower | 20 meteors rain around the nearest enemy (SuperHuman only) |
 | 🌩 Lightning | Strikes the nearest enemy and stops them zooming for 5s (SuperHuman only) |
@@ -141,4 +146,6 @@ All sound effects are synthesized in the browser, with no audio files:
 | Throw smoke (Normal) | 💨 button | 2 or R |
 | Flashlight on/off (Deathmatch, Zombie Mode) | 🔦 button | L |
 | Throw a grenade / flare (Zombie Mode) | 🧨 / 🎆 buttons | 3 or T / 4 or V |
-| Sound on/off | 🔊 button | M |
+| Menu (pause, sound, power-up info, leave) | ⚙ button, top left | Esc |
+| Pause / resume (solo only) | ⚙ › Pause | P |
+| Sound on/off | ⚙ › Sound | M |
