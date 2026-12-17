@@ -1043,6 +1043,7 @@ const SFX={
   win:()=>{[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,i===4?.7:.2,'triangle',.13,{dry:1,delay:i*.12}));},
   lose:()=>{[392,330,262,196].forEach((f,i)=>tone(f,f*0.98,i===3?.8:.25,'sawtooth',.06,{dry:1,delay:i*.18}));},
   drip(){tone(1700+R1()*700,500,.08,'sine',.045,{pan:R1()*1.6-.8});},
+  stick(p){const s=at(p),o={pan:s.pan};noise(.12,.3*Math.max(.2,s.v),900,'lowpass',0,o);tone(300,180,.1,'sine',.12*s.v,o);},
   groan(p){const s=at(p);if(s.v<0.05)return;const o={pan:s.pan};tone(110+R1()*50,70,.7+R1()*.4,'sawtooth',.07*s.v,o);noise(.6,.05*s.v,500,'bandpass',250,o);},
   bite(p){const s=at(p),o={pan:s.pan};noise(.12,.35*Math.max(.3,s.v),1400,'bandpass',500,o);tone(180,90,.12,'square',.08*s.v,o);},
   splat(p){const s=at(p),o={pan:s.pan};noise(.3,.3*Math.max(.2,s.v),700,'lowpass',120,o);tone(140,50,.25,'sine',.15*s.v,o);}
@@ -1379,6 +1380,10 @@ function fire(e,dir,origin){
     if(sp==='blackhole'){const ea=eye(e),t=rayMarch(ea,dir,130,e);spawnHole(ea.addScaledVector(dir,Math.max(8,t-2)),e);}
     else if(sp==='eball'){e.fireReady=now+0.9;const o=eye(e).addScaledVector(dir,2.5);const mesh=projMesh('eball');scene.add(mesh);addProj({bomb:true,kind:'eball',owner:e,pos:o,vel:dir.clone().multiplyScalar(70),life:4,mesh});SFX.gun('eball',e);if(e===player)vmKick=0.25;}
     else if(sp==='laser'){e.fireReady=now+LASER_T+0.2;startLaser(e,dir);}
+    else if(sp==='meteor'){const ea=eye(e),t=rayMarch(ea,dir,260,e),tp=ea.addScaledVector(dir,Math.max(6,t-0.5));e.meteor={left:20,next:now+0.6,tp};meteorMark(tp,e);}
+    else if(sp==='firestorm'){const ea=eye(e),t=rayMarch(ea,dir,140,e);firestorm(ea.addScaledVector(dir,Math.max(12,t-1)),e);}
+    else if(sp==='sticky'){const ea=eye(e),mesh=projMesh('sticky','',e);scene.add(mesh);e.fireReady=now+0.45;
+      addProj({bomb:true,kind:'sticky',owner:e,pos:ea.clone().addScaledVector(dir,1.5),vel:dir.clone().multiplyScalar(85).add(new THREE.Vector3(0,5,0)),life:5,mesh});SFX.gun('bomb',e);}
     else megaSlash(e,dir);
     return;
   }
@@ -1453,6 +1458,7 @@ function projMesh(k,st,owner){
   if(k==='meteor'){m=new THREE.Mesh(sphereGeo,meteorMat);m.scale.setScalar(0.9);m.add(glow(0xff6a1a,6));return m;}
   if(k==='eball'){m=new THREE.Mesh(sphereGeo,eballMat);m.scale.setScalar(1.6);m.add(glow(0xffd23a,11));m.add(glow(0xffffff,4.5));return m;}
   if(k==='magma'){m=new THREE.Mesh(sphereGeo,magmaMat);m.scale.setScalar(0.7);m.add(glow(0xff6a14,6));return m;}
+  if(k==='sticky'){m=new THREE.Mesh(sphereGeo,stickyMat);m.scale.setScalar(0.5);m.add(glow(0xa6ff3a,4));return m;}
   if(k==='glob'){m=new THREE.Mesh(sphereGeo,globMat);m.scale.setScalar(0.6);m.add(glow(0x7dff4d,5));return m;}
   m=new THREE.Mesh(sphereGeo,bombMat);m.scale.setScalar(0.55);m.add(glow(0xff7a1a,5));return m;
 }
@@ -1460,7 +1466,7 @@ function spawnGhost(d){
   const o=entById(d.o);if(!o)return;
   const mesh=projMesh(d.k,d.st,o);scene.add(mesh);
   projs.push({ghost:true,st:d.st,id:d.i,bomb:d.k!=='bullet',kind:d.k,owner:o,pos:new THREE.Vector3(...d.p),vel:new THREE.Vector3(...d.v),life:d.l,mesh});
-  if(d.st!=='pellet'||!projs.some(q=>q.ghost&&q.owner===o&&q.st==='pellet'&&q.life>d.l-0.05))SFX.gun(d.k==='magma'?'magma':d.k==='eball'?'eball':d.k==='rocket'?'bazooka':d.k==='bomb'?'bomb':d.k==='glob'?'poison':d.st==='sniper'?'sniper':d.st==='drone'?'drone':d.st==='pellet'?'shotgun':GUNS[o.weapon]?o.weapon:'gun',o);
+  if(d.st!=='pellet'||!projs.some(q=>q.ghost&&q.owner===o&&q.st==='pellet'&&q.life>d.l-0.05))SFX.gun(d.k==='magma'?'magma':d.k==='eball'?'eball':d.k==='rocket'?'bazooka':d.k==='bomb'||d.k==='sticky'?'bomb':d.k==='glob'?'poison':d.st==='sniper'?'sniper':d.st==='drone'?'drone':d.st==='pellet'?'shotgun':GUNS[o.weapon]?o.weapon:'gun',o);
 }
 function killGhost(id){const i=projs.findIndex(p=>p.id===id);if(i>=0){scene.remove(projs[i].mesh);projs.splice(i,1);}}
 function shootBullet(e,origin,dir,dmg,col){
@@ -1470,11 +1476,11 @@ function shootBullet(e,origin,dir,dmg,col){
 const eballMat=new THREE.MeshBasicMaterial({color:0xffffff});
 const magmaMat=new THREE.MeshBasicMaterial({color:0xff7a1a});
 const meteorMat=new THREE.MeshLambertMaterial({color:0x5a2a14,emissive:0xff4400});
-function dropMeteor(owner,target){
-  const a=Math.random()*Math.PI*2,r=Math.random()*20;
-  const tx=Math.min(W-3,Math.max(3,target.pos.x+Math.cos(a)*r)),tz=Math.min(W-3,Math.max(3,target.pos.z+Math.sin(a)*r));
-  const p=new THREE.Vector3(tx+(Math.random()-.5)*20,Math.min(W-5,target.pos.y+85),tz+(Math.random()-.5)*20);
-  const vel=new THREE.Vector3(tx,target.pos.y,tz).sub(p).setLength(85);
+function dropMeteor(owner,tp){
+  const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*18;
+  const tx=Math.min(W-3,Math.max(3,tp.x+Math.cos(a)*r)),tz=Math.min(W-3,Math.max(3,tp.z+Math.sin(a)*r));
+  const p=new THREE.Vector3(tx+(Math.random()-.5)*20,Math.min(W-5,tp.y+85),tz+(Math.random()-.5)*20);
+  const vel=new THREE.Vector3(tx,tp.y,tz).sub(p).setLength(85);
   const mesh=new THREE.Mesh(sphereGeo,meteorMat);mesh.scale.setScalar(0.9);
   const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xff6a1a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));gl.scale.set(6,6,1);mesh.add(gl);
   scene.add(mesh);
@@ -1485,12 +1491,12 @@ function updateProjs(dt){
   for(const pr of projs){if(pr.kind!=='bullet'||pr.owner===player||pr.whz||!player.alive)continue;if(pr.pos.distanceTo(camera.position)<4){pr.whz=true;SFX.whiz(at(pr.pos).pan);}}
   for(let i=projs.length-1;i>=0;i--){
     const pr=projs[i];pr.life-=dt;
-    if(pr.kind==='bomb')pr.vel.y-=22*dt;else if(pr.kind==='glob'||pr.kind==='magma')pr.vel.y-=14*dt;
+    if(pr.kind==='bomb'||pr.kind==='sticky')pr.vel.y-=22*dt;else if(pr.kind==='glob'||pr.kind==='magma')pr.vel.y-=14*dt;
     if(pr.kind==='magma'&&Math.random()<.6){tc.set(Math.random()<.5?0xffb020:0xff4a10);sparks.spawn(pr.pos.x,pr.pos.y,pr.pos.z,(Math.random()-.5)*3,Math.random()*2,(Math.random()-.5)*3,.4,tc,1.1);}
     if(pr.kind==='eball'){for(let q=0;q<2;q++){tc.set(Math.random()<.5?0xfff6c8:0xffcc2a);sparks.spawn(pr.pos.x+(Math.random()-.5)*2,pr.pos.y+(Math.random()-.5)*2,pr.pos.z+(Math.random()-.5)*2,(Math.random()-.5)*4,(Math.random()-.5)*4,(Math.random()-.5)*4,.35,tc,1.6);}pr.mesh.scale.setScalar(1.6+Math.sin(now*30)*0.12);}
     if((pr.kind==='meteor'||pr.kind==='rocket')&&Math.random()<.7){tc.set(pr.kind==='rocket'?0xffb070:0xff7a2a);sparks.spawn(pr.pos.x,pr.pos.y,pr.pos.z,(Math.random()-.5)*3,(Math.random()-.5)*3,(Math.random()-.5)*3,.4,tc,1.3);}
     const n=Math.max(1,Math.ceil(pr.vel.length()*dt/0.7));let dead=pr.life<=0;
-    const boom=p=>pr.kind==='magma'?magmaPool(p,pr.owner):pr.kind==='glob'?poisonCloud(p,pr.owner):pr.kind==='meteor'?explode(p,pr.owner,{R:6,DR:10,DMG:16,KB:22,sc:6,vol:.5,gid:pr.id}):pr.kind==='eball'?(burst(p,0xfff3a0,30),explode(p,pr.owner,{R:8,DR:13,DMG:40*(pr.owner.isAI?diff.dmg/6:1),KB:36,sc:12,gid:pr.id})):pr.kind==='rocket'?explode(p,pr.owner,{R:9,DR:14,DMG:45*(pr.owner.isAI?diff.dmg/6:1),KB:40,sc:10,gid:pr.id}):explode(p,pr.owner,{gid:pr.id});
+    const boom=p=>pr.kind==='sticky'?stickBomb(pr.owner,p.clone(),pr.hitT||null,pr.id):pr.kind==='magma'?magmaPool(p,pr.owner):pr.kind==='glob'?poisonCloud(p,pr.owner):pr.kind==='meteor'?explode(p,pr.owner,{R:6,DR:10,DMG:16,KB:22,sc:6,vol:.5,gid:pr.id}):pr.kind==='eball'?(burst(p,0xfff3a0,30),explode(p,pr.owner,{R:8,DR:13,DMG:40*(pr.owner.isAI?diff.dmg/6:1),KB:36,sc:12,gid:pr.id})):pr.kind==='rocket'?explode(p,pr.owner,{R:9,DR:14,DMG:45*(pr.owner.isAI?diff.dmg/6:1),KB:40,sc:10,gid:pr.id}):explode(p,pr.owner,{gid:pr.id});
     for(let s=0;s<n&&!dead;s++){
       pr.pos.addScaledVector(pr.vel,dt/n);
       const p=pr.pos;
@@ -1499,7 +1505,7 @@ function updateProjs(dt){
       if(zt){if(!pr.ghost){if(pr.bomb)boom(p);else hitZombie(zt,pr.dmg,pr.owner);}else if(!pr.bomb)burst(p,0x7dff4d,3);dead=true;}
       else if(tgt){
         if(pr.ghost){if(!pr.bomb&&tgt!==player)burst(p,0xffe08a,4);}
-        else if(pr.bomb)boom(p);else{damage(tgt,pr.dmg,pr.owner);if(tgt!==player)burst(p,0xffe08a,6);}
+        else if(pr.bomb){pr.hitT=tgt;boom(p);}else{damage(tgt,pr.dmg,pr.owner);if(tgt!==player)burst(p,0xffe08a,6);}
         dead=true;
       }else if(p.y<0||solidAt(p.x,p.y,p.z)||p.x<0||p.z<0||p.x>W||p.z>W||p.y>W){
         if(pr.bomb&&!pr.ghost){p.addScaledVector(pr.vel,-dt/n*0.5);boom(p);}else{burst(p,0xffe08a,4);if(pr.kind==='bullet')SFX.impact(p);}
@@ -1596,6 +1602,96 @@ function updateLasers(dt){
       if(n&&Math.random()<.5)SFX.impact(end);}
   }
 }
+
+// ---- Meteor shower target marker ----
+function meteorMark(p,owner,remote){
+  if(!remote&&net&&owner&&owned(owner))net.send('mmark',{p:v3a(p),o:owner.id});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(16,18,48),new THREE.MeshBasicMaterial({color:0xff5a1a,transparent:true,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false}));
+  ring.material.userData.own=true;ring.rotation.x=-Math.PI/2;ring.position.set(p.x,p.y+0.3,p.z);
+  addFx(ring,5.6,(o,k)=>{o.material.opacity=(0.35+0.3*Math.sin(k*40))*(k>0.9?(1-k)*10:1);o.rotation.z=k*3;});
+  tone(500,250,.5,'sawtooth',.08*Math.max(.2,vol2(p)));
+}
+
+// ---- Sticky bombs: cling to whoever (or whatever) they hit, then blow 5 seconds later ----
+const stickyMat=new THREE.MeshLambertMaterial({color:0x5a8a1a,emissive:0x5fbf10});
+const stickies=[];
+function stickBomb(owner,p,t,gid,remote){
+  if(!remote&&net&&owner&&owned(owner))net.send('stick',{p:v3a(p),o:owner.id,t:t?t.id:null,g:gid});
+  if(remote&&gid)killGhost(gid);
+  const mesh=projMesh('sticky','',owner);mesh.scale.setScalar(0.6);scene.add(mesh);
+  const light=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xff2a2a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));light.scale.set(3,3,1);mesh.add(light);
+  stickies.push({owner,t,off:t?p.clone().sub(t.pos).multiplyScalar(0.6):null,pos:p.clone(),mesh,light,t0:now,beep:0,local:!remote});
+  SFX.stick(p);
+  if(t===player)toast('🍯 STICKY BOMB ON YOU! 5s','#ff8a9a');
+}
+function updateStickies(){
+  for(let i=stickies.length-1;i>=0;i--){
+    const sb=stickies[i],age=now-sb.t0;
+    if(sb.t&&sb.t.alive)sb.pos.copy(sb.t.pos).add(sb.off);
+    sb.mesh.position.copy(sb.pos);
+    const rate=age<3?2:age<4.3?5:10,on=Math.sin(age*rate*Math.PI*2)>0;sb.light.material.opacity=on?1:0.15;
+    if(on&&age>=sb.beep){sb.beep=age+1/rate;tone(1700,1700,.05,'square',.05*Math.max(.15,vol2(sb.pos)));}
+    if(age>=5){scene.remove(sb.mesh);sb.light.material.dispose();stickies.splice(i,1);if(sb.local)explode(sb.pos.clone(),sb.owner,{R:6,DR:13,DMG:60,KB:42,sc:10});}
+  }
+}
+function clearStickies(){for(const sb of stickies)scene.remove(sb.mesh);stickies.length=0;}
+
+// ---- Firestorm: a wide fire blast whose flames get sucked back in to form a 4-second fire tornado ----
+const storms=[];
+const stormRingGeo=new THREE.TorusGeometry(1,0.22,8,40);
+function firestorm(p,owner,remote){
+  if(!remote&&net&&owner&&owned(owner))net.send('storm',{p:v3a(p),o:owner.id});
+  // settle it onto the ground under the aim point so the tornado stands on something
+  for(let k=0;k<60&&p.y>1&&!solidAt(p.x,p.y-1,p.z);k++)p.y-=1;
+  if(!remote)explode(p.clone(),owner,{R:7,DR:34,DMG:30,KB:18,sc:16});
+  const g=new THREE.Group();g.position.copy(p);
+  const rings=[];
+  for(let i=0;i<9;i++){
+    const m=new THREE.Mesh(stormRingGeo,new THREE.MeshBasicMaterial({color:new THREE.Color().setHSL(0.02+i*0.012,1,0.55),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+    m.material.userData.own=true;m.rotation.x=Math.PI/2;m.position.y=i*4.6;g.add(m);rings.push(m);
+  }
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(12,40,24,1,true),new THREE.MeshBasicMaterial({color:0xff6a1a,transparent:true,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+  cone.material.userData.own=true;cone.rotation.x=Math.PI;cone.position.y=20;g.add(cone);
+  g.visible=false;scene.add(g);
+  // the blast throws fire across the ground
+  tc.set(0xff7a1a);
+  for(let k=0;k<160;k++){const a=Math.random()*Math.PI*2,sp=20+Math.random()*30;sparks.spawn(p.x,p.y+1,p.z,Math.cos(a)*sp,2+Math.random()*4,Math.sin(a)*sp,.9+Math.random()*.5,tc,1.6);}
+  storms.push({p:p.clone(),owner,t:0,g,rings,cone});
+  const v=Math.max(.2,vol2(p));noise(4.8,.32*v,500,'lowpass',60);tone(70,40,4.5,'sawtooth',.12*v);
+}
+function updateStorms(dt){
+  for(let i=storms.length-1;i>=0;i--){
+    const st=storms[i];st.t+=dt;const t=st.t,P=st.p;
+    if(t<0.9){
+      // the flames rush back in towards the centre
+      tc.set(Math.random()<.5?0xff5a1a:0xffb040);
+      for(let k=0;k<14;k++){const a=Math.random()*Math.PI*2,r=(1-t/0.9)*32+4;sparks.spawn(P.x+Math.cos(a)*r,P.y+0.8,P.z+Math.sin(a)*r,-Math.cos(a)*r*2.2-Math.sin(a)*14,1,-Math.sin(a)*r*2.2+Math.cos(a)*14,.45,tc,1.5);}
+      continue;
+    }
+    const k=(t-0.9)/4,grow=Math.min(1,(t-0.9)*2.5)*(k>0.85?Math.max(0,(1-k)/0.15):1);
+    st.g.visible=true;
+    st.rings.forEach((m,j)=>{const r=(2+j*1.35)*grow*(1+0.12*Math.sin(t*9+j));m.scale.set(r,r,1+j*0.15);m.position.x=Math.sin(t*5+j*0.7)*j*0.35;m.position.z=Math.cos(t*5+j*0.7)*j*0.35;m.rotation.z+=dt*(6+j);m.material.opacity=0.75*grow;});
+    st.cone.rotation.y+=dt*8;st.cone.scale.set(grow+0.01,1,grow+0.01);st.cone.material.opacity=0.28*grow;
+    flash.position.set(P.x,P.y+12,P.z);flash.intensity=Math.max(flash.intensity,3*grow);
+    // embers climbing the funnel
+    tc.set(Math.random()<.5?0xff6a1a:0xffd040);
+    for(let q=0;q<10;q++){const a=Math.random()*Math.PI*2,h=Math.random()*38,r=(2+h*0.3)*grow;sparks.spawn(P.x+Math.cos(a)*r,P.y+h,P.z+Math.sin(a)*r,-Math.sin(a)*22,10+Math.random()*8,Math.cos(a)*22,.5,tc,1.4);}
+    // pull fighters in, spin them round and lift them through the fire
+    for(const e of ents){
+      if(e===st.owner||!e.alive||!owned(e)||now<e.frozenUntil)continue;
+      const dx=P.x-e.pos.x,dz=P.z-e.pos.z,L=Math.hypot(dx,dz),R=34;
+      if(L>R||e.pos.y>P.y+45)continue;
+      const f=(1-L/R)*grow,nx=dx/(L||1),nz=dz/(L||1);
+      // the wind lifts you off your feet (on the ground, walking would beat the pull), then drags you round and in
+      if(e.onGround&&L<R*0.8){e.vel.y=Math.max(e.vel.y,5+9*f);e.onGround=false;}
+      e.vel.x+=(nx*(25+70*f)-nz*34*f)*dt;e.vel.z+=(nz*(25+70*f)+nx*34*f)*dt;
+      if(L<9){e.vel.y+=(G+16)*dt*grow;e.dashT=0;damage(e,16*dt*grow,st.owner,true);
+        if(now>=e.shieldUntil&&e.burnUntil<now+2){e.burnUntil=now+3;e.burnSrc=st.owner;if(e===player)toast('🔥 CAUGHT IN THE FIRESTORM','#ffb070');}}
+    }
+    if(k>=1){scene.remove(st.g);st.rings.forEach(m=>m.material.dispose());st.cone.geometry.dispose();st.cone.material.dispose();storms.splice(i,1);burst(P.clone().setY(P.y+10),0xff8a3a,40);}
+  }
+}
+function clearStorms(){for(const st of storms)scene.remove(st.g);storms.length=0;}
 
 // ---- Black hole ----
 const holes=[];
@@ -1736,6 +1832,8 @@ const PU={
   mega:{name:'MEGA SLASH',color:0xff1f5a,icon:'🗡'},
   shield:{name:'SHIELD',color:0x4fd1ff,icon:'🛡'},
   meteor:{name:'METEORS',color:0xff6a1f,icon:'☄'},
+  firestorm:{name:'FIRESTORM',color:0xff4a12,icon:'🌪'},
+  sticky:{name:'STICKY BOMBS',color:0xa6ff3a,icon:'🍯'},
   lightning:{name:'LIGHTNING',color:0xfff35c,icon:'🌩'},
   heal:{name:'HEAL',color:0x4dff88,icon:'💚'},
   stealth:{name:'STEALTH',color:0x9fb3c8,icon:'👻'},
@@ -1762,15 +1860,23 @@ const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.4,heal:1.7,stealth:.7,nvg:1,shot
 // SuperHuman: no plain sword (Mega slash takes its place)
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash'].includes(k));
 const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,torch:1.6,shield:.35,slash:.3,slow:.3,freeze:.3,drone:.3,mega:.3,stealth:.4};
-const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
-function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',ks=zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU,Wt=zm?ZM_W:dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
+const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
+function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')),Wt=zm?ZM_W:dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
 function getIcon(k){if(iconTex[k])return iconTex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(PU[k].icon,64,70);return iconTex[k]=new THREE.CanvasTexture(c);}
 const octGeo=new THREE.OctahedronGeometry(1.5,0),icoGeo=new THREE.IcosahedronGeometry(2.3,0);
 const pus=[];
 function freeSpot(p){for(const [a,b,c] of [[0,0,0],[3,0,0],[-3,0,0],[0,3,0],[0,-3,0],[0,0,3],[0,0,-3]])if(solidAt(p.x+a,p.y+b,p.z+c))return false;return true;}
-// SuperHuman: each power-up owns one square of a checkerboard over the map and always respawns there
+// SuperHuman: power-ups sit one per square of a checkerboard over the map. Each time one is
+// taken it comes back in a different, randomly chosen empty square of its kind (ground or air),
+// so the map stays evenly covered but the spots keep changing
+let superCells={ground:[],air:[]};
+function moveToRandomCell(pu){
+  const pool=pu.road?superCells.ground:superCells.air,used=new Set(pus.filter(q=>q!==pu&&!q.disabled&&q.cell).map(q=>q.cell));
+  const free=pool.filter(c=>!used.has(c)&&c!==pu.cell);
+  if(free.length)pu.cell=free[(Math.random()*free.length)|0];
+}
 function cellSpot(pu,p){
   const g=pu.cell.g,x0=pu.cell.c*W/g,z0=pu.cell.r*W/g,x1=x0+W/g,z1=z0+W/g,m=6;
   const rx=()=>x0+m+Math.random()*(x1-x0-2*m),rz=()=>z0+m+Math.random()*(z1-z0-2*m);
@@ -1790,12 +1896,12 @@ function cellSpot(pu,p){
 function placePU(pu){
   const p=new THREE.Vector3();
   for(let t=0;t<60;t++){
-    if(mode==='super'&&pu.cell){cellSpot(pu,p);}
+    if(mode==='super'&&pu.cell){if(t===0&&pu.placed)moveToRandomCell(pu);cellSpot(pu,p);}
     else if(mapKey!=='city'){p.copy(floorSpot(2.6));}
     else if(pu.road||mode!=='super'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
     else p.set(15+Math.random()*(W-30),5+Math.random()*95,15+Math.random()*(W-30));
     if(freeSpot(p))break;}
-  setPUType(pu,(mode==='super'&&pu.fixedType)||pickType());pu.pos.copy(p);pu.active=true;
+  setPUType(pu,(mode==='super'&&pu.fixedType)||pickType());pu.pos.copy(p);pu.active=true;pu.placed=true;
   pu.g.visible=true;pu.g.position.copy(p);
 }
 function setPUType(pu,k){
@@ -1825,7 +1931,7 @@ function applyPU(e,k){
   else if(k==='slash'){e.weapon='slash';e.weaponUntil=Infinity;}
   else if(k==='slow'){foes.forEach(o=>affect(o,'slow',e));}
   else if(k==='freeze'){foes.forEach(o=>affect(o,'freeze',e));}
-  else if(k==='blackhole'||k==='mega'||k==='eball'||k==='laser'){e.special=k;e.specialN=k==='mega'||k==='eball'?3:1;}
+  else if(k==='blackhole'||k==='mega'||k==='eball'||k==='laser'||k==='meteor'||k==='firestorm'||k==='sticky'){e.special=k;e.specialN=k==='mega'||k==='eball'||k==='sticky'?3:1;}
   else if(k==='drone'){e.droneUntil=mode!=='super'?Infinity:now+15;e.droneFire=now+1;}
   else if(k==='stealth'){e.stealthUntil=now+10;e.revealUntil=0;}
   else if(k==='vest'){e.vest=50;}
@@ -1833,7 +1939,6 @@ function applyPU(e,k){
   else if(k==='flash'){e.flash=Math.min(3,e.flash+1);}
   else if(k==='smoke'){e.smoke=Math.min(3,e.smoke+1);}
   else if(k==='shield'){e.shieldUntil=now+2;}
-  else if(k==='meteor'){if(near)e.meteor={left:20,next:now+0.2,target:near};}
   else if(k==='lightning'){if(near)affect(near,'lightning',e);}
   else if(k==='heal'){e.hp=Math.min(100,e.hp+35);burst(eye(e),0x4dff88,20);}
   else if(k==='nova'){supernova(e.pos.clone(),e);}
@@ -1846,7 +1951,7 @@ function applyPU(e,k){
   const nm=near?near.name:'';
   const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 6s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🐌 ENEMIES SLOWED · 5s',freeze:'❄ ENEMIES FROZEN · 3s',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
-    meteor:'☄ METEOR SHOWER ON '+nm,lightning:'🌩 LIGHTNING STRIKES '+nm,heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
+    meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES '+nm,heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
     flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap 🧨 to throw':'press 3 or T'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press 4 or V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
   toast(msg,'#7dffb0');SFX.pick();
 }
@@ -1967,7 +2072,7 @@ function updatePUs(dt){
 }
 // only the host (or you, in solo) hands out power-ups, so two players can't grab the same one
 function takePU(pu,e){
-  pu.active=false;pu.g.visible=false;pu.respawn=now+6;worldDirty=true;
+  pu.active=false;pu.g.visible=false;pu.respawn=now+4+Math.random()*4;worldDirty=true;
   burst(pu.g.position,PU[pu.type].color,20);
   if(owned(e))applyPU(e,pu.type);else if(net)net.send('grant',{to:e.id,k:pu.type});
 }
@@ -2359,7 +2464,7 @@ function aiUpdate(a,dt){
     a.seenT+=dt;
     if(a.seenT>diff.react){
       if(isGiant(a)){if(dist<52)fire(a,to.clone().normalize(),ea);}
-      else if(a.special){if(dist<(a.special==='mega'?50:110))fire(a,to.clone().normalize(),ea);}
+      else if(a.special){if(dist<({mega:50,sticky:45,firestorm:90}[a.special]||110))fire(a,to.clone().normalize(),ea);}
       else if(w==='slash'){if(dist<14)fire(a,to.clone().normalize(),ea);}
       else if(dist<((w==='bomb'||w==='poison'||w==='magma')?150:gs?gs.range():190)){
         const spd=w==='bomb'?115:(w==='poison'||w==='magma')?90:gs.speed,tt=dist/spd,d=to.clone().addScaledVector(p.vel,tt*0.55);
@@ -2535,7 +2640,7 @@ function chips(e){
   if(isGiant(e))a.push('👺 '+s(e.giantUntil));
   if(e.weapon==='slash')a.push('⚔ SWORD');
   if(e.laser&&now<e.laser.until)a.push('🔴 '+Math.ceil(e.laser.until-now)+'s');
-  if(e.special)a.push(e.special==='mega'?'🗡×'+e.specialN:e.special==='eball'?'🌕×'+e.specialN:e.special==='laser'?'🔴 READY':'🕳 READY');
+  if(e.special)a.push(e.special==='sticky'?'🍯×'+e.specialN:e.special==='meteor'?'☄ READY':e.special==='firestorm'?'🌪 READY':e.special==='mega'?'🗡×'+e.specialN:e.special==='eball'?'🌕×'+e.specialN:e.special==='laser'?'🔴 READY':'🕳 READY');
   if(now<e.droneUntil)a.push('🛸 '+s(e.droneUntil));
   if(now<e.shieldUntil)a.push('🛡 '+s(e.shieldUntil));
   if(e.meteor)a.push('☄ '+e.meteor.left);
@@ -2615,7 +2720,7 @@ function updateHUD(){
   const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'');
   if(wk!==lastWeapon){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
     $('fireIco').textContent={bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
-    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:{bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
+    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:{bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('cross').style.opacity=scoping?0:1;
   // swap prompt
@@ -2691,19 +2796,21 @@ function resetGame(seed,roster,myId){
   for(const c of clouds)c.puffs.forEach(p=>scene.remove(p));clouds.length=0;
   for(const h of holes)scene.remove(h.g);holes.length=0;hideLasers();clearPools();
   for(const ch of chunks)scene.remove(ch.mesh);chunks.length=0;
-  clearZombies();zSpawnT=3;zFlowT=0;setupFlarePool();
+  clearZombies();zSpawnT=3;zFlowT=0;setupFlarePool();clearStickies();clearStorms();
   buildRoster(roster,myId);
   now=0;over=false;shake=0;lastWeapon='';scoping=false;specTarget=null;
   resetZone(seed);
-  // SuperHuman: two of every power-up type, one on the ground and one in the air, one per square of a checkerboard
-  const want=mode==='zombie'?14:mode==='super'?SUPER_PU.length*2:16;
+  // SuperHuman: two of every power-up type (one on the ground, one in the air), one per square of a checkerboard.
+  // Freeze is the exception: only one of it, so only one freeze is ever out at a time.
+  const want=mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16;
   while(pus.length<want)pus.push(makePU(pus.length%2===0));
-  for(const pu of pus){pu.cell=null;pu.fixedType=null;}
+  for(const pu of pus){pu.cell=null;pu.fixedType=null;pu.placed=false;}
   if(mode==='super'){
     const T=SUPER_PU.length,g=Math.ceil(Math.sqrt(2*T)),shuf=a=>{for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
     const gc=[],ac=[];for(let r=0;r<g;r++)for(let c=0;c<g;c++)((r+c)%2?ac:gc).push({r,c,g});
-    const gC=shuf(gc).slice(0,T),aC=shuf(ac).slice(0,T),gT=shuf([...SUPER_PU]),aT=shuf([...SUPER_PU]);
-    for(let i=0;i<T;i++){const a=pus[2*i],b=pus[2*i+1];a.road=true;a.cell=gC[i];a.fixedType=gT[i];b.road=false;b.cell=aC[i];b.fixedType=aT[i];}
+    const gC=shuf(gc).slice(0,T),aC=shuf(ac).slice(0,T),gT=shuf([...SUPER_PU]),aT=shuf(SUPER_PU.filter(k=>k!=='freeze'));
+    superCells={ground:gc,air:ac};
+    for(let i=0;i<T;i++){const a=pus[2*i],b=pus[2*i+1];a.road=true;a.cell=gC[i];a.fixedType=gT[i];if(aT[i]){b.road=false;b.cell=aC[i];b.fixedType=aT[i];}}
   }
   pus.forEach((pu,i)=>{if(mode!=='super')pu.road=i%2===0;pu.disabled=i>=want;if(pu.disabled){pu.active=false;pu.g.visible=false;}else placePU(pu);});
   for(const it of wpns)scene.remove(it.g);wpns.length=0;nearWpn=null;wpnT=12;
@@ -2786,7 +2893,9 @@ const PU_INFO={
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
   laser:()=>'Your next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches and cutting into buildings',
   drone:m=>'Auto-shoots the nearest enemy every 1s at short range'+(m==='super'?', 15s':'. Yours for the rest of the match'),
-  meteor:()=>'20 meteors rain around your opponent for 5s',
+  meteor:()=>'Your next attack marks the spot at your crosshair, and 20 meteors rain down on it for 5s',
+  firestorm:()=>'Your next attack casts a wide fire blast at your crosshair, then the flames are sucked into a fire tornado that pulls in, lifts and burns enemies for 4s',
+  sticky:()=>'Your next 3 attacks throw sticky bombs that cling to whoever or whatever they hit and explode 5s later',
   lightning:()=>'Strikes your opponent, slams them down, no zoom for 5s',
   nvg:m=>'See in the dark and make others glow, '+(m==='zombie'?15:30)+'s',
   torch:()=>'Yours for the rest of the match. Switch it with the 🔦 button or L',
@@ -2935,7 +3044,7 @@ function update(dt){
       if(Math.random()<.5){tc.set(Math.random()<.5?0xff7a1a:0xffd040);sparks.spawn(e.pos.x+(Math.random()-.5)*1.4,e.pos.y+(Math.random()-.5)*2,e.pos.z+(Math.random()-.5)*1.4,0,5+Math.random()*4,0,.45,tc,1.1);}
     }
   }
-  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updatePools(dt);updateHoles(dt);updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
+  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updatePools(dt);updateHoles(dt);updateStorms(dt);updateStickies();updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
   // building physics is decided by the host; clients get the results
   if(authority()){structT-=dt;if(structT<=0&&(pendingCells.length||pendingBids.size)){checkStructure();structT=0.12;}}
   else{pendingCells.length=0;pendingBids.clear();}
@@ -2957,7 +3066,7 @@ function update(dt){
     }
     // meteor shower
     const ms=e.meteor;
-    if(ms&&owned(e)&&now>=ms.next){if(ms.target.alive)dropMeteor(e,ms.target);ms.left--;ms.next=now+0.25;if(ms.left<=0)e.meteor=null;}
+    if(ms&&owned(e)&&now>=ms.next){dropMeteor(e,ms.tp);ms.left--;ms.next=now+0.25;if(ms.left<=0)e.meteor=null;}
   }
   if(rule==='zombie'&&authority()&&now>=timeLimit&&!over)zombieEnd(true);
   if(rule==='time'){
@@ -3296,6 +3405,9 @@ function onNetEvent(d){
     case 'shot':spawnGhost(d);break;
     case 'boom':explode(new THREE.Vector3(...d.p),src,d.op||{},true);break;
     case 'hole':spawnHole(new THREE.Vector3(...d.p),src,true);break;
+    case 'storm':if(src)firestorm(new THREE.Vector3(...d.p),src,true);break;
+    case 'mmark':meteorMark(new THREE.Vector3(...d.p),src,true);break;
+    case 'stick':if(src)stickBomb(src,new THREE.Vector3(...d.p),d.t?entById(d.t):null,d.g,true);break;
     case 'magma':if(src)magmaPool(new THREE.Vector3(...d.p),src,true);break;
     case 'laser':if(src)startLaser(src,new THREE.Vector3(...d.d),true);break;
     case 'slash':if(src){const p=new THREE.Vector3(...d.p),dir=new THREE.Vector3(...d.d);d.m?megaSlash(src,dir,true,p,d.r):doSlash(src,dir,true,p);}break;
@@ -3366,7 +3478,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>

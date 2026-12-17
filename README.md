@@ -60,7 +60,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ### SuperHuman Mode
 - Tap anywhere to zoom in that direction (2 second cooldown).
 - Zoom into a building and you run up its side, then hop onto the roof when you reach the top. If the zoom runs out before then, you drop.
-- Two of every power-up type (36 in all): one lies on the ground and one floats in the air. The map is split into a 6×6 checkerboard with one power-up per square, ground and air squares alternating, so they're spread evenly. A taken power-up comes back as the same type in the same square.
+- Two of every power-up type (39 in all): one lies on the ground and one floats in the air. Freeze is the exception, with only one (on the ground), so only one freeze is ever out at a time. The map is split into a 7×7 checkerboard with one power-up per square, ground and air squares alternating, so they're spread evenly. A taken power-up comes back 4–8 seconds later as the same type, in a different, randomly chosen empty square.
 - Every power-up except the plain Sword is in play (Mega slash takes its place).
 
 ### Normal Mode
@@ -126,7 +126,9 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🌋 Magma | Weapon for 12s: throws blobs of magma that leave a pool on the ground or wall, burning anyone in it for 6s (SuperHuman only) |
 | 🔴 Laser beam | Next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches (30 damage per second) and cutting into buildings (SuperHuman only) |
 | 🛸 Drone | Shoots the nearest enemy every 1s at short range. 15s, or permanent in Normal |
-| ☄ Meteor shower | 20 meteors rain around the nearest enemy (SuperHuman only) |
+| ☄ Meteor shower | Your next attack marks the spot at your crosshair, and 20 meteors rain down on it for 5s (SuperHuman only) |
+| 🌪 Firestorm | Your next attack casts a wide fire blast at your crosshair; the flames are then sucked into a fire tornado that lifts, pulls in and burns enemies for 4s (SuperHuman only) |
+| 🍯 Sticky bombs | Your next 3 attacks throw sticky bombs that cling to whoever or whatever they hit and explode 5s later (SuperHuman only) |
 | 🌩 Lightning | Strikes the nearest enemy and stops them zooming for 5s (SuperHuman only) |
 | 🛡 Shield | Blocks all damage for 2s |
 | 💚 Heal | Restores 35 HP |
