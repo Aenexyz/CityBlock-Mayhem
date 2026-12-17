@@ -58,6 +58,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ## Modes
 
 ### SuperHuman Mode
+- Every SuperHuman power-up has its own painted icon (in `icons/`), shown above the pickup, in your item slots, on the fire button when it's ready, and in the power-up list.
 - A round minimap sits just under your health bar. It turns with you (up is the way you're facing, with N marking north) and shows the nearby blocks and your field of view. You're the glowing blue dot in the middle; an enemy shows as a red dot only while they're actually in your view (on screen, not hidden behind a building, in smoke or stealthed).
 - Casting a big spell (Black hole, Energy ball, Laser beam, Meteor shower, Firestorm, Supernova, Lightning) flashes a glowing runed magic circle in front of the caster, about twice their size, coloured to match the spell.
 - Before you become the Giant Samurai, a bright pillar of light comes down on you (you're shielded meanwhile); you transform about a second in, and the pillar fades out after 2 seconds.

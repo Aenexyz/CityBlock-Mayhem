@@ -137,6 +137,9 @@ html.w820 #zone{top:auto;bottom:calc(60px + env(safe-area-inset-bottom));font-si
 #inv .slot.empty{border-style:dashed;border-color:#ffffff33;background:#0b173066;cursor:default}
 #inv .slot i{position:absolute;left:5px;top:2px;font-size:11px;font-style:normal;font-weight:900;color:#ffffffcc}
 #inv .slot.empty i{color:#ffffff55}
+img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-right:2px}
+#fireIco img{width:30px;height:30px;object-fit:contain;display:block}
+#inv .slot img.pui{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 1px 2px #000a)}
 #inv .slot em{position:absolute;right:4px;bottom:2px;font-size:12px;font-style:normal;font-weight:900;color:#fff;text-shadow:0 1px 2px #000}
 #zoomBtn{overflow:visible}#zoomBtn .zg{position:absolute;left:-11px;top:-11px;width:calc(100% + 22px);height:calc(100% + 22px);transform:rotate(-90deg);pointer-events:none;filter:drop-shadow(0 1px 3px #000a)}
 #zoomBtn.nope{animation:shk .3s}
@@ -2394,7 +2397,14 @@ const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1
 function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')),Wt=zm?ZM_W:dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
-function getIcon(k){if(iconTex[k])return iconTex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(PU[k].icon,64,70);return iconTex[k]=new THREE.CanvasTexture(c);}
+// SuperHuman power-ups use painted icons (icons/pu-<key>.png); everything else keeps its emoji
+const PU_ART=new Set(['blackhole','eball','laser','meteor','firestorm','mega','sticky','drone','freeze','slow','antigrav','lightning','nova','giant','bomb','poison','magma','nocd','shield','heal','stealth']);
+const artOf=k=>mode==='super'&&PU_ART.has(k)?'icons/pu-'+k+'.png':null;
+const artTex={},texLoader=new THREE.TextureLoader();
+const puIconHtml=(k,cls)=>{const a=artOf(k);return a?`<img class="${cls||'pui'}" src="${a}" alt="">`:PU[k].icon;};
+// what's waiting on the fire button -> which power-up's art to show there
+const SPECIAL_ART={blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',homing:'drone',timefreeze:'freeze',domain:'slow',antigrav:'antigrav',bomb:'bomb',poison:'poison',magma:'magma'};
+function getIcon(k){const a=artOf(k);if(a){if(!artTex[k]){artTex[k]=texLoader.load(a);}return artTex[k];}if(iconTex[k])return iconTex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(PU[k].icon,64,70);return iconTex[k]=new THREE.CanvasTexture(c);}
 const octGeo=new THREE.OctahedronGeometry(1.5,0),icoGeo=new THREE.IcosahedronGeometry(2.3,0);
 const pus=[];
 function freeSpot(p){for(const [a,b,c] of [[0,0,0],[3,0,0],[-3,0,0],[0,3,0],[0,-3,0],[0,0,3],[0,0,-3]])if(solidAt(p.x+a,p.y+b,p.z+c))return false;return true;}
@@ -2441,11 +2451,11 @@ function placePU(pu){
   pu.g.visible=true;pu.g.position.copy(p);
 }
 function setPUType(pu,k){
-  if(pu.type===k&&pu.icon.material.map)return;
+  if(pu.type===k&&pu.icon.material.map===getIcon(k))return;
   pu.type=k;const col=PU[k].color;
   pu.core.material.color.set(col);pu.core.material.emissive.set(col).multiplyScalar(.55);
   pu.shell.material.color.set(col);pu.glow.material.color.set(col);
-  pu.icon.material.map=getIcon(k);pu.icon.material.needsUpdate=true;
+  pu.icon.material.map=getIcon(k);pu.icon.material.needsUpdate=true;const big=!!artOf(k);pu.icon.scale.set(big?3.6:2.6,big?3.6:2.6,1);pu.icon.position.y=big?3.6:3.3;
 }
 function makePU(road){
   const g=new THREE.Group();
@@ -3374,7 +3384,7 @@ function updateHUD(){
   let inSmoke=0;for(const sm of smokes){const d=camera.position.distanceTo(sm.p);if(d<sm.r)inSmoke=Math.max(inSmoke,Math.min(1,(sm.r-d)/4));}
   $('smokev').style.opacity=inSmoke*0.85;
   $('pHp').textContent=Math.ceil(player.hp);
-  if(mode==='super'||(mode==='zombie'&&!player.mutant)){const ik=player.inv.join(',')+'|'+player.frag+'|'+player.flare+'|'+player.mine;if(ik!==invKey){invKey=ik;$('inv').innerHTML=[0,1,2,3].map(i=>{const k=player.inv[i];return k?`<div class="slot" data-i="${i}" title="${PU[k].name}" style="border-color:${hexCss(PU[k].color)}"><i>${i+1}</i>${PU[k].icon}${(k==='frag'||k==='flare'||k==='mine')&&mode==='zombie'?`<em>×${player[k]}</em>`:''}</div>`:`<div class="slot empty"><i>${i+1}</i></div>`;}).join('');}}
+  if(mode==='super'||(mode==='zombie'&&!player.mutant)){const ik=player.inv.join(',')+'|'+player.frag+'|'+player.flare+'|'+player.mine;if(ik!==invKey){invKey=ik;$('inv').innerHTML=[0,1,2,3].map(i=>{const k=player.inv[i];return k?`<div class="slot" data-i="${i}" title="${PU[k].name}" style="border-color:${hexCss(PU[k].color)}"><i>${i+1}</i>${puIconHtml(k)}${(k==='frag'||k==='flare'||k==='mine')&&mode==='zombie'?`<em>×${player[k]}</em>`:''}</div>`:`<div class="slot empty"><i>${i+1}</i></div>`;}).join('');}}
   const pc=chips(player);
   if(pc!==chipCache.p){$('pChips').innerHTML=pc;chipCache.p=pc;}
   // cooldown
@@ -3416,6 +3426,7 @@ function updateHUD(){
   const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
   if(wk!==lastWeapon){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
     $('fireIco').textContent={homing:'🚀',antigrav:'🌀',timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
+    {const ak=mode==='super'&&!isGiant(player)?SPECIAL_ART[wn]:null;if(ak)$('fireIco').innerHTML='<img src="icons/pu-'+ak+'.png" alt="">';}
     $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{homing:'MISSILES',antigrav:'GRAVITY',timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('cross').style.opacity=scoping?0:1;
@@ -3633,7 +3644,7 @@ const hexCss=n=>'#'+n.toString(16).padStart(6,'0');
 const escH=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 function renderPuList(box,m=mode,k=mapKey){
   const rows=puKeysFor(m,k).map(key=>{const d=PU[key],nm=d.name.charAt(0)+d.name.slice(1).toLowerCase();
-    return '<div class="pu"><b style="color:'+(key==='helmet'||key==='frag'?'#b7d48a':key==='vest'?'#8ec5ff':hexCss(d.color))+'">'+d.icon+' '+escH(nm)+'</b>'+escH(PU_INFO[key](m))+'</div>';});
+    return '<div class="pu"><b style="color:'+(key==='helmet'||key==='frag'?'#b7d48a':key==='vest'?'#8ec5ff':hexCss(d.color))+'">'+(m==='super'&&PU_ART.has(key)?'<img class="pui-s" src="icons/pu-'+key+'.png" alt="">':d.icon)+' '+escH(nm)+'</b>'+escH(PU_INFO[key](m))+'</div>';});
   if(m!=='super')rows.push('<div class="pu"><b style="color:#ffd166">🔫 Ground weapons</b>'+(m==='zombie'?'AK-47, Shotgun, Gatling gun (100 rounds, 5s reload), ':'AK-47, ')+'Sniper (hold to scope, release to fire), Bazooka (5 rockets). Walk over one and swap'+(isTouch?'':' with G')+'</div>');
   if(m==='zombie')rows.push('<div class="pu"><b style="color:#fff1a8">🔦 Flashlight</b>Everyone starts with one. Switch it with the 🔦 button or L</div>');
   box.innerHTML=rows.join('');
@@ -4221,7 +4232,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
