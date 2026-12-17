@@ -62,7 +62,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - A round minimap sits just under your health bar. It turns with you (up is the way you're facing, with N marking north) and shows the nearby blocks and your field of view. You're the glowing blue dot in the middle; an enemy shows as a red dot only while they're actually in your view (on screen, not hidden behind a building, in smoke or stealthed).
 - Casting a big spell (Black hole, Energy ball, Laser beam, Meteor shower, Firestorm, Supernova, Lightning) flashes a glowing runed magic circle in front of the caster, about twice their size, coloured to match the spell.
 - Before you become the Giant Samurai, a bright pillar of light comes down on you (you're shielded meanwhile); you transform about a second in, and the pillar fades out after 2 seconds.
-- Tap anywhere (or the ZOOM button) to zoom about 30m in that direction. Zooming has a 7 second cooldown, shown by the ring around the ZOOM button that fills back up. You can also walk and jump.
+- Press the ZOOM button to zoom about 30m where you're facing (tapping the screen no longer zooms). Zooming has a 7 second cooldown, shown by the ring around the ZOOM button that fills back up. You can also walk and jump.
 - Power-ups you pick up are stored in 4 slots at the bottom of the screen. Use one whenever you like by tapping its slot (or pressing 1–4). When all 4 slots are full you can't pick up more until you use one.
 - **⟳ SKILL button** (key Q): steps through your filled slots, then back to your gun. While a skill is selected its slot glows and the FIRE button turns into that skill — press FIRE to use it (spells like Black Hole or Meteor cast straight at your crosshair). Works in Zombie Mode too; grenades, flares and mines stay selected until they run out.
 - Zoom into a building and you run up its side, then hop onto the roof when you reach the top. If the zoom runs out before then, you drop.
@@ -159,7 +159,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | Look | Drag the screen or the fire button | Move the mouse (the cursor is captured during a match; click the game to recapture it) |
 | Walk | Left stick | WASD or arrow keys |
 | Fire / attack | Hold the red button | Hold the left mouse button (or F) |
-| Zoom (SuperHuman) | ZOOM button above the fire button (zooms where you're facing), or tap where you want to go | Right-click or E (zooms where you're facing) |
+| Zoom (SuperHuman) | ZOOM button above the fire button (zooms where you're facing) | Right-click or E (zooms where you're facing) |
 | Jump | JUMP button | Space |
 | Use a stored power-up (SuperHuman) | Tap its slot at the bottom | 1, 2, 3 or 4 |
 | Swap weapon (Normal) | SWAP button | G |

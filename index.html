@@ -118,7 +118,7 @@ html.w820 #zone{top:auto;bottom:calc(60px + var(--sb));font-size:12px}
 .nade b{font-size:20px}
 #gMine{bottom:calc(166px + var(--sb));background:radial-gradient(circle at 40% 35%,#c9cf8a,#5a5f2e)}
 #gFlash{bottom:calc(30px + var(--sb));background:radial-gradient(circle at 40% 35%,#ffffff,#b9c2cc);color:#1d1d1d;border-color:#1d1d1d}
-#gTorch{right:calc(140px + var(--sr));bottom:calc(110px + var(--sb));background:radial-gradient(circle at 40% 35%,#fff6cf,#b8a24a);color:#1d1d1d;border-color:#1d1d1d}
+#gTorch{right:calc(141px + var(--sr));bottom:calc(184px + var(--sb));background:radial-gradient(circle at 40% 35%,#fff6cf,#b8a24a);color:#1d1d1d;border-color:#1d1d1d}
 #gTorch.off{background:radial-gradient(circle at 40% 35%,#6b6f78,#2b2e34);color:#fff;border-color:#fff}
 #gFrag{bottom:calc(30px + var(--sb));background:radial-gradient(circle at 40% 35%,#8fae63,#3d5622)}
 #gMolo{bottom:calc(166px + var(--sb));background:radial-gradient(circle at 40% 35%,#ffb066,#a14a12)}
@@ -147,8 +147,9 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 #zoomBtn{overflow:visible}#zoomBtn .zg{position:absolute;left:-11px;top:-11px;width:calc(100% + 22px);height:calc(100% + 22px);transform:rotate(-90deg);pointer-events:none;filter:drop-shadow(0 1px 3px #000a)}
 #zoomBtn.nope{animation:shk .3s}
 #zoomBtn.pc{width:64px;height:64px;bottom:calc(40px + var(--sb));right:calc(40px + var(--sr))}#zoomBtn.pc b{font-size:20px}
-#rotBtn{right:calc(128px + var(--sr));bottom:calc(178px + var(--sb));width:56px;height:56px;border-radius:50%;flex-direction:column;line-height:1;gap:1px;background:radial-gradient(circle at 40% 35%,#ffd98a,#b8741a)}
-#rotBtn b{font-size:20px}#rotBtn span{font-size:9px;font-weight:900;letter-spacing:.06em}#rotBtn.on{background:radial-gradient(circle at 40% 35%,#fff1b8,#e0a020);box-shadow:0 0 14px #ffd166}
+#rotBtn{right:calc(140px + var(--sr));bottom:calc(120px + var(--sb));width:56px;height:56px;border-radius:50%;line-height:1;padding:0;background:radial-gradient(circle at 40% 35%,#ffd98a,#b8741a)}
+#rotBtn b{font-size:28px;display:block;line-height:1;transform:translateY(-1px)}
+#rotBtn.zm{right:calc(42px + var(--sr));bottom:calc(146px + var(--sb))}#rotBtn.on{background:radial-gradient(circle at 40% 35%,#fff1b8,#e0a020);box-shadow:0 0 14px #ffd166}
 #inv .slot.sel{border-color:#ffd166!important;box-shadow:0 0 0 3px #ffd16699,0 0 18px #ffd166;transform:translateY(-6px)}
 #fire.skill{border-color:#ffd166;box-shadow:0 0 18px #ffd166aa}
 #reloadBtn{right:calc(132px + var(--sr));bottom:calc(110px + var(--sb));width:60px;height:60px;border-radius:50%;flex-direction:column;line-height:1;gap:1px;background:radial-gradient(circle at 40% 35%,#6b7280,#2b2e34);overflow:visible}
@@ -194,7 +195,7 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 <div id="cd" class="hud ready" style="display:none"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="22" fill="#0008" stroke="#ffffff33" stroke-width="5"/><circle id="cdArc" cx="27" cy="27" r="22" fill="none" stroke="#5dffb0" stroke-width="5" stroke-linecap="round" stroke-dasharray="138.2" stroke-dashoffset="0" transform="rotate(-90 27 27)"/><text x="27" y="32" text-anchor="middle" font-size="16" fill="#fff" font-weight="900">⇢</text></svg><div id="cdTxt">READY</div><div id="cdLab">ZOOM</div></div>
 <div id="toast" class="hud"></div>
 <div id="edge" class="hud"><div class="arr"></div><span id="edgeTxt">AI</span></div>
-<div id="hint" class="hud" style="display:none"><span id="hintMain">Tap to zoom · Drag to look</span><br><span id="hintPc">WASD walk · Hold Space/F to fire · E zooms at crosshair</span></div>
+<div id="hint" class="hud" style="display:none"><span id="hintMain">ZOOM button to zoom · Drag to look</span><br><span id="hintPc">WASD walk · Hold Space/F to fire · E zooms at crosshair</span></div>
 <div id="jump" class="btn2">JUMP</div>
 <div id="gFlash" class="btn2 nade"><b>💥</b><span>×0</span></div>
 <div id="gMine" class="btn2 nade"><b>🪤</b><span>×0</span></div>
@@ -204,8 +205,8 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 <div id="gMolo" class="btn2 nade"><b>🍾</b><span>×0</span></div>
 <div id="gTorch" class="btn2 nade"><b>🔦</b><span>ON</span></div>
 <div id="swap" class="btn2">SWAP</div>
-<div id="rotBtn" class="btn2" style="display:none" aria-label="Select a skill"><b>⟳</b><span>SKILL</span></div>
-<div id="reloadBtn" class="btn2" style="display:none"><svg class="rg" viewBox="0 0 100 100"><circle id="rArc" cx="50" cy="50" r="44" fill="none" stroke="#ffd166" stroke-width="8" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg><b>⟳</b><span>8/8</span></div>
+<div id="rotBtn" class="btn2" style="display:none" aria-label="Select a skill"><b>⟳</b></div>
+<div id="reloadBtn" class="btn2" style="display:none"><svg class="rg" viewBox="0 0 100 100"><circle id="rArc" cx="50" cy="50" r="44" fill="none" stroke="#ffd166" stroke-width="8" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg><b style="font-size:10px;letter-spacing:.04em">RELOAD</b><span>8/8</span></div>
 <div id="reloadBar" class="hud" style="display:none"><span>RELOADING</span><div><i></i></div></div>
 <div id="inv" class="hud" style="display:none"></div>
 <div id="zoomBtn" class="btn2" aria-label="Zoom where you are facing"><svg class="zg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#0007" stroke-width="7"/><circle id="zArc" cx="50" cy="50" r="46" fill="none" stroke="#5dffb0" stroke-width="7" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="0"/></svg><b>⇢</b><span>ZOOM</span></div>
@@ -374,7 +375,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 30 · ⟳ skill button</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 31</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -3198,7 +3199,6 @@ canvas.addEventListener('pointermove',e=>{
 const endLook=e=>{
   if(!look||e.pointerId!==look.id)return;
   if(look.mouse)mouseFire=false;
-  else if(mode==='super'&&e.type==='pointerup'&&look.moved<14&&performance.now()-look.t<380)zoomTo(gX(e),gY(e));
   look=null;
 };
 canvas.addEventListener('pointerup',endLook);canvas.addEventListener('pointercancel',endLook);
@@ -3456,7 +3456,7 @@ function updateHUD(){
   $('slowv').style.opacity=now<player.slowUntil?0.8:0;
   const fr=$('frost');fr.style.opacity=frozen?1:0;if(frozen)fr.textContent='FROZEN '+(player.frozenUntil-now).toFixed(1);
   const sk=selSlot>=0&&player.inv[selSlot]&&!player.mutant?player.inv[selSlot]:null;
-  { const rb2=$('rotBtn'),show=running&&player.alive&&!player.mutant&&(mode==='super'||mode==='zombie');if(rb2.style.display!==(show?'flex':'none'))rb2.style.display=show?'flex':'none';rb2.classList.toggle('on',!!sk);}
+  { const rb2=$('rotBtn'),show=running&&player.alive&&!player.mutant&&(mode==='super'||mode==='zombie');if(rb2.style.display!==(show?'flex':'none'))rb2.style.display=show?'flex':'none';rb2.classList.toggle('on',!!sk);rb2.classList.toggle('zm',mode==='zombie');}
   if(sk){const key2='skill'+sk+selSlot+(sk==='frag'||sk==='flare'||sk==='mine'?player[sk]:'');if(key2!==lastWeapon){lastWeapon=key2;fb.classList.remove('bomb','slash','special','sniper','giant','gold');fb.classList.add('skill');
     $('fireIco').innerHTML=artOf(sk)?'<img src="'+artOf(sk)+'" alt="">':PU[sk].icon;const nm=PU[sk].name.replace(/^(Homing |Reverse |Time |Domain )/,m=>m==='Domain '?'':m);$('fireLab').style.fontSize=nm.length>9?'9px':'';$('fireLab').textContent=nm+((sk==='frag'||sk==='flare'||sk==='mine')&&mode==='zombie'?' ×'+player[sk]:'');}}
   else if(fb.classList.contains('skill')){fb.classList.remove('skill');$('fireLab').style.fontSize='';}
@@ -3584,7 +3584,7 @@ function showHud(){
   $('cd').style.display='none';$('inv').style.display=mode==='super'||mode==='zombie'?'flex':'none';invKey=null;
   fb.style.display=isTouch?'flex':'none';if(isTouch)joy.style.display='block';
   jb.style.display=isTouch?'flex':'none';$('zoomBtn').style.display=mode==='super'?'flex':'none';$('zoomBtn').classList.toggle('pc',!isTouch);
-  $('hintMain').textContent=mode==='super'?'ZOOM button or tap to zoom · Drag to look':'Drag to look · Walk over guns to swap';
+  $('hintMain').textContent=mode==='super'?'ZOOM button to zoom · Drag to look':'Drag to look · Walk over guns to swap';
   $('hintMain').textContent=finePtr&&!isTouch?(mode==='super'?'Mouse to look · Left-click to fire · Right-click to zoom':'Mouse to look · Left-click to fire · Walk over guns to swap'):$('hintMain').textContent;
   $('hintPc').textContent=(mode==='super'?'WASD/arrows move · Space jump · E or right-click zoom · 1–4 use stored power-ups':mode==='zombie'?'WASD move · Space jump · R reload · G swap · 1–4 items · T grenade · X molotov · V flare · L light':(mapKey==='dm'?'WASD move · Space jump · R reload · G swap · 1 flashbang · 2 smoke · L light':'WASD move · Space jump · R reload · G swap · 1 flashbang · 2 smoke'))+' · Esc menu';
   $('hintPc').style.display=finePtr?'':'none';
@@ -3637,7 +3637,7 @@ function endGame(win,winner,draw){
 function hideHud(){stopAmb();for(const id of ['bars','cross','cd','inv','hint','zone','edge','elim','compass','reloadBtn','reloadBar'])$(id).style.display='none';zoneMesh.visible=false;}
 // ================= MODE INFO / GEAR MENU =================
 const MODE_NAME={super:'SuperHuman',normal:'Normal',zombie:'Zombie'};
-const MODE_DESC={super:'Tap anywhere to rocket-zoom across the city, and zoom into a building to run up its side. Power-ups float in the air and on the streets.',
+const MODE_DESC={super:'Press ZOOM to rocket-zoom across the city, and zoom into a building to run up its side. Power-ups float in the air and on the streets.',
   normal:'No zooming: walk and jump. Power-ups lie on the streets, and AK-47s, snipers and bazookas wait on the ground to swap with your gun.',
   zombie:'Co-op survival: team up for 10 minutes against bigger zombie waves every minute. Anyone killed by a zombie mutates into a hulking zombie that hunts the survivors. Most points wins.'};
 const PU_INFO={
