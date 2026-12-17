@@ -81,6 +81,11 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 #compass .needle{position:absolute;left:50%;top:50%;width:0;height:0;margin-left:-6px;margin-top:-17px;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:17px solid #ff3355;transform-origin:6px 17px}
 #compass .needle::after{content:'';position:absolute;left:-6px;top:17px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:15px solid #dfe7f2}
 #compTxt{font-weight:900;font-size:14px;color:#ffd166;text-shadow:0 1px 3px #000}
+#mutWarn{left:50%;top:34%;transform:translate(-50%,-50%);text-align:center;opacity:0;pointer-events:none;width:min(92vw,620px)}
+#mutWarn b{display:block;font-size:clamp(28px,6vw,52px);font-weight:900;letter-spacing:.04em;color:#ff2a2a;text-shadow:0 0 18px #ff000099,0 3px 0 #3a0000,0 0 2px #000}
+#mutWarn span{display:block;margin-top:6px;font-size:clamp(12px,2.2vw,17px);font-weight:800;color:#ffd0d0;text-shadow:0 1px 4px #000}
+#mutWarn.show{animation:mutWarn 3.2s ease-out forwards}
+@keyframes mutWarn{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}8%{opacity:1;transform:translate(-50%,-50%) scale(1)}12%,20%{transform:translate(calc(-50% - 6px),-50%)}16%,24%{transform:translate(calc(-50% + 6px),-50%)}28%{transform:translate(-50%,-50%)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.96)}}
 #mutv.on{opacity:.55;animation:mutPulse 2.4s ease-in-out infinite}
 @keyframes mutPulse{0%,100%{opacity:.45}50%{opacity:.65}}
 #joy{position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;border:3px solid #ffffffaa;background:#0005;z-index:6;display:none;touch-action:none}
@@ -158,6 +163,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 <div id="frost" class="hud fs">FROZEN</div>
 <div id="shieldv" class="hud fs"></div>
 <div id="mutv" class="hud fs"></div>
+<div id="mutWarn" class="hud"><b>☣ YOU HAVE MUTATED</b><span>You became a zombie · follow the blood scent and hunt the survivors</span></div>
 <div id="compass" class="hud" style="display:none"><div class="dial"><i>N</i><div class="needle"></div></div><span id="compTxt"></span></div>
 <div id="zonev" class="hud fs"></div>
 <div id="stealthv" class="hud fs">STEALTH</div>
@@ -1273,7 +1279,7 @@ function zombieEnd(timeUp){
 }
 const MUT_HP=100,CHARGE_CD=6,CHARGE_RANGE=34,MUT_PTS=500; // a mutant kill (either way) is worth 500
 function mutate(e,src,remote){
-  if(!e||e.mutant)return;
+  if(!e||e.mutant||over||rule!=='zombie')return;
   e.mutant=true;e.alive=true;e.hp=MUT_HP;e.vest=0;e.helm=0;e.weapon='claw';e.base='claw';e.weaponUntil=0;e.special=null;e.specialN=0;e.inv=[];
   e.torch=false;e.torchOn=false;e.nvgUntil=1e9;e.flare=0;e.frag=0;e.stealthUntil=0;e.droneUntil=0;e.burnUntil=0;e.shieldUntil=now+2;e.chargeReady=now+2;e.chargeT=0;e.fireReady=now+1;
   if(src&&src.mutant&&src!==e){src.kills++;src.pts=(src.pts||0)+MUT_PTS;}
@@ -1281,7 +1287,9 @@ function mutate(e,src,remote){
   if(e.model&&!e.model.mut){const m=e.model;m.mut=makeMutantMesh();m.g.add(m.mut);m.g.children.forEach(c=>{if(c!==m.mut)c.visible=false;});}
   burst(eye(e),0x7dff4d,40);SFX.groan(e.pos);SFX.groan(e.pos);
   if(e===player){
-    toast('🧟 YOU MUTATED! Hunt the survivors · '+(isTouch?'CHARGE button':'E or right-click')+' to charge','#b6ff6a');SFX.death();
+    const mw=$('mutWarn');mw.classList.remove('show');void mw.offsetWidth;mw.classList.add('show');
+    $('dmg').style.opacity=1;setTimeout(()=>$('dmg').style.opacity=0,350);shake=Math.max(shake,1.2);scent.t=0;
+    setTimeout(()=>{if(player.mutant&&running)toast('🧟 '+(isTouch?'CHARGE button':'E or right-click')+' to charge · claws on FIRE','#b6ff6a');},3200);SFX.death();
     $('inv').style.display='none';$('zoomBtn').style.display='flex';$('zoomBtn').querySelector('b').textContent='💥';
   }else toast('🧟 '+e.name+' MUTATED'+(src&&src.mutant&&src!==e?' (by '+src.name+')':''),'#b6ff6a');
   checkEnd();
@@ -1314,6 +1322,43 @@ function updateCharge(e,dt){
   for(const o of ents){
     if(!o.alive||o===e||sameSide(o,e)||e.chargeHit.has(o))continue;
     if(o.pos.distanceTo(e.pos)<3.4){e.chargeHit.add(o);damage(o,40,e);if(owned(o)){o.vel.addScaledVector(e.chargeDir,38);o.vel.y+=12;}if(o===player)shake=1.2;burst(eye(o),0xff3355,16);}
+  }
+}
+const scent={pool:[],pts:null,t:0};
+function scentSprite(){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xff1a1a,transparent:true,depthWrite:false,opacity:0,fog:false,blending:THREE.AdditiveBlending}));
+  sp.visible=false;scene.add(sp);return sp;
+}
+function updateScent(dt){
+  const on=running&&!over&&player.mutant&&player.alive;
+  if(!on){if(scent.pts){for(const sp of scent.pool)sp.visible=false;scent.pts=null;}return;}
+  if(!scent.pool.length)for(let i=0;i<46;i++)scent.pool.push(scentSprite());
+  // re-trace the route to the nearest survivor twice a second, through the corridors (not through walls)
+  scent.t-=dt;
+  if(scent.t<=0){
+    scent.t=0.5;const t=nearestEnemy(player,false);scent.pts=null;
+    if(t){
+      const sx=Math.floor(player.pos.x/S),sz=Math.floor(player.pos.z/S),tx=Math.floor(t.pos.x/S),tz=Math.floor(t.pos.z/S);
+      const path=walkable(sx,sz)?navPath(sx,sz,tx,tz):[];
+      const y0=player.pos.y-0.7,y1=t.pos.y-0.7,pts=[new THREE.Vector3(player.pos.x,y0,player.pos.z)];
+      path.forEach((c,i)=>{if(i===0)return;const k=i/path.length;pts.push(new THREE.Vector3(((c%NX)+.5)*S,y0+(y1-y0)*k,(((c/NX)|0)+.5)*S));});
+      pts.push(new THREE.Vector3(t.pos.x,y1,t.pos.z));
+      scent.pts=pts;
+    }
+  }
+  const P=scent.pts;if(!P){for(const sp of scent.pool)sp.visible=false;return;}
+  // wisps flow along the route away from you, so you can follow it
+  const gap=2.6,flow=(now*4.5)%gap;let seg=0,segStart=0;
+  for(let i=0;i<scent.pool.length;i++){
+    const sp=scent.pool[i],d=i*gap+flow+1.5;
+    while(seg<P.length-1&&segStart+P[seg].distanceTo(P[seg+1])<d){segStart+=P[seg].distanceTo(P[seg+1]);seg++;}
+    if(seg>=P.length-1){sp.visible=false;continue;}
+    const a=P[seg],b=P[seg+1],L=a.distanceTo(b)||1,k=(d-segStart)/L;
+    sp.position.lerpVectors(a,b,Math.min(1,k));
+    sp.position.x+=Math.sin(now*2.1+i*1.7)*0.45;sp.position.z+=Math.cos(now*1.7+i*1.3)*0.45;sp.position.y+=Math.sin(now*2.6+i)*0.35;
+    const fadeIn=Math.min(1,(d-1.5)/4),fadeFar=Math.max(0.25,1-d/110);
+    sp.material.opacity=0.5*fadeIn*fadeFar*(0.75+0.25*Math.sin(now*3+i));
+    const sc=1.5+0.7*Math.sin(now*1.3+i*0.9);sp.scale.set(sc,sc,1);sp.visible=true;
   }
 }
 function feed(e,src){
@@ -3031,6 +3076,9 @@ function resetGame(seed,roster,myId){
   for(const ch of chunks)scene.remove(ch.mesh);chunks.length=0;
   clearZombies();zSpawnT=1;zFlowT=0;zQueue=0;zWave=-1;zWaveSeen=-1;setupFlarePool();clearStickies();clearStorms();
   buildRoster(roster,myId);
+  player.mutant=false;player.nvgUntil=0;player.chargeT=0;player.chargeReady=0;
+  $('mutv').classList.remove('on');$('mutWarn').classList.remove('show');$('zoomBtn').querySelector('b').textContent='⇢';canvas.style.filter='';
+  for(const sp of scent.pool)sp.visible=false;scent.pts=null;
   now=0;over=false;shake=0;lastWeapon='';scoping=false;specTarget=null;
   resetZone(seed);
   // SuperHuman: two of every power-up type (one on the ground, one in the air), one per square of a checkerboard.
@@ -3284,7 +3332,7 @@ function update(dt){
     }
   }
   for(const e of ents)if(owned(e))updateCharge(e,dt);
-  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updatePools(dt);updateHoles(dt);updateStorms(dt);updateStickies();updateChainBolts();updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
+  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updatePools(dt);updateHoles(dt);updateStorms(dt);updateStickies();updateChainBolts();updateScent(dt);updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
   // building physics is decided by the host; clients get the results
   if(authority()){structT-=dt;if(structT<=0&&(pendingCells.length||pendingBids.size)){checkStructure();structT=0.12;}}
   else{pendingCells.length=0;pendingBids.clear();}
@@ -3393,7 +3441,8 @@ function render(dt){
   // night vision (Deathmatch): green-tinted, brighter view where other fighters glow
   const nv=running&&!!mapCfg().dark&&player.alive&&now<(player.nvgUntil||0);
   if(mapCfg().dark){hemi.intensity=nv?0.9:0.05;scene.fog.far=nv?320:170;}
-  const nvF=nv?'sepia(1) hue-rotate(65deg) saturate(2.6) brightness(1.08)':'';if(canvas.style.filter!==nvF)canvas.style.filter=nvF;
+  // mutants see in a washed-out, blood-tinged zombie vision (keeps the red blood scent visible); night vision goes green
+  const nvF=nv?(player.mutant?'saturate(.55) sepia(.35) hue-rotate(-18deg) contrast(1.12) brightness(1.06)':'sepia(1) hue-rotate(65deg) saturate(2.6) brightness(1.08)'):'';if(canvas.style.filter!==nvF)canvas.style.filter=nvF;
   zMat.vc.emissive.setHex(nv?0x2bd96a:0);mutMat.emissive.setHex(nv?0x2bd96a:0);
   // other fighters
   for(const e of ents){
@@ -3731,7 +3780,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
