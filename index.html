@@ -132,6 +132,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 #inv .slot.empty{border-style:dashed;border-color:#ffffff33;background:#0b173066;cursor:default}
 #inv .slot i{position:absolute;left:5px;top:2px;font-size:11px;font-style:normal;font-weight:900;color:#ffffffcc}
 #inv .slot.empty i{color:#ffffff55}
+#inv .slot em{position:absolute;right:4px;bottom:2px;font-size:12px;font-style:normal;font-weight:900;color:#fff;text-shadow:0 1px 2px #000}
 #zoomBtn{overflow:visible}#zoomBtn .zg{position:absolute;left:-11px;top:-11px;width:calc(100% + 22px);height:calc(100% + 22px);transform:rotate(-90deg);pointer-events:none;filter:drop-shadow(0 1px 3px #000a)}
 #zoomBtn.nope{animation:shk .3s}
 #zoomBtn.pc{width:64px;height:64px;bottom:calc(40px + env(safe-area-inset-bottom));right:calc(40px + env(safe-area-inset-right))}#zoomBtn.pc b{font-size:20px}
@@ -2139,7 +2140,13 @@ function makePU(road){
 const INV_MAX=4;
 function applyPU(e,k,use){
   // SuperHuman: what you pick up goes into your 4 slots, to use whenever you like
-  if((mode==='super'||mode==='zombie')&&e===player&&!use&&!(mode==='zombie'&&(k==='frag'||k==='flare'||k==='molotov'))){
+  // Zombie Mode: grenades and flares each take one item slot, as a stack you throw straight from the slot
+  if(e===player&&!use&&mode==='zombie'&&(k==='frag'||k==='flare')){
+    const has=e.inv.includes(k);if(!has&&e.inv.length>=INV_MAX)return;
+    if(!has)e.inv.push(k);e[k]=Math.min(6,(e[k]||0)+(k==='frag'?2:3));SFX.pick();
+    toast(PU[k].icon+' +'+(k==='frag'?2:3)+' '+PU[k].name+' · '+(isTouch?'tap the slot':'press '+(e.inv.indexOf(k)+1)+(k==='frag'?' or T':' or V'))+' to throw','#9fe9ff');return;
+  }
+  if((mode==='super'||mode==='zombie')&&e===player&&!use&&!(mode==='zombie'&&k==='molotov')){
     if(e.inv.length>=INV_MAX)return;
     e.inv.push(k);SFX.pick();
     toast(PU[k].icon+' '+PU[k].name+' STORED · '+(isTouch?'tap it below':'press '+e.inv.length)+' to use','#9fe9ff');return;
@@ -2287,6 +2294,7 @@ function clearPools(){for(const P of pools){scene.remove(P.g);if(P.L)P.L.intensi
 let invFullT=0,invKey=null;
 function usePU(i){
   if(!running||over||paused||(mode!=='super'&&mode!=='zombie')||!player.alive||player.mutant||i>=player.inv.length)return;
+  if(mode==='zombie'&&(player.inv[i]==='frag'||player.inv[i]==='flare')){playerThrow(player.inv[i]);return;}
   const k=player.inv.splice(i,1)[0];applyPU(player,k,true);
 }
 function updatePUs(dt){
@@ -2298,7 +2306,7 @@ function updatePUs(dt){
     pu.g.position.x=pu.pos.x;pu.g.position.z=pu.pos.z;
     for(const e of ents){
       if(!e.alive||!owned(e)||isGiant(e)||e.mutant||e.pos.distanceTo(pu.g.position)>=3.8)continue;
-      if(e===player&&(mode==='super'||mode==='zombie')&&player.inv.length>=INV_MAX&&!(mode==='zombie'&&['frag','flare','molotov'].includes(pu.type))){if(!(invFullT>now)){invFullT=now+3;toast('📦 SLOTS FULL · use a power-up to make room','#ffb84d');}continue;}
+      if(e===player&&(mode==='super'||mode==='zombie')&&player.inv.length>=INV_MAX&&!(mode==='zombie'&&(pu.type==='molotov'||((pu.type==='frag'||pu.type==='flare')&&player.inv.includes(pu.type))))){if(!(invFullT>now)){invFullT=now+3;toast('📦 SLOTS FULL · use a power-up to make room','#ffb84d');}continue;}
       if(authority())takePU(pu,e);
       else if(e===player&&!(pu.claimT>now)){pu.claimT=now+1;net.send('claim',{i:pus.indexOf(pu),id:player.id,t:pu.type});}
       break;
@@ -2386,6 +2394,7 @@ const SMOKE_TEX=smokeTex();
 function throwNade(e,kind,dir){
   if(over||now<e.frozenUntil||e[kind]<=0)return;
   e[kind]--;e.revealUntil=now+0.3;
+  if(e===player&&e[kind]<=0&&(kind==='frag'||kind==='flare')){const j=e.inv.indexOf(kind);if(j>=0)e.inv.splice(j,1);}
   const o=eye(e).addScaledVector(dir,1.2);
   const v=dir.clone().multiplyScalar(36);v.y+=7;v.add(e.vel.clone().multiplyScalar(0.5));
   const mesh=new THREE.Mesh(nadeGeo,nadeMat[kind]);mesh.position.copy(o);scene.add(mesh);
@@ -2968,7 +2977,7 @@ function updateHUD(){
   renderScore();
   // grenade buttons
   const nb=(id,n)=>{const b=$(id);b.style.display=mode!=='super'&&isTouch&&n>0&&!over?'flex':'none';const t='×'+n;if(b.lastChild.textContent!==t)b.lastChild.textContent=t;};
-  nb('gFlash',player.flash);nb('gSmoke',player.smoke);nb('gFrag',player.frag);nb('gFlare',player.flare);nb('gMolo',player.molotov);
+  nb('gFlash',player.flash);nb('gSmoke',player.smoke);nb('gFrag',mode==='zombie'?0:player.frag);nb('gFlare',mode==='zombie'?0:player.flare);nb('gMolo',player.molotov);
   {const tb=$('gTorch'),show=isTouch&&player.torch&&player.alive&&!over;tb.style.display=show?'flex':'none';
    if(show){tb.classList.toggle('off',!player.torchOn);const t=player.torchOn?'ON':'OFF';if(tb.lastChild.textContent!==t)tb.lastChild.textContent=t;}}
   // flashbang whiteout and being inside smoke
@@ -2976,7 +2985,7 @@ function updateHUD(){
   let inSmoke=0;for(const sm of smokes){const d=camera.position.distanceTo(sm.p);if(d<sm.r)inSmoke=Math.max(inSmoke,Math.min(1,(sm.r-d)/4));}
   $('smokev').style.opacity=inSmoke*0.85;
   $('pHp').textContent=Math.ceil(player.hp);
-  if(mode==='super'||(mode==='zombie'&&!player.mutant)){const ik=player.inv.join(',');if(ik!==invKey){invKey=ik;$('inv').innerHTML=[0,1,2,3].map(i=>{const k=player.inv[i];return k?`<div class="slot" data-i="${i}" title="${PU[k].name}" style="border-color:${hexCss(PU[k].color)}"><i>${i+1}</i>${PU[k].icon}</div>`:`<div class="slot empty"><i>${i+1}</i></div>`;}).join('');}}
+  if(mode==='super'||(mode==='zombie'&&!player.mutant)){const ik=player.inv.join(',')+'|'+player.frag+'|'+player.flare;if(ik!==invKey){invKey=ik;$('inv').innerHTML=[0,1,2,3].map(i=>{const k=player.inv[i];return k?`<div class="slot" data-i="${i}" title="${PU[k].name}" style="border-color:${hexCss(PU[k].color)}"><i>${i+1}</i>${PU[k].icon}${(k==='frag'||k==='flare')&&mode==='zombie'?`<em>×${player[k]}</em>`:''}</div>`:`<div class="slot empty"><i>${i+1}</i></div>`;}).join('');}}
   const pc=chips(player);
   if(pc!==chipCache.p){$('pChips').innerHTML=pc;chipCache.p=pc;}
   // cooldown
@@ -3088,7 +3097,7 @@ function buildRoster(roster,myId){
     if(e!==player)e.model=makeAvatar(e.color,e.name);
     if(MAPS[mapKey].dark)addSpot(e);
     if(mode==='zombie'||mapKey==='dm'){e.torch=true;e.torchOn=true;}
-    if(mode==='zombie'){e.frag=2;e.molotov=1;}
+    if(mode==='zombie'){e.frag=2;e.molotov=1;e.inv=['frag'];}
     ents.push(e);if(r.isAI)bots.push(e);
   });
   player.name='YOU';

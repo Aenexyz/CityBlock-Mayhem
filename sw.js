@@ -1,6 +1,6 @@
 // CityBlock Mayhem service worker: keeps the game on the device so solo mode works offline.
 // Bump CACHE when releasing so players pick up the new version.
-const CACHE = 'cbm-v16';
+const CACHE = 'cbm-v17';
 const CORE = ['./', './index.html', './three.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-maskable-192.png', './icon-maskable-512.png', './favicon-32.png'];
 
 self.addEventListener('install', e => {
