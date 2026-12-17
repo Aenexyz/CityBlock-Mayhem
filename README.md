@@ -60,8 +60,8 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ### SuperHuman Mode
 - Tap anywhere to zoom in that direction (2 second cooldown).
 - Zoom into a building and you run up its side, then hop onto the roof when you reach the top. If the zoom runs out before then, you drop.
-- Power-ups float in the air and lie on the streets, 21 of them (30% more than Normal Mode).
-- Every power-up is in play.
+- 42 power-ups: half lie on the ground, half float in the air.
+- Every power-up except the plain Sword is in play (Mega slash takes its place).
 
 ### Normal Mode
 - No zooming. You walk and jump.
@@ -118,10 +118,11 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🌟 Supernova | Explodes around you: damages and burns every enemy within 50m (SuperHuman only) |
 | ☣ Poison cloud shooter | Weapon for 12s: globs that leave a toxic cloud dealing damage for 5s (SuperHuman only) |
 | 💣 Bombs | Explosives that break buildings, 12s |
-| ⚔ Sword | Slashes that carve buildings. Kept until another weapon replaces it |
+| ⚔ Sword | Slashes that carve buildings. Kept until another weapon replaces it (not in SuperHuman) |
 | 🗡 Mega slash | 3 charges: each of your next 3 attacks is a 110m slash that cuts through buildings |
 | 🕳 Black hole | Next attack opens a giant black hole that pulls everything in (SuperHuman only) |
 | 🌕 Energy ball | 3 charges: each attack launches a big bright white ball with a yellow aura that flies to the crosshair and blasts on impact (SuperHuman only) |
+| 🌋 Magma | Weapon for 12s: throws blobs of magma that leave a pool on the ground or wall, burning anyone in it for 6s (SuperHuman only) |
 | 🔴 Laser beam | Next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches (30 damage per second) and cutting into buildings (SuperHuman only) |
 | 🛸 Drone | Shoots the nearest enemy every 1s at short range. 15s, or permanent in Normal |
 | ☄ Meteor shower | 20 meteors rain around the nearest enemy (SuperHuman only) |
@@ -139,7 +140,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | Look | Drag the screen or the fire button | Drag with the mouse |
 | Walk | Left stick | WASD or arrow keys |
 | Fire | Hold the red button | Hold the left mouse button, or F (or Space in SuperHuman) |
-| Zoom (SuperHuman) | Tap where you want to go | Right-click where you want to go, or E to zoom at the crosshair |
+| Zoom (SuperHuman) | ZOOM button above the fire button (zooms where you're facing), or tap where you want to go | Right-click where you want to go, or E to zoom at the crosshair |
 | Jump (Normal) | JUMP button | Space |
 | Swap weapon (Normal) | SWAP button | G |
 | Throw flashbang (Normal) | 💥 button | 1 or Q |
