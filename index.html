@@ -1468,13 +1468,44 @@ function domeMat(fill,rim,fillA,rimA){
   m.userData.own=true;return m;
 }
 const domeGeo=new THREE.SphereGeometry(1,40,24);
+// time freeze: a faceted ball (flat-shaded faces) with its edges drawn in dark blue
+const tfGeo=(()=>{const g=new THREE.IcosahedronGeometry(1,1).toNonIndexed();g.computeVertexNormals();return g;})();
+const tfEdges=new THREE.EdgesGeometry(tfGeo);
+// a few single glowing runes to float on the domain's surface
+const RUNE_GLYPHS=[...Array(8)].map((_,n)=>{
+  const cv=document.createElement('canvas');cv.width=cv.height=96;const c=cv.getContext('2d');
+  c.strokeStyle='#fff';c.lineWidth=6;c.lineCap='round';c.shadowColor='#fff';c.shadowBlur=10;
+  let r=n*7919+13;const R=()=>((r=(r*16807)%2147483647)/2147483647);
+  c.beginPath();c.moveTo(48,14);c.lineTo(48,82);
+  for(let k=0;k<3;k++){const y0=20+R()*56,y1=20+R()*56,x=R()<.5?22:74;c.moveTo(48,y0);c.lineTo(x,y1);}
+  if(R()<.6){c.moveTo(48+16,48);c.arc(48,48,16,0,Math.PI*2);}
+  c.stroke();return new THREE.CanvasTexture(cv);
+});
+const SNOW_TEX=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=96;const c=cv.getContext('2d');
+  c.strokeStyle='#fff';c.lineWidth=5;c.lineCap='round';c.shadowColor='#bfe8ff';c.shadowBlur=8;c.translate(48,48);
+  for(let i=0;i<6;i++){c.rotate(Math.PI/3);c.beginPath();c.moveTo(0,0);c.lineTo(0,-36);c.moveTo(0,-22);c.lineTo(-9,-31);c.moveTo(0,-22);c.lineTo(9,-31);c.moveTo(0,-11);c.lineTo(-7,-18);c.moveTo(0,-11);c.lineTo(7,-18);c.stroke();}
+  return new THREE.CanvasTexture(cv);})();
+const SNOW_DOT=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=32;const c=cv.getContext('2d');const g=c.createRadialGradient(16,16,0,16,16,16);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.5,'rgba(230,245,255,.8)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,32,32);return new THREE.CanvasTexture(cv);})();
+const randDir=(up)=>{let v;do{v=new THREE.Vector3(Math.random()*2-1,Math.random()*2-1,Math.random()*2-1);}while(v.lengthSq()>1||v.lengthSq()<.01);v.normalize();if(up)v.y=Math.abs(v.y)*0.95+0.05;return v.normalize();};
 
 // ================= TIME FREEZE: cast at a spot up to 80 m away; everything in a 100 m sphere (but the caster) stops for 2.5 s =================
 const TF_R=50,TF_T=2.5,TF_RANGE=80,tfreezes=[];
 function timeFreeze(p,owner,remote){
   if(!remote&&net&&owner&&owned(owner))net.send('tfreeze',{p:v3a(p),o:owner.id});
-  const mat=domeMat(0x87cefa,0x0a2a8a,0.24,0.8),m=new THREE.Mesh(domeGeo,mat);m.position.copy(p);scene.add(m);
-  const tf={p:p.clone(),owner,t0:now,m,mat};tfreezes.push(tf);
+  const mat=domeMat(0x87cefa,0x0a2a8a,0.24,0.8),m=new THREE.Mesh(tfGeo,mat);m.position.copy(p);scene.add(m);
+  const em=new THREE.LineBasicMaterial({color:0x0a2a8a,transparent:true,opacity:.9});em.userData.own=true;const edges=new THREE.LineSegments(tfEdges,em);m.add(edges);
+  // snowflake icons drifting just outside the surface
+  const flakes=[];
+  for(let i=0;i<26;i++){const sm=new THREE.SpriteMaterial({map:SNOW_TEX,color:0xd8f2ff,transparent:true,depthWrite:false,fog:false});sm.userData.own=true;
+    const sp=new THREE.Sprite(sm);scene.add(sp);flakes.push({sp,dir:randDir(false),ph:Math.random()*6.28,sc:3+Math.random()*2.5,spin:(Math.random()-.5)*2});}
+  // snow falling inside the sphere
+  const N=520,pos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){const d=randDir(false).multiplyScalar(Math.cbrt(Math.random())*TF_R*0.95);pos[i*3]=d.x;pos[i*3+1]=d.y;pos[i*3+2]=d.z;}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const smat=new THREE.PointsMaterial({map:SNOW_DOT,color:0xffffff,size:0.7,transparent:true,depthWrite:false,opacity:.95});smat.userData.own=true;
+  const snow=new THREE.Points(sg,smat);snow.position.copy(p);scene.add(snow);
+  const tf={p:p.clone(),owner,t0:now,m,mat,em,flakes,snow,sg,smat};tfreezes.push(tf);
   // fighters you control stop dead
   for(const e of ents){
     if(e===owner||!e.alive||!owned(e)||e.pos.distanceTo(p)>TF_R)continue;
@@ -1490,8 +1521,17 @@ function timeFreeze(p,owner,remote){
 function updateTimeFreezes(){
   for(let i=tfreezes.length-1;i>=0;i--){
     const tf=tfreezes[i],age=now-tf.t0,grow=Math.min(1,age/0.25),fade=age>TF_T-0.4?Math.max(0,(TF_T-age)/0.4):1;
-    tf.m.scale.setScalar(TF_R*(0.15+0.85*(1-Math.pow(1-grow,3))));tf.mat.uniforms.fade.value=fade;
-    if(age>=TF_T){scene.remove(tf.m);tf.mat.dispose();tfreezes.splice(i,1);}
+    const R=TF_R*(0.15+0.85*(1-Math.pow(1-grow,3)));
+    tf.m.scale.setScalar(R);tf.m.rotation.y=age*0.12;tf.mat.uniforms.fade.value=fade;tf.em.opacity=0.9*fade;
+    for(const f of tf.flakes){const r=R*1.1+Math.sin(now*1.6+f.ph)*1.2;f.sp.position.copy(tf.p).addScaledVector(f.dir,r);f.sp.position.y+=Math.sin(now*1.1+f.ph)*0.8;
+      f.sp.scale.set(f.sc*grow,f.sc*grow,1);f.sp.material.rotation+=f.spin*0.02;f.sp.material.opacity=0.95*fade;}
+    // snow drifts down; flakes that fall out of the bottom start again at the top
+    const a=tf.sg.attributes.position.array,lim=TF_R*0.95;
+    for(let j=0;j<a.length;j+=3){a[j+1]-=(2.2+(j%7)*0.25)*(1/60);a[j]+=Math.sin(now*1.3+j)*0.01;
+      if(a[j+1]<-lim||a[j]*a[j]+a[j+1]*a[j+1]+a[j+2]*a[j+2]>lim*lim){const top=Math.sqrt(Math.max(0,lim*lim-a[j]*a[j]-a[j+2]*a[j+2]));a[j+1]=top*0.98;}}
+    tf.sg.attributes.position.needsUpdate=true;tf.snow.scale.setScalar(R/TF_R);tf.smat.opacity=0.95*fade;
+    if(age>=TF_T){scene.remove(tf.m);scene.remove(tf.snow);tf.mat.dispose();tf.em.dispose();tf.sg.dispose();tf.smat.dispose();
+      for(const f of tf.flakes){scene.remove(f.sp);f.sp.material.dispose();}tfreezes.splice(i,1);}
   }
 }
 
@@ -1503,7 +1543,15 @@ function domainExpand(p,owner,remote){
   // a runed circle crowns the dome
   const rm=new THREE.MeshBasicMaterial({map:RUNE_TEX,color:0xb57bff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});rm.userData.own=true;
   const rune=new THREE.Mesh(new THREE.PlaneGeometry(1,1),rm);rune.rotation.x=-Math.PI/2;scene.add(rune);
-  domains.push({p:p.clone(),owner,t0:now,m,mat,rune,rm});
+  const runes=[];
+  for(let i=0;i<44;i++){const sm=new THREE.SpriteMaterial({map:RUNE_GLYPHS[i%RUNE_GLYPHS.length],color:0xc28bff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});sm.userData.own=true;
+    const sp=new THREE.Sprite(sm);scene.add(sp);runes.push({sp,az:Math.random()*Math.PI*2,el:0.08+Math.random()*1.35,ph:Math.random()*6.28,sc:6+Math.random()*4,drift:(Math.random()-.5)*0.08});}
+  // glowing streaks that climb the dome from the ground to the top, then start again
+  const lines=[];
+  for(let i=0;i<22;i++){const head=[];
+    for(let q=0;q<7;q++){const sm=new THREE.SpriteMaterial({map:GLOW,color:0x6a12c8,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});sm.userData.own=true;const sp=new THREE.Sprite(sm);scene.add(sp);head.push(sp);}
+    lines.push({az:i/22*Math.PI*2+Math.random()*0.2,t:Math.random(),spd:0.18+Math.random()*0.14,head});}
+  domains.push({p:p.clone(),owner,t0:now,m,mat,rune,rm,runes,lines});
   if(owner===player)toast('🔮 DOMAIN EXPANSION · nobody else can use skills here for 10s','#d9b8ff');
   else if(player.alive&&player.pos.distanceTo(p)<DOM_R)toast('🔮 SEALED IN A DOMAIN · no skills or zooms','#d9b8ff');
   const v=Math.max(.2,vol2(p));tone(90,180,1.5,'sawtooth',.14*v);tone(360,720,1.2,'sine',.1*v);noise(1.2,.12*v,800,'lowpass',200);
@@ -1513,12 +1561,19 @@ function updateDomains(){
     const d=domains[i],age=now-d.t0,grow=Math.min(1,age/0.7),fade=age>DOM_T-0.6?Math.max(0,(DOM_T-age)/0.6):1;
     const r=DOM_R*(1-Math.pow(1-grow,3));d.m.scale.setScalar(Math.max(0.1,r));d.mat.uniforms.fade.value=fade;
     d.rune.position.set(d.p.x,d.p.y+r+0.5,d.p.z);const rs=r*0.55;d.rune.scale.set(rs,rs,1);d.rune.rotation.z+=0.01;d.rm.opacity=0.9*fade;
-    if(age>=DOM_T){scene.remove(d.m);scene.remove(d.rune);d.mat.dispose();d.rm.dispose();d.rune.geometry.dispose();domains.splice(i,1);}
+    const onDome=(az,el,rr,out)=>{const c=Math.cos(el);out.set(d.p.x+Math.cos(az)*c*rr,d.p.y+Math.sin(el)*rr,d.p.z+Math.sin(az)*c*rr);return out;};
+    for(const q of d.runes){q.az+=q.drift*0.016;onDome(q.az,q.el,r*1.015+Math.sin(now*1.4+q.ph)*1.2,q.sp.position);q.sp.position.y+=Math.sin(now*0.9+q.ph)*0.6;
+      q.sp.scale.set(q.sc*grow,q.sc*grow,1);q.sp.material.opacity=(0.55+0.35*Math.sin(now*2+q.ph))*fade;}
+    for(const L of d.lines){L.t+=L.spd*0.016;if(L.t>1){L.t=0;L.az+=0.6+Math.random();}
+      L.head.forEach((sp,q)=>{const el=Math.max(0,L.t-q*0.022)*Math.PI/2;onDome(L.az,el,r*1.005,sp.position);
+        const s=(q===0?8:7-q*0.7)*grow;sp.scale.set(s,s,1);sp.material.opacity=(q===0?1:0.85-q*0.11)*fade*(L.t<0.04?L.t/0.04:1);});}
+    if(age>=DOM_T){scene.remove(d.m);scene.remove(d.rune);d.mat.dispose();d.rm.dispose();d.rune.geometry.dispose();
+      for(const q of d.runes){scene.remove(q.sp);q.sp.material.dispose();}for(const L of d.lines)for(const sp of L.head){scene.remove(sp);sp.material.dispose();}domains.splice(i,1);}
   }
 }
 // is this fighter inside somebody else's domain right now?
 const sealed=e=>domains.some(d=>d.owner!==e&&now-d.t0<DOM_T&&e.pos.distanceTo(d.p)<DOM_R);
-function clearDomes(){for(const tf of tfreezes){scene.remove(tf.m);tf.mat.dispose();}tfreezes.length=0;for(const d of domains){scene.remove(d.m);scene.remove(d.rune);}domains.length=0;}
+function clearDomes(){for(const tf of tfreezes){scene.remove(tf.m);scene.remove(tf.snow);tf.mat.dispose();for(const f of tf.flakes)scene.remove(f.sp);}tfreezes.length=0;for(const d of domains){scene.remove(d.m);scene.remove(d.rune);for(const q of d.runes)scene.remove(q.sp);for(const L of d.lines)for(const sp of L.head)scene.remove(sp);}domains.length=0;}
 function feed(e,src){
   if(e===player)SFX.death();else if(src===player)SFX.kill();
   const who=src&&src!==e?src.name:null;
