@@ -60,10 +60,10 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ### SuperHuman Mode
 - Casting a big spell (Black hole, Energy ball, Laser beam, Meteor shower, Firestorm, Supernova, Lightning) flashes a glowing runed magic circle in front of the caster, about twice their size, coloured to match the spell.
 - Before you become the Giant Samurai, a bright pillar of light comes down on you (you're shielded meanwhile); you transform about a second in, and the pillar fades out after 2 seconds.
-- Tap anywhere (or the ZOOM button) to zoom in that direction. Zooming has a 7 second cooldown, shown by the ring around the ZOOM button that fills back up. You can also walk and jump.
+- Tap anywhere (or the ZOOM button) to zoom about 30m in that direction. Zooming has a 7 second cooldown, shown by the ring around the ZOOM button that fills back up. You can also walk and jump.
 - Power-ups you pick up are stored in 4 slots at the bottom of the screen. Use one whenever you like by tapping its slot (or pressing 1–4). When all 4 slots are full you can't pick up more until you use one.
 - Zoom into a building and you run up its side, then hop onto the roof when you reach the top. If the zoom runs out before then, you drop.
-- Two of every power-up type (39 in all): one lies on the ground and one floats in the air. Freeze is the exception, with only one (on the ground), so only one freeze is ever out at a time. The map is split into a 7×7 checkerboard with one power-up per square, ground and air squares alternating, so they're spread evenly. A taken power-up comes back 5 seconds later as the same type, in a different, randomly chosen empty square.
+- Two of every power-up type: one lies on the ground and one floats just one jump up off the ground (so you can grab it with a single jump). Freeze is the exception, with only one (on the ground), so only one freeze is ever out at a time. The map is split into a 7×7 checkerboard with one power-up per square, ground and air squares alternating, so they're spread evenly. A taken power-up comes back 5 seconds later as the same type, in a different, randomly chosen empty square.
 - Every power-up except the plain Sword is in play (Mega slash takes its place).
 
 ### Normal Mode
@@ -99,6 +99,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - AI bots fight alongside you, and turn into mutant bots that hunt you if the zombies get them. Online, the host runs the zombies and everyone sees them move.
 
 ### In every mode
+- Everyone walks at 12.8 m/s, and jumps come back down quicker than they go up (no floaty glide on the way down).
 - **Shrinking zone (zone matches):** a purple wall closes in over five stages. You take damage while you're outside it.
 - **Building physics:**
   - A floor that has lost most of its blocks gives way, and everything above it falls.
@@ -142,7 +143,8 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🌩 Lightning | Up to 10 bolts march out in front of you, 20m apart, reaching 200m. Each blasts a small crater, hurts and slams anyone near it, and stops them zooming for 5s (SuperHuman only) |
 | 🛡 Shield | Blocks all damage for 2s |
 | 💚 Heal | Restores 35 HP |
-| 🔮 Domain expansion | Doesn't go off when picked up: your next attack raises a light-purple dome (dark purple outline, a rune circle on top, glowing runes floating on its surface and dark purple lines of light climbing it from the ground) 80m round where you're standing. For 10s nobody inside it but you can use skills, stored power-ups or zooms; guns still work. Anyone sealed sees SEALED and purple screen edges |
+| 🔮 Domain expansion | Doesn't go off when picked up: your next attack raises a light-purple dome (dark purple outline, a rune circle on top, glowing runes floating on its surface and dark purple lines of light climbing it from the ground) 80m round where you're standing. For 10s nobody inside it but you can use skills, stored power-ups or zooms, and they move 40% slower; guns still work. Anyone sealed sees SEALED and purple screen edges |
+| 🌀 Reverse gravity | Doesn't go off when picked up: your next attack raises a mint-green pillar 100m wide where you aim (up to 80m away). Everyone inside but you floats upwards for 2s, then drops. A Giant Samurai is too heavy to lift. Also in Normal Mode |
 | ⏸ Time freeze | Doesn't go off when picked up: your next attack stops time in a 100m-wide faceted, polygon-shaped sphere (light sky blue, dark blue edges, snowflake icons floating round the outside and snow falling inside) up to 80m away where you aim. Everything inside except you (players, bullets, rockets, grenades, zombies) freezes for 2.5s; the sphere and its snow stay on screen for 4s. Only one is ever out on the map at a time |
 | 👻 Stealth | Nearly invisible for 10s. Firing briefly gives you away |
 

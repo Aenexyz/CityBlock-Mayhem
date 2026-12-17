@@ -382,7 +382,8 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
 {
 'use strict';
 // ================= CONSTANTS =================
-const S=5,NX=80,NY=48,NZ=80,W=NX*S,HX=0.8,HY=1.3,G=24,TERM=62,WALK=16,DASH_SPEED=125,DASH_DIST=60,COOLDOWN=7;
+const S=5,NX=80,NY=48,NZ=80,W=NX*S,HX=0.8,HY=1.3,G=24,TERM=62,WALK=12.8,DASH_SPEED=125,DASH_DIST=30,COOLDOWN=7;
+const FALL_G=2.2; // falling pulls harder than rising: no floaty glide on the way down
 const NCELL=NX*NY*NZ;
 const $=id=>document.getElementById(id);
 const DIFF={easy:{spread:.09,rate:.36,think:.95,react:.7,dmg:4},normal:{spread:.05,rate:.24,think:.6,react:.4,dmg:5},hard:{spread:.025,rate:.17,think:.35,react:.2,dmg:6}};
@@ -501,9 +502,9 @@ function genCity(seed){
 // City (the original), Tunnels (traced from the floor plan) and Deathmatch (dark warehouse, Normal Mode only)
 let mapKey='city';
 const MAPS={
-  city:{name:'City',ceil:W,dash:60,jump:17},
-  tunnels:{name:'Tunnels',ceil:30,dash:30,jump:12},   // half the zoom distance and jump height; walls reach the 30m ceiling
-  dm:{name:'Deathmatch',ceil:25,dash:60,jump:15,dark:true,normalOnly:true},
+  city:{name:'City',ceil:W,dash:30,jump:17},
+  tunnels:{name:'Tunnels',ceil:30,dash:15,jump:12},   // half the zoom distance and jump height; walls reach the 30m ceiling
+  dm:{name:'Deathmatch',ceil:25,dash:30,jump:15,dark:true,normalOnly:true},
   zm:{name:'Zombie Facility',ceil:30,dash:0,jump:15,dark:true,zombieOnly:true}
 };
 const mapCfg=()=>MAPS[mapKey];
@@ -1156,7 +1157,7 @@ const AX=['x','y','z'];
 function physics(e,dt){
   if(now<e.frozenUntil){e.vel.set(0,0,0);e.dashT=0;return;}
   const dashing0=e.dashT>0;
-  const slow=now<e.slowUntil?0.45:1;
+  const slow=(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1);
   if(e.dashT>0){
     e.vel.copy(e.dashDir).multiplyScalar(DASH_SPEED*slow);
     // climbing a wall uses the zoom up more slowly, so you can scale tall buildings
@@ -1170,10 +1171,11 @@ function physics(e,dt){
     if(e.dashT<=0){e.vel.multiplyScalar(0.35);e.wallRun=false;}
     if(e.isAI&&Math.random()<.7)sparks.spawn(e.pos.x,e.pos.y,e.pos.z,(Math.random()-.5)*6,(Math.random()-.5)*6,(Math.random()-.5)*6,.35,new THREE.Color(0xff3355),1.4);
   }else{
-    e.vel.y=Math.max(-TERM,e.vel.y-G*dt);
+    if(inAntigrav(e)){e.vel.y=Math.min(20,e.vel.y+(G+34)*dt);e.onGround=false;}
+    else e.vel.y=Math.max(-TERM,e.vel.y-G*dt*(e.vel.y<0?FALL_G:1));
     const wl=e.walk.length();
     if(wl>0.05){
-      const sp=WALK*slow*Math.min(1,wl);
+      const sp=WALK*slow*Math.min(e.walkCap||1,wl);
       const wx=e.walk.x/wl,wz=e.walk.z/wl;
       if(e.onGround){const k=1-Math.exp(-12*dt);e.vel.x+=(wx*sp-e.vel.x)*k;e.vel.z+=(wz*sp-e.vel.z)*k;}
       else{const cur=e.vel.x*wx+e.vel.z*wz;if(cur<sp){const add=Math.min(sp-cur,40*dt);e.vel.x+=wx*add;e.vel.z+=wz*add;}}
@@ -1217,7 +1219,7 @@ function dashReady(e){return now>=e.cdReady&&now>=e.frozenUntil&&now>=e.stunUnti
 function tryDash(e,dir){
   if(!dashReady(e)||over||sealed(e))return false;
   if(dir.lengthSq()<1e-6)return false;
-  const slow=now<e.slowUntil?0.45:1;
+  const slow=(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1);
   e.dashDir.copy(dir);if(isGiant(e)){e.dashDir.y=0;if(e.dashDir.lengthSq()<1e-4)return false;}e.dashDir.normalize();e.dashT=mapCfg().dash/(DASH_SPEED*slow);
   e.cdReady=now+(now<e.noCdUntil?0.15:COOLDOWN);
   SFX.dash(vol(e));
@@ -1553,7 +1555,7 @@ function domainExpand(p,owner,remote){
     lines.push({az:i/22*Math.PI*2+Math.random()*0.2,t:Math.random(),spd:0.18+Math.random()*0.14,head});}
   domains.push({p:p.clone(),owner,t0:now,m,mat,rune,rm,runes,lines});
   if(owner===player)toast('🔮 DOMAIN EXPANSION · nobody else can use skills here for 10s','#d9b8ff');
-  else if(player.alive&&player.pos.distanceTo(p)<DOM_R)toast('🔮 SEALED IN A DOMAIN · no skills or zooms','#d9b8ff');
+  else if(player.alive&&player.pos.distanceTo(p)<DOM_R)toast('🔮 SEALED IN A DOMAIN · no skills or zooms · slowed','#d9b8ff');
   const v=Math.max(.2,vol2(p));tone(90,180,1.5,'sawtooth',.14*v);tone(360,720,1.2,'sine',.1*v);noise(1.2,.12*v,800,'lowpass',200);
 }
 function updateDomains(){
@@ -1573,7 +1575,34 @@ function updateDomains(){
 }
 // is this fighter inside somebody else's domain right now?
 const sealed=e=>domains.some(d=>d.owner!==e&&now-d.t0<DOM_T&&e.pos.distanceTo(d.p)<DOM_R);
-function clearDomes(){for(const tf of tfreezes){scene.remove(tf.m);scene.remove(tf.snow);tf.mat.dispose();for(const f of tf.flakes)scene.remove(f.sp);}tfreezes.length=0;for(const d of domains){scene.remove(d.m);scene.remove(d.rune);for(const q of d.runes)scene.remove(q.sp);for(const L of d.lines)for(const sp of L.head)scene.remove(sp);}domains.length=0;}
+const AG_R=50,AG_T=2,AG_RANGE=80,AG_H=140,antigravs=[];
+const agGeo=new THREE.CylinderGeometry(1,1,1,48,1,true);
+// is this fighter floating in somebody's reverse-gravity pillar right now?
+const inAntigrav=e=>!e.isZombie&&!isGiant(e)&&antigravs.some(a=>a.owner!==e&&now-a.t0<AG_T&&Math.hypot(e.pos.x-a.p.x,e.pos.z-a.p.z)<AG_R&&e.pos.y>a.p.y-2&&e.pos.y<a.p.y+AG_H);
+function reverseGravity(p,owner,remote){
+  if(!remote&&net&&owner&&owned(owner))net.send('antigrav',{p:v3a(p),o:owner.id});
+  // the pillar stands on the ground under the aim point
+  for(let k=0;k<80&&p.y>1&&!solidAt(p.x,p.y-1,p.z);k++)p.y-=1;
+  const mat=domeMat(0x9dffd8,0x0a6a4a,0.26,0.9),m=new THREE.Mesh(agGeo,mat);m.position.set(p.x,p.y+AG_H/2,p.z);m.scale.set(AG_R,AG_H,AG_R);scene.add(m);
+  // glowing rings and motes drift upwards through it
+  const rings=[];for(let i=0;i<5;i++){const rm=new THREE.MeshBasicMaterial({color:0x7dffc8,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});rm.userData.own=true;
+    const r=new THREE.Mesh(new THREE.RingGeometry(0.97,1,64),rm);r.rotation.x=-Math.PI/2;scene.add(r);rings.push({r,off:i/5});}
+  const motes=[];for(let i=0;i<60;i++){const sm=new THREE.SpriteMaterial({map:GLOW,color:0xa8ffe0,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});sm.userData.own=true;
+    const sp=new THREE.Sprite(sm);scene.add(sp);const a=Math.random()*6.28,rr=Math.sqrt(Math.random())*AG_R*0.95;motes.push({sp,x:Math.cos(a)*rr,z:Math.sin(a)*rr,y:Math.random()*60,spd:12+Math.random()*16});}
+  antigravs.push({p:p.clone(),owner,t0:now,m,mat,rings,motes});
+  if(player.alive&&!isGiant(player)&&player!==owner&&Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<AG_R)toast('🌀 REVERSE GRAVITY!','#9dffd8');
+  const v=Math.max(.2,vol2(p));tone(160,640,1.6,'sine',.14*v);tone(240,960,1.2,'triangle',.07*v);noise(1.5,.12*v,1500,'bandpass',300);
+}
+function updateAntigravs(dt){
+  for(let i=antigravs.length-1;i>=0;i--){
+    const a=antigravs[i],age=now-a.t0,grow=Math.min(1,age/0.3),fade=age>AG_T?Math.max(0,1-(age-AG_T)/0.5):1;
+    a.m.scale.set(AG_R*(0.3+0.7*grow),AG_H,AG_R*(0.3+0.7*grow));a.mat.uniforms.fade.value=fade;
+    for(const q of a.rings){const k=((age*0.55+q.off)%1);q.r.position.set(a.p.x,a.p.y+k*AG_H*0.7,a.p.z);q.r.scale.setScalar(AG_R*grow);q.r.material.opacity=0.8*fade*(1-k);}
+    for(const q of a.motes){q.y+=q.spd*dt;if(q.y>90)q.y=0;q.sp.position.set(a.p.x+q.x,a.p.y+q.y,a.p.z+q.z);q.sp.scale.set(3.2,3.2,1);q.sp.material.opacity=0.9*fade*Math.min(1,q.y/6);}
+    if(age>=AG_T+0.5){scene.remove(a.m);a.mat.dispose();for(const q of a.rings){scene.remove(q.r);q.r.geometry.dispose();q.r.material.dispose();}for(const q of a.motes){scene.remove(q.sp);q.sp.material.dispose();}antigravs.splice(i,1);}
+  }
+}
+function clearDomes(){for(const a of antigravs){scene.remove(a.m);for(const q of a.rings)scene.remove(q.r);for(const q of a.motes)scene.remove(q.sp);}antigravs.length=0;for(const tf of tfreezes){scene.remove(tf.m);scene.remove(tf.snow);tf.mat.dispose();for(const f of tf.flakes)scene.remove(f.sp);}tfreezes.length=0;for(const d of domains){scene.remove(d.m);scene.remove(d.rune);for(const q of d.runes)scene.remove(q.sp);for(const L of d.lines)for(const sp of L.head)scene.remove(sp);}domains.length=0;}
 function feed(e,src){
   if(e===player)SFX.death();else if(src===player)SFX.kill();
   const who=src&&src!==e?src.name:null;
@@ -1756,7 +1785,8 @@ function fire(e,dir,origin){
   if(e.special&&sealed(e)&&e===player&&!(e.sealNagT>now)){e.sealNagT=now+1.5;toast('🔮 SEALED · no skills inside the domain','#d9b8ff');}
   if(e.special&&!sealed(e)){
     const sp=e.special;e.specialN=(e.specialN||1)-1;if(e.specialN<=0){e.special=null;e.specialN=0;}e.fireReady=now+0.7;
-    if(['blackhole','eball','laser','meteor','firestorm','timefreeze','domain'].includes(sp))runeCircle(e,dir,{blackhole:0xb06aff,eball:0x5ff3ff,laser:0xff4a6a,meteor:0xff8a3a,firestorm:0xff5a1a,timefreeze:0x87cefa,domain:0xb57bff}[sp]);
+    if(['blackhole','eball','laser','meteor','firestorm','timefreeze','domain','antigrav'].includes(sp))runeCircle(e,dir,{blackhole:0xb06aff,eball:0x5ff3ff,laser:0xff4a6a,meteor:0xff8a3a,firestorm:0xff5a1a,timefreeze:0x87cefa,domain:0xb57bff,antigrav:0x7dffc8}[sp]);
+    if(sp==='antigrav'){const ea=eye(e),t=rayMarch(ea,dir,AG_RANGE,e);reverseGravity(ea.addScaledVector(dir,Math.min(AG_RANGE,Math.max(6,t-1))),e);return;}
     if(sp==='timefreeze'){const ea=eye(e),t=rayMarch(ea,dir,TF_RANGE,e);timeFreeze(ea.addScaledVector(dir,Math.min(TF_RANGE,Math.max(6,t-1))),e);return;}
     if(sp==='domain'){domainExpand(e.pos.clone(),e);return;}
     if(sp==='blackhole'){const ea=eye(e),t=rayMarch(ea,dir,130,e);spawnHole(ea.addScaledVector(dir,Math.max(8,t-2)),e);}
@@ -2280,6 +2310,7 @@ const PU={
   compass:{name:'COMPASS',color:0xffd166,icon:'🧭'},
   molotov:{name:'MOLOTOVS',color:0xff8a30,icon:'🍾'},
   mine:{name:'LANDMINES',color:0x9aa05a,icon:'🪤'},
+  antigrav:{name:'REVERSE GRAVITY',color:0x7dffc8,icon:'🌀'},
   eball:{name:'ENERGY BALL',color:0xffe45c,icon:'🌕'},
   laser:{name:'LASER BEAM',color:0xff2a4a,icon:'🔴'},
   magma:{name:'MAGMA',color:0xff5a14,icon:'🌋'},
@@ -2287,7 +2318,7 @@ const PU={
 };
 const PU_KEYS=Object.keys(PU);
 const GEAR=['vest','helmet','flash','smoke'];
-const NORMAL_PU=['bomb','slash','slow','freeze','drone','mega','shield','heal','stealth','compass','mine',...GEAR];
+const NORMAL_PU=['bomb','slash','slow','freeze','antigrav','drone','mega','shield','heal','stealth','compass','mine',...GEAR];
 const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.6,molotov:1.4,mine:1.2,heal:1.7,stealth:.7,nvg:1,shotgun:1,flare:1.3,sticky:1};
 // SuperHuman: no plain sword (Mega slash takes its place)
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash','compass','molotov','mine'].includes(k));
@@ -2309,13 +2340,16 @@ function moveToRandomCell(pu){
   const free=pool.filter(c=>!used.has(c)&&c!==pu.cell);
   if(free.length)pu.cell=free[(Math.random()*free.length)|0];
 }
+// how far above its usual height a power-up can float and still be grabbed with one jump (75% of the jump's peak)
+const jumpReach=()=>{const v=mapCfg().jump;return 0.75*v*v/(2*G);};
+const f0y=p=>p.y; // floor spots already sit at pickup height
 function cellSpot(pu,p){
   const g=pu.cell.g,x0=pu.cell.c*W/g,z0=pu.cell.r*W/g,x1=x0+W/g,z1=z0+W/g,m=6;
   const rx=()=>x0+m+Math.random()*(x1-x0-2*m),rz=()=>z0+m+Math.random()*(z1-z0-2*m);
   if(mapKey!=='city'){
     // Tunnels: any open floor inside the square (air ones float above it)
     for(let t=0;t<40;t++){const f=floorSpot(2.6);if(f.x>=x0&&f.x<x1&&f.z>=z0&&f.z<z1){p.copy(f);break;}if(t===39)p.copy(f);}
-    if(!pu.road)p.y=6+Math.random()*Math.max(2,CEIL-12);
+    if(!pu.road)p.y=f0y(p)+jumpReach();
     return;
   }
   if(pu.road){
@@ -2323,7 +2357,10 @@ function cellSpot(pu,p){
     const opts=[...sx.map(v=>['x',v]),...sz.map(v=>['z',v])];
     if(opts.length){const [a,v]=opts[(Math.random()*opts.length)|0];if(a==='x')p.set(v,2.6,rz());else p.set(rx(),2.6,v);return;}
   }
-  p.set(rx(),5+Math.random()*95,rz());
+  // the "air" half: above a street in this square, just one jump off the ground
+  {const sx=STREETS.filter(v=>v>=x0&&v<x1),sz=STREETS.filter(v=>v>=z0&&v<z1),opts=[...sx.map(v=>['x',v]),...sz.map(v=>['z',v])];
+    if(opts.length){const [a,v]=opts[(Math.random()*opts.length)|0];if(a==='x')p.set(v,2.6+jumpReach(),rz());else p.set(rx(),2.6+jumpReach(),v);return;}
+    const m2=STREETS[(Math.random()*STREETS.length)|0];p.set(m2,2.6+jumpReach(),rz());}
 }
 function placePU(pu){
   const p=new THREE.Vector3();
@@ -2355,7 +2392,7 @@ function makePU(road){
 }
 const INV_MAX=4;
 function applyPU(e,k,use){
-  if(mode==='zombie'&&(k==='freeze'||k==='slow'))return; // no time freeze or domain expansion in Zombie Mode
+  if(mode==='zombie'&&(k==='freeze'||k==='slow'||k==='antigrav'))return; // no time freeze or domain expansion in Zombie Mode
   // SuperHuman: what you pick up goes into your 4 slots, to use whenever you like
   // Zombie Mode: grenades and flares each take one item slot, as a stack you throw straight from the slot
   if(e===player&&!use&&mode==='zombie'&&(k==='frag'||k==='flare'||k==='mine')){
@@ -2377,6 +2414,7 @@ function applyPU(e,k,use){
   else if(k==='slash'){e.weapon='slash';e.weaponUntil=Infinity;}
   else if(k==='slow'){e.special='domain';e.specialN=1;}
   else if(k==='freeze'){e.special='timefreeze';e.specialN=1;}
+  else if(k==='antigrav'){e.special='antigrav';e.specialN=1;}
   else if(k==='blackhole'||k==='mega'||k==='eball'||k==='laser'||k==='meteor'||k==='firestorm'||k==='sticky'){e.special=k;e.specialN=k==='mega'||k==='eball'||k==='sticky'?3:1;}
   else if(k==='drone'){e.droneUntil=mode!=='super'?Infinity:now+15;e.droneFire=now+1;}
   else if(k==='stealth'){e.stealthUntil=now+10;e.revealUntil=0;}
@@ -2398,7 +2436,7 @@ function applyPU(e,k,use){
   else if(k==='compass'){e.compassUntil=now+15;}
   if(!me)return;
   const nm=near?near.name:'';
-  const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',
+  const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
     compass:'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap 🧨 to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
@@ -2919,7 +2957,7 @@ function updateZombies(dt){
       }
       // don't all stack up in one spot
       for(const o of zombies){if(o===z||!o.alive)continue;const ox=z.pos.x-o.pos.x,oz=z.pos.z-o.pos.z,od=ox*ox+oz*oz;if(od<4&&od>1e-4){dx+=ox/od*3;dz+=oz/od*3;}}
-      const L=Math.hypot(dx,dz)||1;z.walk.set(dx/L*sp/WALK,0,dz/L*sp/WALK);
+      const L=Math.hypot(dx,dz)||1;z.walk.set(dx/L*sp/WALK,0,dz/L*sp/WALK);z.walkCap=sp/WALK;
       if(L>0.5)z.yaw=lerpAng(z.yaw,Math.atan2(-dx,-dz),1-Math.exp(-8*dt));
       physics(z,dt);
       z.stuckT+=dt;if(z.stuckT>1){if(z.pos.distanceTo(z.stuckPos)<1)jump(z);z.stuckPos.copy(z.pos);z.stuckT=0;}
@@ -2960,7 +2998,7 @@ function aiUpdate(a,dt){
     if(a.seenT>diff.react){
       if(a.mutant){if(dist<5)fire(a,to.clone().normalize(),ea);else if(dist<CHARGE_RANGE-2&&dist>7&&Math.abs(to.y)<4)charge(a,to);}
       else if(isGiant(a)){if(dist<52)fire(a,to.clone().normalize(),ea);}
-      else if(a.special){if(dist<({mega:50,sticky:45,firestorm:90,timefreeze:75,domain:60}[a.special]||110))fire(a,to.clone().normalize(),ea);}
+      else if(a.special){if(dist<({mega:50,sticky:45,firestorm:90,timefreeze:75,domain:60,antigrav:75}[a.special]||110))fire(a,to.clone().normalize(),ea);}
       else if(w==='slash'){if(dist<14)fire(a,to.clone().normalize(),ea);}
       else if(dist<((w==='bomb'||w==='poison'||w==='magma')?150:gs?gs.range():190)){
         const spd=w==='bomb'?115:(w==='poison'||w==='magma')?90:gs.speed,tt=dist/spd,d=to.clone().addScaledVector(p.vel,tt*0.55);
@@ -3149,7 +3187,7 @@ function chips(e){
   if(isGiant(e))a.push('👺 '+s(e.giantUntil));
   if(e.weapon==='slash')a.push('⚔ SWORD');
   if(e.laser&&now<e.laser.until)a.push('🔴 '+Math.ceil(e.laser.until-now)+'s');
-  if(e.special)a.push(e.special==='timefreeze'?'⏸ READY':e.special==='domain'?'🔮 READY':e.special==='sticky'?'🍯×'+e.specialN:e.special==='meteor'?'☄ READY':e.special==='firestorm'?'🌪 READY':e.special==='mega'?'🗡×'+e.specialN:e.special==='eball'?'🌕×'+e.specialN:e.special==='laser'?'🔴 READY':'🕳 READY');
+  if(e.special)a.push(e.special==='antigrav'?'🌀 READY':e.special==='timefreeze'?'⏸ READY':e.special==='domain'?'🔮 READY':e.special==='sticky'?'🍯×'+e.specialN:e.special==='meteor'?'☄ READY':e.special==='firestorm'?'🌪 READY':e.special==='mega'?'🗡×'+e.specialN:e.special==='eball'?'🌕×'+e.specialN:e.special==='laser'?'🔴 READY':'🕳 READY');
   if(now<e.droneUntil)a.push('🛸 '+s(e.droneUntil));
   if(now<e.shieldUntil)a.push('🛡 '+s(e.shieldUntil));
   if(e.meteor)a.push('☄ '+e.meteor.left);
@@ -3250,8 +3288,8 @@ function updateHUD(){
   const fr=$('frost');fr.style.opacity=frozen?1:0;if(frozen)fr.textContent='FROZEN '+(player.frozenUntil-now).toFixed(1);
   const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
   if(wk!==lastWeapon){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
-    $('fireIco').textContent={timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
-    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
+    $('fireIco').textContent={antigrav:'🌀',timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
+    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{antigrav:'GRAVITY',timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('cross').style.opacity=scoping?0:1;
   // swap prompt
@@ -3458,7 +3496,8 @@ const PU_INFO={
   flare:()=>'+3 flares that light up where they land for 15s. 🎆 button, 4 or V',
   shield:()=>'Blocks all damage for 2s',
   heal:()=>'Restores 35 HP',
-  slow:()=>'Domain expansion: your next attack raises an 80m dome where you stand. For 10s nobody inside it but you can use skills or zoom',
+  slow:()=>'Domain expansion: your next attack raises an 80m dome where you stand. For 10s nobody inside it but you can use skills or zoom, and they move 40% slower',
+  antigrav:()=>'Reverse gravity: your next attack raises a 100m-wide pillar where you aim (up to 80m away). Everyone inside but you floats upwards for 2s, then drops. A Giant Samurai is too heavy to lift',
   freeze:()=>'Time freeze: your next attack stops time in a 100m-wide sphere where you aim (up to 80m away). Everything inside except you freezes for 2.5s'
 };
 // the same lists pickType() draws from, so this always matches what can spawn
@@ -3598,7 +3637,7 @@ function update(dt){
     }
   }
   for(const e of ents)if(owned(e))updateCharge(e,dt);
-  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updatePools(dt);updateHoles(dt);updateStorms(dt);updateStickies();updateChainBolts();updateScent(dt);updateMines();updateTimeFreezes();updateDomains();updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
+  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updatePools(dt);updateHoles(dt);updateStorms(dt);updateStickies();updateChainBolts();updateScent(dt);updateMines();updateTimeFreezes();updateDomains();updateAntigravs(dt);updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
   // building physics is decided by the host; clients get the results
   if(authority()){structT-=dt;if(structT<=0&&(pendingCells.length||pendingBids.size)){checkStructure();structT=0.12;}}
   else{pendingCells.length=0;pendingBids.clear();}
@@ -3989,6 +4028,7 @@ function onNetEvent(d){
     case 'rune':if(src)runeCircle(src,new THREE.Vector3(...d.d),d.c,true);break;
     case 'pillar':if(src)pillarAura(src,true);break;
     case 'tfreeze':timeFreeze(new THREE.Vector3(...d.p),src,true);break;
+    case 'antigrav':reverseGravity(new THREE.Vector3(...d.p),src,true);break;
     case 'domain':domainExpand(new THREE.Vector3(...d.p),src,true);break;
     case 'roar':if(src){SFX.groan(src.pos);noise(.5,.3*Math.max(.2,vol(src)),400,'lowpass',80);}break;
     case 'lchain':if(src)lightningChain(src,true,(d.p||[]).map(a=>new THREE.Vector3(...a)));break;
@@ -4053,7 +4093,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
