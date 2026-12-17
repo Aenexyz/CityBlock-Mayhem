@@ -147,6 +147,10 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 #zoomBtn{overflow:visible}#zoomBtn .zg{position:absolute;left:-11px;top:-11px;width:calc(100% + 22px);height:calc(100% + 22px);transform:rotate(-90deg);pointer-events:none;filter:drop-shadow(0 1px 3px #000a)}
 #zoomBtn.nope{animation:shk .3s}
 #zoomBtn.pc{width:64px;height:64px;bottom:calc(40px + var(--sb));right:calc(40px + var(--sr))}#zoomBtn.pc b{font-size:20px}
+#rotBtn{right:calc(128px + var(--sr));bottom:calc(178px + var(--sb));width:56px;height:56px;border-radius:50%;flex-direction:column;line-height:1;gap:1px;background:radial-gradient(circle at 40% 35%,#ffd98a,#b8741a)}
+#rotBtn b{font-size:20px}#rotBtn span{font-size:9px;font-weight:900;letter-spacing:.06em}#rotBtn.on{background:radial-gradient(circle at 40% 35%,#fff1b8,#e0a020);box-shadow:0 0 14px #ffd166}
+#inv .slot.sel{border-color:#ffd166!important;box-shadow:0 0 0 3px #ffd16699,0 0 18px #ffd166;transform:translateY(-6px)}
+#fire.skill{border-color:#ffd166;box-shadow:0 0 18px #ffd166aa}
 #reloadBtn{right:calc(132px + var(--sr));bottom:calc(110px + var(--sb));width:60px;height:60px;border-radius:50%;flex-direction:column;line-height:1;gap:1px;background:radial-gradient(circle at 40% 35%,#6b7280,#2b2e34);overflow:visible}
 #reloadBtn b{font-size:20px}#reloadBtn span{font-size:11px;font-weight:900}#reloadBtn.low{background:radial-gradient(circle at 40% 35%,#ffb84d,#a5600f)}
 #reloadBtn .rg{position:absolute;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px);transform:rotate(-90deg);pointer-events:none}
@@ -200,6 +204,7 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 <div id="gMolo" class="btn2 nade"><b>🍾</b><span>×0</span></div>
 <div id="gTorch" class="btn2 nade"><b>🔦</b><span>ON</span></div>
 <div id="swap" class="btn2">SWAP</div>
+<div id="rotBtn" class="btn2" style="display:none" aria-label="Select a skill"><b>⟳</b><span>SKILL</span></div>
 <div id="reloadBtn" class="btn2" style="display:none"><svg class="rg" viewBox="0 0 100 100"><circle id="rArc" cx="50" cy="50" r="44" fill="none" stroke="#ffd166" stroke-width="8" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg><b>⟳</b><span>8/8</span></div>
 <div id="reloadBar" class="hud" style="display:none"><span>RELOADING</span><div><i></i></div></div>
 <div id="inv" class="hud" style="display:none"></div>
@@ -2631,6 +2636,25 @@ function updatePools(dt){
 }
 function clearPools(){for(const P of pools){scene.remove(P.g);if(P.L)P.L.intensity=0;}pools.length=0;}
 let invFullT=0,invKey=null;
+// Skill select: the ⟳ button steps through your item slots (slot 1, 2, 3, 4, then back to your gun).
+// While a slot is selected, the FIRE button uses that skill instead of shooting (spells cast straight away)
+let selSlot=-1,selHeld=false;
+function rotateSkill(){
+  if(!running||over||!(mode==='super'||mode==='zombie')||player.mutant||!player.alive)return;
+  const n=player.inv.length;if(!n){selSlot=-1;toast('No skills in your slots yet','#ffd0c0');return;}
+  selSlot=selSlot+1>=n?-1:selSlot+1;SFX.ui&&SFX.ui();invKey=null;lastWeapon=null;
+}
+function useSelected(){
+  const i=selSlot;if(i<0||i>=player.inv.length){selSlot=-1;return;}
+  const k=player.inv[i],before=player.special;
+  usePU(i);
+  // a spell that waits for your next attack goes off right away, at the crosshair
+  if(player.special&&player.special!==before||(player.special&&k&&SPECIAL_OF[k]===player.special)){player.fireReady=Math.min(player.fireReady,now);playerShoot();}
+  // grenades/flares/mines stay selected while some are left; anything else goes back to your gun
+  if(player.inv[i]!==k)selSlot=-1;
+  invKey=null;lastWeapon=null;
+}
+const SPECIAL_OF={blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',drone:'homing',freeze:'timefreeze',slow:'domain',antigrav:'antigrav'};
 function usePU(i){
   if(!running||over||paused||(mode!=='super'&&mode!=='zombie')||!player.alive||player.mutant||i>=player.inv.length)return;
   if(sealed(player)){toast('🔮 SEALED · no skills inside the domain','#d9b8ff');return;}
@@ -3215,6 +3239,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyE'&&!e.repeat&&running&&!over&&player.mutant)charge(player,fwd(player.yaw,0));
   if(e.code==='KeyG'&&running&&nearWpn&&!over)requestSwap(nearWpn);
   if((mode==='super'||mode==='zombie')&&/^Digit[1-4]$/.test(e.code)&&!e.repeat){usePU(+e.code.slice(5)-1);return;}
+  if((mode==='super'||mode==='zombie')&&e.code==='KeyQ'&&!e.repeat){rotateSkill();return;}
   if(e.code==='KeyB'&&!e.repeat)placeMine(player);
   if(e.code==='Digit1'||e.code==='KeyQ')playerThrow('flash');
   if(e.code==='Digit2')playerThrow('smoke');
@@ -3239,6 +3264,7 @@ const zb=$('zoomBtn');
 zb.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();zb.classList.add('on');if(running&&!paused&&mode==='super'&&player.alive&&!over)zoomTo(VW()/2,VH()/2);else if(running&&!paused&&player.mutant&&!over)charge(player,fwd(player.yaw,0));});
 const zbUp=()=>zb.classList.remove('on');zb.addEventListener('pointerup',zbUp);zb.addEventListener('pointercancel',zbUp);
 sb.addEventListener('pointerdown',e=>{e.preventDefault();if(running&&nearWpn&&!over)requestSwap(nearWpn);});
+$('rotBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rotateSkill();});
 $('reloadBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(running&&!over)startReload(player);});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;stopFire();endJump();mouseFire=false;});
@@ -3389,7 +3415,7 @@ function updateHUD(){
   let inSmoke=0;for(const sm of smokes){const d=camera.position.distanceTo(sm.p);if(d<sm.r)inSmoke=Math.max(inSmoke,Math.min(1,(sm.r-d)/4));}
   $('smokev').style.opacity=inSmoke*0.85;
   $('pHp').textContent=Math.ceil(player.hp);
-  if(mode==='super'||(mode==='zombie'&&!player.mutant)){const ik=player.inv.join(',')+'|'+player.frag+'|'+player.flare+'|'+player.mine;if(ik!==invKey){invKey=ik;$('inv').innerHTML=[0,1,2,3].map(i=>{const k=player.inv[i];return k?`<div class="slot" data-i="${i}" title="${PU[k].name}" style="border-color:${hexCss(PU[k].color)}"><i>${i+1}</i>${puIconHtml(k)}${(k==='frag'||k==='flare'||k==='mine')&&mode==='zombie'?`<em>×${player[k]}</em>`:''}</div>`:`<div class="slot empty"><i>${i+1}</i></div>`;}).join('');}}
+  if(mode==='super'||(mode==='zombie'&&!player.mutant)){if(selSlot>=player.inv.length)selSlot=-1;const ik=player.inv.join(',')+'|'+player.frag+'|'+player.flare+'|'+player.mine+'|'+selSlot;if(ik!==invKey){invKey=ik;$('inv').innerHTML=[0,1,2,3].map(i=>{const k=player.inv[i];return k?`<div class="slot${i===selSlot?' sel':''}" data-i="${i}" title="${PU[k].name}" style="border-color:${hexCss(PU[k].color)}"><i>${i+1}</i>${puIconHtml(k)}${(k==='frag'||k==='flare'||k==='mine')&&mode==='zombie'?`<em>×${player[k]}</em>`:''}</div>`:`<div class="slot empty"><i>${i+1}</i></div>`;}).join('');}}
   const pc=chips(player);
   if(pc!==chipCache.p){$('pChips').innerHTML=pc;chipCache.p=pc;}
   // cooldown
@@ -3428,11 +3454,17 @@ function updateHUD(){
   $('speed').style.opacity=player.dashT>0?1:0;
   $('slowv').style.opacity=now<player.slowUntil?0.8:0;
   const fr=$('frost');fr.style.opacity=frozen?1:0;if(frozen)fr.textContent='FROZEN '+(player.frozenUntil-now).toFixed(1);
-  const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
+  const sk=selSlot>=0&&player.inv[selSlot]&&!player.mutant?player.inv[selSlot]:null;
+  { const rb2=$('rotBtn'),show=running&&player.alive&&!player.mutant&&(mode==='super'||mode==='zombie');if(rb2.style.display!==(show?'flex':'none'))rb2.style.display=show?'flex':'none';rb2.classList.toggle('on',!!sk);}
+  if(sk){const key2='skill'+sk+selSlot+(sk==='frag'||sk==='flare'||sk==='mine'?player[sk]:'');if(key2!==lastWeapon){lastWeapon=key2;fb.classList.remove('bomb','slash','special','sniper','giant','gold');fb.classList.add('skill');
+    $('fireIco').innerHTML=artOf(sk)?'<img src="'+artOf(sk)+'" alt="">':PU[sk].icon;const nm=PU[sk].name.replace(/^(Homing |Reverse |Time |Domain )/,m=>m==='Domain '?'':m);$('fireLab').style.fontSize=nm.length>9?'9px':'';$('fireLab').textContent=nm+((sk==='frag'||sk==='flare'||sk==='mine')&&mode==='zombie'?' ×'+player[sk]:'');}}
+  else if(fb.classList.contains('skill')){fb.classList.remove('skill');$('fireLab').style.fontSize='';}
+  if(!sk){const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
   if(wk!==lastWeapon){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
     $('fireIco').textContent={homing:'🚀',antigrav:'🌀',timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
     {const ak=mode==='super'&&!isGiant(player)?SPECIAL_ART[wn]:null;if(ak)$('fireIco').innerHTML='<img src="icons/pu-'+ak+'.png" alt="">';}
     $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{homing:'MISSILES',antigrav:'GRAVITY',timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
+  }
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('cross').style.opacity=scoping?0:1;
   // swap prompt
@@ -3760,11 +3792,13 @@ function update(dt){
     player.walk.set(-sy*iz+cy*ix,0,-cy*iz-sy*ix);
     if(keys.Space||jumpHeld)jump(player);
     const wantFire=!over&&(shooting||mouseFire||keys.KeyF);
-    if(player.weapon==='sniper'&&!player.special){
+    if(selSlot>=0&&player.inv.length&&(mode==='super'||mode==='zombie')&&!player.mutant){if(wantFire&&!selHeld){selHeld=true;useSelected();}else if(!wantFire)selHeld=false;scoping=false;}
+    else if(selHeld&&wantFire){scoping=false;} // still holding from using a skill: don't start shooting
+    else if(player.weapon==='sniper'&&!player.special){selHeld=false;
       // sniper: hold to scope in, release to take the shot
       if(wantFire&&now>=player.frozenUntil&&!reloading(player))scoping=true;
       else if(scoping){scoping=false;playerShoot();}
-    }else{scoping=false;if(wantFire)playerShoot();}
+    }else{scoping=false;if(wantFire)playerShoot();else selHeld=false;}
   }else{player.walk.set(0,0,0);scoping=false;}
   for(const b of bots)if(owned(b))aiUpdate(b,dt);
   for(const e of ents)if(owned(e))updateReload(e);
@@ -4237,7 +4271,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
