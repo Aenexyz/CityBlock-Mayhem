@@ -217,7 +217,7 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 .overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#0b1730d0,#050a14f0);text-align:center;padding:calc(20px + var(--st)) 20px calc(20px + var(--sb));overflow:auto;touch-action:pan-y}
 .overlay.hidden{display:none}
 .overlay{justify-content:flex-start}
-.overlay>:first-child{margin-top:auto}.overlay>:last-child{margin-bottom:auto}
+.overlay>:first-child{margin-top:auto}.overlay>:last-child,#start>.step.on{margin-bottom:auto}
 details.legend{max-width:560px;width:100%;margin:14px auto 0}
 details.legend summary{cursor:pointer;font-weight:700;color:#c9d8f2;font-size:14px;padding:8px;min-height:44px;display:flex;align-items:center;justify-content:center;list-style:none}
 details.legend summary::after{content:' ▾';margin-left:4px}
@@ -227,11 +227,29 @@ details.legend[open] summary::after{content:' ▴'}
 .pus{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;max-width:560px;width:100%;margin:16px auto 0}
 .pu{background:#ffffff12;border:1px solid #ffffff26;border-radius:10px;padding:8px 10px;text-align:left;font-size:13px;line-height:1.35}
 .pu b{display:block;font-size:14px}
-.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
-.modes button{font:inherit;color:#fff;background:#ffffff10;border:2px solid #ffffff40;border-radius:14px;padding:10px 6px;cursor:pointer;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.step{display:none;width:100%;max-width:760px;margin:0 auto}.step.on{display:block}
+#start:not(.s-play) .st-head .tag{display:none}#start:not(.s-play) .st-head h1{font-size:22px}
+.stp{font-size:15px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#8fd8ff;margin:14px 0 12px}.stn{display:inline-block;background:#8fd8ff;color:#0b1730;border-radius:10px;padding:1px 8px;margin-right:6px;font-size:12px}
+.bigbtns{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:560px;margin:26px auto 6px}
+.bigbtns .go{margin:0;width:100%;height:min(150px,calc(var(--vh,100vh) * .3));font-size:26px;font-weight:900;letter-spacing:.08em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:22px;padding:0}
+.bigbtns .go i{font-style:normal;font-size:38px;line-height:1}
+#onlineBtn{background:linear-gradient(180deg,#4aa8ff,#1b5fc7);border-color:#bfe2ff}
+.stepnav{margin-top:14px}.stepnav .go{margin:0}
+.mapgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mapgrid button{font:inherit;color:#fff;background:#0b1730;border:3px solid #ffffff40;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left}
+.mapgrid button img{display:block;width:100%;aspect-ratio:5/3;object-fit:cover}
+.mapgrid button b{display:block;font-size:15px;font-weight:900;padding:8px 10px}
+.mapgrid button.sel{border-color:#ffd166;box-shadow:0 0 0 3px #ffd16655}.mapgrid button:hover,.modes button:hover{border-color:#fff}
+.mapgrid button.hide{display:none}
+#start.flow-online .soloOnly,#start:not(.flow-online) .onlineOnly{display:none!important}
+.setsum{font-size:16px;font-weight:900;margin:0 0 4px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%}
+.modes button{font:inherit;color:#fff;background:#0b1730;border:3px solid #ffffff40;border-radius:16px;padding:0 0 10px;cursor:pointer;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:3px;overflow:hidden}
+.modes button img{display:block;width:100%;height:min(330px,calc(var(--vh,100vh) - 250px));min-height:120px;object-fit:cover;object-position:center 30%;margin-bottom:6px}
+.modes button small{font-size:12px;color:#b9cbe8;padding:0 6px}
 .modes button i{font-style:normal;font-size:26px;line-height:1}
 .modes button b{display:block;font-size:15px;font-weight:900}
-.modes button.sel{background:#fff;border-color:#fff;color:#0b1730}
+.modes button.sel{border-color:#ffd166;box-shadow:0 0 0 3px #ffd16655}
 /* start screen */
 .st-head{max-width:600px;width:100%}
 .st-head .tag{font-size:15px;margin-top:8px}
@@ -302,30 +320,16 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
 #endTitle.win{background:linear-gradient(#fff,#7dffa2);-webkit-background-clip:text;background-clip:text}
 #endTitle.lose{background:linear-gradient(#fff,#ff7a8a);-webkit-background-clip:text;background-clip:text}
 </style>
-<div id="start" class="overlay">
+<div id="start" class="overlay s-play">
   <header class="st-head">
     <h1>CITYBLOCK MAYHEM</h1>
     <p class="tag">Rocket-zoom between skyscrapers, blast the city apart, and be the last one standing.</p>
   </header>
-  <section class="st-card">
-    <h2>Mode</h2>
-    <div class="modes" id="modes">
-      <button data-m="super" class="sel"><i>🦸</i><b>SuperHuman</b></button>
-      <button data-m="normal"><i>🔫</i><b>Normal</b></button>
-      <button data-m="zombie"><i>🧟</i><b>Zombie</b></button>
-    </div>
-    <p id="modeDesc" class="desc"></p>
-  </section>
-  <section class="st-card">
-    <h2>Match</h2>
-    <div class="srow" id="mapRow"><span class="rl">Map</span><div class="diff" id="maps"><button data-k="city" class="sel">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button><button data-k="col">Colosseum</button></div></div>
-    <p id="mapDesc" class="desc"></p>
-    <div class="srow" id="rulesRow"><span class="rl">Rules</span><div class="diff" id="rules"><button data-r="zone" class="sel">Shrinking zone</button><button data-r="time">Time limit</button><button data-t="180" class="off">3 min</button><button data-t="300" class="off sel">5 min</button><button data-t="600" class="off">10 min</button></div></div>
-    <p id="ruleDesc" class="desc"></p>
-    <div class="srow"><span class="rl">AI opponents</span><div class="diff" id="botsSolo"><button data-n="1" class="sel">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
-    <div class="srow"><span class="rl">AI skill</span><div class="diff" id="diff"><button data-d="easy">Easy</button><button data-d="normal" class="sel">Normal</button><button data-d="hard">Hard</button></div></div>
-  </section>
-  <details class="legend st-card"><summary>How to play</summary>
+  <!-- 1 · solo or online -->
+  <section class="step on" data-s="play">
+    <div class="bigbtns"><button class="go" id="soloBtn"><i>🎮</i>SOLO</button><button class="go" id="onlineBtn"><i>🌐</i>ONLINE</button></div>
+    <p id="offNote" class="olst" style="display:none">📴 You're offline. Solo mode works fine; online play needs internet.</p>
+    <details class="legend st-card"><summary>How to play</summary>
     <ul class="howto">
       <li><b>Phone</b> Drag to look · left stick to walk · hold the red button to fire · ZOOM button (SuperHuman) zooms where you're facing</li>
       <li><b>Computer</b> Mouse to look · WASD or arrow keys to move · left-click to fire · right-click or E to zoom (SuperHuman) · Space jumps · 1–4 use stored power-ups (SuperHuman)</li>
@@ -333,9 +337,46 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <li><b>Menu</b> ⚙ at the top left, or Esc: pause, sound, power-up info and leave</li>
     </ul>
   </details>
-  <details class="legend st-card"><summary id="puSum">Power-ups</summary><div class="pus" id="puList"></div></details>
-  <p id="offNote" class="olst" style="display:none">📴 You're offline. Solo mode works fine; online play needs internet.</p>
-  <div class="playbar"><button class="go" id="goBtn">PLAY SOLO</button><button class="go alt" id="onlineBtn">PLAY ONLINE</button></div>
+  </section>
+  <!-- 2 · game mode -->
+  <section class="step" data-s="mode">
+    <h2 class="stp"><span class="stn">1/3</span> Choose a mode</h2>
+    <div class="modes" id="modes">
+      <button data-m="super"><img src="art/mode-super.jpg" alt=""><b>SuperHuman</b><small>Zoom, wall-run and cast spells</small></button>
+      <button data-m="normal"><img src="art/mode-normal.jpg" alt=""><b>Normal</b><small>Guns, grenades and cover</small></button>
+      <button data-m="zombie"><img src="art/mode-zombie.jpg" alt=""><b>Zombie</b><small>Team up and survive the horde</small></button>
+    </div>
+    <div class="stepnav"><button class="go alt" data-back="mode">BACK</button></div>
+  </section>
+  <!-- 3 · map -->
+  <section class="step" data-s="map">
+    <h2 class="stp"><span class="stn">2/3</span> Choose a map</h2>
+    <div class="mapgrid" id="maps">
+      <button data-k="city"><img src="art/map-city.jpg" alt=""><b>City</b></button>
+      <button data-k="tunnels"><img src="art/map-tunnels.jpg" alt=""><b>Tunnels</b></button>
+      <button data-k="dm"><img src="art/map-dm.jpg" alt=""><b>Deathmatch</b></button>
+      <button data-k="col"><img src="art/map-col.jpg" alt=""><b>Colosseum</b></button>
+      <button data-k="zm"><img src="art/map-zm.jpg" alt=""><b>Zombie Facility</b></button>
+    </div>
+    <div class="stepnav"><button class="go alt" data-back="map">BACK</button></div>
+  </section>
+  <!-- 4 · the rest of the settings -->
+  <section class="step" data-s="set">
+    <h2 class="stp"><span class="stn">3/3</span> Match settings</h2>
+    <section class="st-card">
+      <p id="setSum" class="setsum"></p>
+      <p id="modeDesc" class="desc"></p>
+      <p id="mapDesc" class="desc"></p>
+      <div class="srow" id="rulesRow"><span class="rl">Rules</span><div class="diff" id="rules"><button data-r="zone" class="sel">Shrinking zone</button><button data-r="time">Time limit</button><button data-t="180" class="off">3 min</button><button data-t="300" class="off sel">5 min</button><button data-t="600" class="off">10 min</button></div></div>
+      <p id="ruleDesc" class="desc"></p>
+      <div class="srow soloOnly"><span class="rl">AI opponents</span><div class="diff" id="botsSolo"><button data-n="1" class="sel">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
+      <div class="srow soloOnly"><span class="rl">AI skill</span><div class="diff" id="diff"><button data-d="easy">Easy</button><button data-d="normal" class="sel">Normal</button><button data-d="hard">Hard</button></div></div>
+      <p class="desc onlineOnly">You'll pick AI bots and their skill in the room once it's open.</p>
+    </section>
+    <details class="legend st-card"><summary id="puSum">Power-ups</summary><div class="pus" id="puList"></div></details>
+    <p id="setStatus" class="olst"></p>
+    <div class="playbar"><button class="go alt" data-back="set">BACK</button><button class="go soloOnly" id="goBtn">PLAY</button><button class="go onlineOnly" id="createGo">CREATE ROOM</button></div>
+  </section>
 </div>
 <div id="online" class="overlay hidden">
   <h1>PLAY ONLINE</h1>
@@ -375,7 +416,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 33</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 34</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -429,7 +470,7 @@ function fitScreen(){
   const de=document.documentElement,b=document.body;de.classList.toggle('rot',rot);
   if(rot){b.style.width=scrH()+'px';b.style.height=scrW()+'px';b.style.transform='translateX('+scrW()+'px) rotate(90deg)';}
   else{b.style.width='';b.style.height='';b.style.transform='';}
-  de.classList.toggle('w820',VW()<=820);de.classList.toggle('w520',VW()<=520);
+  de.style.setProperty('--vh',VH()+'px');de.classList.toggle('w820',VW()<=820);de.classList.toggle('w520',VW()<=520);
   renderer.setSize(VW(),VH());if(typeof camera!=='undefined'){camera.aspect=VW()/VH();camera.updateProjectionMatrix();}
 }
 function goLandscape(){
@@ -443,7 +484,7 @@ function goLandscape(){
 }
 addEventListener('pointerup',goLandscape,{once:true,capture:true});
 // pressing a play button asks again (e.g. after leaving full screen)
-addEventListener('pointerup',e=>{const t=e.target;if(t&&t.closest&&t.closest('#goBtn,#againBtn,#createBtn,#joinBtn,#lobStart'))goLandscape();},true);
+addEventListener('pointerup',e=>{const t=e.target;if(t&&t.closest&&t.closest('#goBtn,#againBtn,#createGo,#joinBtn,#lobStart'))goLandscape();},true);
 const scene=new THREE.Scene();
 const HORIZON=0xcfe3f2;
 scene.background=new THREE.Color(HORIZON);
@@ -3789,7 +3830,7 @@ function leaveMatch(){
   for(const id of ['inv','fire','joy','jump','zoomBtn','swap','gFlash','gSmoke','gFrag','gFlare','gTorch'])$(id).style.display='none';
   document.querySelectorAll('.hud.fs').forEach(el=>el.style.opacity=0);
   $('end').classList.add('hidden');$('lobby').classList.add('hidden');$('online').classList.add('hidden');$('start').classList.remove('hidden');
-  syncPickers();
+  flow='solo';showStep('play');
 }
 $('gearBtn').addEventListener('click',()=>{if($('gearMenu').classList.contains('hidden'))openMenu();else closeMenu();});
 $('gearMenu').addEventListener('click',e=>{if(e.target===$('gearMenu')||e.target.closest('[data-close]'))closeMenu();});
@@ -3809,17 +3850,28 @@ const MAP_DESC={zm:'Zombie Mode only: a dark facility with rooms, hallways and l
   dm:'Normal Mode only. A dark, roofed warehouse lit by scattered lamps, with extra guns, bombs and grenades, and night vision goggles.'};
 function syncPickers(){
   const zm=mode==='zombie';
-  for(const x of $('modes').children){x.classList.toggle('sel',x.dataset.m===mode);x.classList.toggle('off',(x.dataset.m==='super'&&!!MAPS[mapKey].normalOnly)||(x.dataset.m==='normal'&&!!MAPS[mapKey].superOnly));}
-  for(const x of $('maps').querySelectorAll('button')){x.classList.toggle('sel',x.dataset.k===mapKey);x.classList.toggle('off',zm);}
+  for(const x of $('modes').children)x.classList.toggle('sel',x.dataset.m===mode);
+  for(const x of $('maps').querySelectorAll('button')){x.classList.toggle('sel',x.dataset.k===mapKey);x.classList.toggle('hide',!mapFits(x.dataset.k));}
+  $('setSum').textContent=MODE_NAME[mode]+' · '+MAPS[mapKey].name;
   $('mapDesc').textContent=(zm?'Map: Zombie Facility. ':'')+MAP_DESC[mapKey].replace(/^(Zombie|Normal|SuperHuman) Mode only[:.] ?/,'').replace(/^./,c=>c.toUpperCase());
   $('modeDesc').textContent=MODE_DESC[mode];
-  $('mapRow').style.display=zm?'none':'';if(zm)$('ruleDesc').textContent='';$('rulesRow').style.display=zm?'none':'';
+  if(zm)$('ruleDesc').textContent='';$('rulesRow').style.display=zm?'none':'';
   renderPuList($('puList'));$('puSum').textContent='Power-ups in '+MODE_NAME[mode]+' Mode'+(mapKey==='dm'?' · Deathmatch':'');
   if(typeof syncRules==='function'){for(const b of $('rules').querySelectorAll('button'))b.classList.toggle('off',zm||(!b.dataset.r&&rule!=='time'));if(!zm)syncRules();}
 }
 // Zombie Mode has its own map and rules (10 minutes, last one standing, no zone)
+// which maps each mode can be played on
+function mapFits(k,m=mode){const c=MAPS[k];return m==='zombie'?!!c.zombieOnly:!c.zombieOnly&&!(m==='super'&&c.normalOnly)&&!(m==='normal'&&c.superOnly);}
+// start screen steps: play (solo/online) → mode → map → set (the rest of the settings)
+let flow='solo';
+function showStep(st){
+  const S=$('start');for(const x of S.querySelectorAll('.step'))x.classList.toggle('on',x.dataset.s===st);
+  for(const k of ['play','mode','map','set'])S.classList.toggle('s-'+k,k===st);
+  S.classList.toggle('flow-online',flow==='online');S.scrollTop=0;$('setStatus').textContent='';syncPickers();
+}
 function setMode(m){
   const was=mode;mode=m;
+  if(m==='super'&&MAPS[mapKey].normalOnly)mapKey='city';
   if(m==='zombie'){mapKey='zm';rule='zombie';timeLimit=600;}
   else if(was==='zombie'){mapKey='city';rule='zone';timeLimit=300;}
   else if(m==='normal'&&MAPS[mapKey].superOnly)mapKey='city';
@@ -3831,10 +3883,14 @@ function syncRules(){
 }
 $('rules').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||mode==='zombie')return;if(b.dataset.r)rule=b.dataset.r;else timeLimit=+b.dataset.t;syncRules();});
 function setMap(k){if(mode==='zombie')return;mapKey=k;if(MAPS[k].normalOnly)mode='normal';if(MAPS[k].superOnly)mode='super';syncPickers();}
-$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off'))return;setMode(b.dataset.m);});
-$('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMap(b.dataset.k);});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;initAudio();setMode(b.dataset.m);if(!mapFits(mapKey))mapKey=Object.keys(MAPS).find(k=>mapFits(k));showStep('map');});
+$('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!mapFits(b.dataset.k))return;if(mode!=='zombie')setMap(b.dataset.k);showStep('set');});
+$('soloBtn').addEventListener('click',()=>{initAudio();flow='solo';showStep('mode');});
+$('start').addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(!b)return;const k=b.dataset.back;
+  if(k==='mode'){if(flow==='online'){$('start').classList.add('hidden');$('online').classList.remove('hidden');}showStep('play');}
+  else showStep(k==='map'?'mode':'map');});
 syncPickers();
-$('menuBtn').addEventListener('click',()=>{if(net)leaveRoom();$('end').classList.add('hidden');$('start').classList.remove('hidden');hideHud();});
+$('menuBtn').addEventListener('click',()=>{if(net)leaveRoom();$('end').classList.add('hidden');$('start').classList.remove('hidden');hideHud();flow='solo';showStep('mode');});
 $('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;diffKey=b.dataset.d;diff=DIFF[diffKey];for(const x of $('diff').children)x.classList.toggle('sel',x===b);});
 $('botsSolo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;soloBots=+b.dataset.n;for(const x of $('botsSolo').querySelectorAll('button'))x.classList.toggle('sel',x===b);});
 $('goBtn').addEventListener('click',startGame);
@@ -4068,7 +4124,7 @@ async function connectDb(){
   return fbDb;
 }
 const rid=n=>Array.from({length:n},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[(Math.random()*32)|0]).join('');
-function olStatus(t){$('olStatus').textContent=t;}
+function olStatus(t){$('olStatus').textContent=t;$('setStatus').textContent=t;}
 async function openOnline(){
   $('start').classList.add('hidden');$('online').classList.remove('hidden');
   try{$('nameIn').value=localStorage.getItem('cbm_name')||'';}catch(_){}
@@ -4314,8 +4370,9 @@ function requestSwap(it){
   net.send('swapReq',{i:wpns.indexOf(it),t:it.type,old:player.base,am:player.ammo});
 }
 $('onlineBtn').addEventListener('click',openOnline);
-$('olBack').addEventListener('click',()=>{$('online').classList.add('hidden');$('start').classList.remove('hidden');});
-$('createBtn').addEventListener('click',createRoom);
+$('olBack').addEventListener('click',()=>{$('online').classList.add('hidden');$('start').classList.remove('hidden');showStep('play');});
+$('createBtn').addEventListener('click',()=>{myName();flow='online';$('online').classList.add('hidden');$('start').classList.remove('hidden');showStep('mode');});
+$('createGo').addEventListener('click',createRoom);
 $('joinBtn').addEventListener('click',joinRoom);
 $('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
 $('lobStart').addEventListener('click',hostStart);
@@ -4341,7 +4398,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>

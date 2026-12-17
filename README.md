@@ -10,6 +10,15 @@ Open `index.html` in a modern browser. It works with touch on a phone or tablet 
 
 To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/ (root)`, and save. The game will be served at `https://aenexyz.github.io/CityBlock-Mayhem/`.
 
+### Start screen
+
+1. **Solo or Online:** two big buttons. Online opens the room screen, where you can join with a code or create a room.
+2. **Mode:** pick SuperHuman, Normal or Zombie from three illustrated cards.
+3. **Map:** pick from preview pictures of the maps that work in that mode (Zombie Mode has its own Zombie Facility).
+4. **Settings:** rules, AI opponents and AI skill (solo), then **PLAY**. When you're creating an online room this screen ends with **CREATE ROOM**, and you add AI bots in the room.
+
+Every step has a BACK button. **CHANGE MODE** at the end of a match goes straight back to the mode cards.
+
 ## Match rules
 
 Pick the rules on the start screen, or the host picks them in the online lobby:
