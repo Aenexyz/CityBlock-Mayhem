@@ -200,7 +200,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <div class="modes" id="modes">
     <button data-m="super" class="sel"><b>SuperHuman Mode</b><span>Tap anywhere to zoom across the city, and zoom into a building to run up its side. Extra power-ups float in the air and on the streets, and every power-up is in play.</span></button>
     <button data-m="normal"><b>Normal Mode</b><span>No zooming: walk and jump. Power-ups lie on the streets, and AK-47s, snipers and bazookas wait on the ground to swap with your gun.</span></button>
-    <button data-m="zombie"><b>Zombie Mode</b><span>Survive 10 minutes in a dark facility as zombies close in faster and faster. Guns and pickups on the floor, 3 flares in hand, points for every kill and for surviving.</span></button>
+    <button data-m="zombie"><b>Zombie Mode</b><span>Survive 10 minutes in a dark facility as zombies close in faster and faster. Guns and pickups on the floor, a flashlight in hand, points for every kill and for surviving.</span></button>
   </div>
   <p style="font-size:14px;color:#a9c3ea">Drag to look · Walk with the left stick or WASD · Hold the red button to fire (drag it to aim) · Shrinking zone: last one standing wins · Time limit: most eliminations wins, and you respawn</p>
   <details class="legend"><summary>Power-ups and weapons</summary>
@@ -217,7 +217,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
     <div class="pu"><b style="color:#ff7a3c">☄ Meteor shower</b>20 meteors rain around your opponent for 5s <i>SuperHuman only</i></div>
     <div class="pu"><b style="color:#fff35c">🌩 Lightning</b>Strikes your opponent, slams them down, no zoom for 5s <i>SuperHuman only</i></div>
     <div class="pu"><b style="color:#39ff88">🥽 Night vision</b>See in the dark and make others glow: 30s in Deathmatch, 15s in Zombie Mode <i>Deathmatch, Zombie</i></div>
-    <div class="pu"><b style="color:#fff1a8">🔦 Flashlight</b>Yours for the rest of the match. Turn it on and off with the 🔦 button or L <i>Deathmatch, Zombie</i></div>
+    <div class="pu"><b style="color:#fff1a8">🔦 Flashlight</b>Yours for the rest of the match. Turn it on and off with the 🔦 button or L. Everyone starts with one in Zombie Mode <i>Deathmatch, Zombie</i></div>
     <div class="pu"><b style="color:#8ec5ff">🦺 Kevlar vest · ⛑ Helmet</b>Armor (+50 and +25) that soaks up most of the damage you take <i>Normal, Zombie</i></div>
     <div class="pu"><b style="color:#ffffff">💥 Flashbang · 💨 Smoke</b>Throwables. Flash blinds anyone looking at it, smoke blocks sight for 12s <i>Normal only</i></div>
     <div class="pu"><b style="color:#ffd166">🔫 Ground weapons</b>AK-47, Sniper (hold to scope, release to fire), Bazooka (5 rockets). Swap with your gun <i>Normal, Zombie</i></div>
@@ -1598,7 +1598,7 @@ const PU={
 const PU_KEYS=Object.keys(PU);
 const GEAR=['vest','helmet','flash','smoke'];
 const NORMAL_PU=['bomb','slash','slow','freeze','drone','mega','shield','heal','stealth',...GEAR];
-const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.4,heal:1.7,stealth:.7,nvg:1,shotgun:1,flare:1.3,torch:1.3};
+const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.4,heal:1.7,stealth:.7,nvg:1,shotgun:1,flare:1.3};
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch'].includes(k));
 const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,torch:1.6,shield:.35,slash:.3,slow:.3,freeze:.3,drone:.3,mega:.3,stealth:.4};
 const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:.7,shield:1,meteor:.8,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9};
@@ -2415,7 +2415,7 @@ function buildRoster(roster,myId){
     e.pos.set(sx,HY+0.01,sz);e.yaw=Math.atan2(-(W/2-sx),-(W/2-sz));e.pitch=e===player?0.15:0;e.think=1.2+i*0.2;
     if(e!==player)e.model=makeAvatar(e.color,e.name);
     if(MAPS[mapKey].dark)addSpot(e);
-    if(mode==='zombie')e.flare=3;
+    if(mode==='zombie'){e.torch=true;e.torchOn=true;}
     ents.push(e);if(r.isAI)bots.push(e);
   });
   player.name='YOU';
@@ -2463,7 +2463,7 @@ function startGame(){
   for(let i=1;i<=soloBots;i++)roster.push({id:'b'+i,name:soloBots>1?'AI-'+i:'AI',isAI:true});
   resetGame((Math.random()*1e9)|0,roster,'p0');running=true;showHud();
   SFX.start();startAmb();checkSound();
-  if(mode==='zombie')toast('🧟 SURVIVE 10 MINUTES · YOU HAVE 3 FLARES 🎆','#9dff6a');else toast(soloBots>1?'FREE-FOR-ALL · LAST ONE STANDING WINS':(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
+  if(mode==='zombie')toast('🧟 SURVIVE 10 MINUTES · 🔦 '+(isTouch?'TAP 🔦':'PRESS L')+' TO SWITCH YOUR LIGHT','#9dff6a');else toast(soloBots>1?'FREE-FOR-ALL · LAST ONE STANDING WINS':(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
 }
 function restoreControls(){
   for(const id of ['cross','hint'])$(id).style.display='';$('cd').style.display=mode==='super'?'':'none';

@@ -78,11 +78,11 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 
 ### Zombie Mode
 - 10 minutes on the Zombie Facility map. No zone, no respawns and no zooming. Guns (AK-47, Shotgun, Sniper, Bazooka) lie on the floor and come back every few seconds.
-- Pickups (14 at a time): 🦺 Kevlar vest, ⛑ Helmet, ⚔ Sword, 💚 Heal, 👻 Stealth (zombies lose track of you unless they're right next to you), 🥽 Night vision (15s, and zombies glow), 🔦 Flashlight (kept for the rest of the match, switch it with the 🔦 button or L), plus three that are only in Zombie Mode:
+- Pickups (14 at a time): 🦺 Kevlar vest, ⛑ Helmet, ⚔ Sword, 💚 Heal, 👻 Stealth (zombies lose track of you unless they're right next to you), 🥽 Night vision (15s, and zombies glow), plus three that are only in Zombie Mode:
   - **💥 Shotgun:** fires 8 pellets in a spread. Deadly up close, weak at range.
   - **🧨 Grenades:** +2 frag grenades (carry up to 6) that explode 1.8s after you throw them. Button 🧨, or 3 / T.
   - **🎆 Flares:** +3 flares (carry up to 6) that light the area where they land for 15 seconds. Button 🎆, or 4 / V.
-- Everyone starts with 3 🎆 flares and no flashlight.
+- Everyone starts with a 🔦 flashlight, switched on. Turn it off and on with the 🔦 button or L (handy for hiding in the dark).
 - Zombies hunt the nearest living player and bite at close range. More of them come as the clock runs down, and they get tougher and faster (from about 4 at the start to around 35 near the end, more with more players).
 - Points: **+10** per zombie, **+50** per player you eliminate, **+200** for still standing when the timer reaches 0. The match also ends if everyone is down. Highest score wins; a tie is a draw.
 - The scoreboard shows points (PTS) and zombie kills (🧟), and the clock shows how many zombies are alive.
