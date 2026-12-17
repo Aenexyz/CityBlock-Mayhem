@@ -336,7 +336,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
     <ul class="howto">
       <li><b>Phone</b> Drag to look · left stick to walk · hold the red button to fire · ZOOM button (SuperHuman) zooms where you're facing</li>
       <li><b>Computer</b> Mouse to look · WASD or arrow keys to move · left-click to fire · right-click or E to zoom (SuperHuman) · Space jumps · 1–4 use stored power-ups (SuperHuman)</li>
-      <li><b>Keys</b> R reload · G swap gun · 1 flashbang · 2 smoke · T grenade · V flare · 1–4 stored items (SuperHuman, Zombie) · L flashlight · P pause · M sound</li>
+      <li><b>Keys</b> R reload · G swap gun · 1–4 use an item slot · Q pick a slot for FIRE (⟳) · T grenade · B landmine · V flare · L flashlight · P pause · M sound</li>
       <li><b>Menu</b> ⚙ at the top left, or Esc: pause, sound, power-up info and leave</li>
     </ul>
   </details>
@@ -423,7 +423,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 36</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 37</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2558,11 +2558,14 @@ const PU={
 };
 const PU_KEYS=Object.keys(PU);
 const GEAR=['vest','helmet','flash','smoke'];
-const NORMAL_PU=['bomb','slash','drone','mega','shield','heal','stealth','compass','mine',...GEAR];
+const NORMAL_PU=['bomb','slash','drone','mega','shield','heal','stealth','compass','mine','frag',...GEAR];
+// grenade-type items that sit in a slot as a stack (throw/place straight from the slot)
+const STACKS={zombie:['frag','flare','mine'],normal:['frag','flash','smoke','mine']},STACK_ADD={frag:2,flare:3,mine:3,flash:1,smoke:1},STACK_MAX={flash:3,smoke:3};
+const isStack=k=>(STACKS[mode]||[]).includes(k);
 const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.6,molotov:1.4,mine:1.2,heal:1.7,stealth:.7,nvg:1,shotgun:1,flare:1.3,sticky:1};
 // SuperHuman: no plain sword (Mega slash takes its place)
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash','compass','molotov','mine','homing'].includes(k));
-const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,drone:.3,mega:.3,stealth:.4};
+const DM_W={bomb:3,frag:2,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,drone:.3,mega:.3,stealth:.4};
 const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
 function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')),Wt=zm?ZM_W:dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
@@ -2644,10 +2647,11 @@ function applyPU(e,k,use){
   if(mode!=='super'&&(k==='freeze'||k==='slow'||k==='antigrav'))return; // SuperHuman-only spells // no time freeze or domain expansion in Zombie Mode
   // SuperHuman: what you pick up goes into your 4 slots, to use whenever you like
   // Zombie Mode: grenades and flares each take one item slot, as a stack you throw straight from the slot
-  if(e===player&&!use&&mode==='zombie'&&(k==='frag'||k==='flare'||k==='mine')){
+  // Normal Mode: frag grenades, flashbangs, smoke grenades and mines do the same
+  if(e===player&&!use&&isStack(k)){
     const has=e.inv.includes(k);if(!has&&e.inv.length>=INV_MAX)return;
-    if(!has)e.inv.push(k);e[k]=Math.min(6,(e[k]||0)+(k==='frag'?2:3));SFX.pick();
-    toast(PU[k].icon+' +'+(k==='frag'?2:3)+' '+PU[k].name+' · '+(isTouch?'tap the slot':'press '+(e.inv.indexOf(k)+1)+(k==='frag'?' or T':k==='mine'?' or B':' or V'))+' to '+(k==='mine'?'place':'throw'),'#9fe9ff');return;
+    const add=STACK_ADD[k];if(!has)e.inv.push(k);e[k]=Math.min(STACK_MAX[k]||6,(e[k]||0)+add);SFX.pick();
+    toast(PU[k].icon+' +'+add+' '+PU[k].name+' · '+(isTouch?'tap the slot or pick it with ⟳':'press '+(e.inv.indexOf(k)+1)+(k==='frag'?' or T':k==='mine'?' or B':k==='flare'?' or V':''))+' to '+(k==='mine'?'place':'throw'),'#9fe9ff');return;
   }
   if((mode==='super'||mode==='zombie')&&e===player&&!use&&!(mode==='zombie'&&k==='molotov')){
     if(e.inv.length>=INV_MAX)return;
@@ -2689,7 +2693,7 @@ function applyPU(e,k,use){
   const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 3 at an enemy you can see',shield:'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
-    compass:'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap 🧨 to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
+    compass:'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
   toast(msg,'#7dffb0');SFX.pick();
 }
 // an effect on another fighter: applied directly if you control it, otherwise sent to whoever does
@@ -2802,7 +2806,7 @@ let invFullT=0,invKey=null;
 // While a slot is selected, the FIRE button uses that skill instead of shooting (spells cast straight away)
 let selSlot=-1,selHeld=false;
 function rotateSkill(){
-  if(!running||over||!(mode==='super'||mode==='zombie')||player.mutant||!player.alive)return;
+  if(!running||over||player.mutant||!player.alive)return;
   const n=player.inv.length;if(!n){selSlot=-1;toast('No skills in your slots yet','#ffd0c0');return;}
   selSlot=selSlot+1>=n?-1:selSlot+1;SFX.ui&&SFX.ui();invKey=null;lastWeapon=null;
 }
@@ -2818,10 +2822,9 @@ function useSelected(){
 }
 const SPECIAL_OF={blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',drone:'homing',freeze:'timefreeze',slow:'domain',antigrav:'antigrav'};
 function usePU(i){
-  if(!running||over||paused||(mode!=='super'&&mode!=='zombie')||!player.alive||player.mutant||i>=player.inv.length)return;
+  if(!running||over||paused||!player.alive||player.mutant||i>=player.inv.length)return;
   if(sealed(player)){toast('🔮 SEALED · no skills inside the domain','#d9b8ff');return;}
-  if(mode==='zombie'&&(player.inv[i]==='frag'||player.inv[i]==='flare')){playerThrow(player.inv[i]);return;}
-  if(mode==='zombie'&&player.inv[i]==='mine'){placeMine(player);return;}
+  if(isStack(player.inv[i])){if(player.inv[i]==='mine')placeMine(player);else playerThrow(player.inv[i]);return;}
   const k=player.inv.splice(i,1)[0];applyPU(player,k,true);
 }
 function updatePUs(dt){
@@ -2833,7 +2836,7 @@ function updatePUs(dt){
     pu.g.position.x=pu.pos.x;pu.g.position.z=pu.pos.z;
     for(const e of ents){
       if(!e.alive||!owned(e)||isGiant(e)||e.mutant||e.pos.distanceTo(pu.g.position)>=3.8)continue;
-      if(e===player&&(mode==='super'||mode==='zombie')&&player.inv.length>=INV_MAX&&!(mode==='zombie'&&(pu.type==='molotov'||((pu.type==='frag'||pu.type==='flare'||pu.type==='mine')&&player.inv.includes(pu.type))))){if(!(invFullT>now)){invFullT=now+3;toast('📦 SLOTS FULL · use a power-up to make room','#ffb84d');}continue;}
+      if(e===player&&player.inv.length>=INV_MAX&&(mode==='super'||(mode==='zombie'&&pu.type!=='molotov'&&!(isStack(pu.type)&&player.inv.includes(pu.type)))||(mode==='normal'&&isStack(pu.type)&&!player.inv.includes(pu.type)))){if(!(invFullT>now)){invFullT=now+3;toast('📦 SLOTS FULL · use a power-up to make room','#ffb84d');}continue;}
       if(authority())takePU(pu,e);
       else if(e===player&&!(pu.claimT>now)){pu.claimT=now+1;net.send('claim',{i:pus.indexOf(pu),id:player.id,t:pu.type});}
       break;
@@ -2921,7 +2924,7 @@ const SMOKE_TEX=smokeTex();
 function throwNade(e,kind,dir){
   if(over||now<e.frozenUntil||e[kind]<=0)return;
   e[kind]--;e.revealUntil=now+0.3;
-  if(e===player&&e[kind]<=0&&(kind==='frag'||kind==='flare')){const j=e.inv.indexOf(kind);if(j>=0)e.inv.splice(j,1);}
+  if(e===player&&e[kind]<=0&&(kind==='frag'||kind==='flare'||kind==='flash'||kind==='smoke')){const j=e.inv.indexOf(kind);if(j>=0)e.inv.splice(j,1);}
   const o=eye(e).addScaledVector(dir,1.2);
   const v=dir.clone().multiplyScalar(36);v.y+=7;v.add(e.vel.clone().multiplyScalar(0.5));
   const mesh=new THREE.Mesh(nadeGeo,nadeMat[kind]);mesh.position.copy(o);scene.add(mesh);
@@ -3401,8 +3404,8 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyE'&&!e.repeat&&running&&!over&&mode==='super'&&player.alive)zoomTo(VW()/2,VH()/2);
   if(e.code==='KeyE'&&!e.repeat&&running&&!over&&player.mutant)charge(player,fwd(player.yaw,0));
   if(e.code==='KeyG'&&running&&nearWpn&&!over)requestSwap(nearWpn);
-  if((mode==='super'||mode==='zombie')&&/^Digit[1-4]$/.test(e.code)&&!e.repeat){usePU(+e.code.slice(5)-1);return;}
-  if((mode==='super'||mode==='zombie')&&e.code==='KeyQ'&&!e.repeat){rotateSkill();return;}
+  if(/^Digit[1-4]$/.test(e.code)&&!e.repeat){usePU(+e.code.slice(5)-1);return;}
+  if(e.code==='KeyQ'&&!e.repeat){rotateSkill();return;}
   if(e.code==='KeyB'&&!e.repeat)placeMine(player);
   if(e.code==='Digit1'||e.code==='KeyQ')playerThrow('flash');
   if(e.code==='Digit2')playerThrow('smoke');
@@ -3441,10 +3444,11 @@ function chips(e){
   const a=[],s=t=>isFinite(t)?Math.ceil(t-now)+'s':'∞';
   if(GUNS[e.base]&&e.base!=='gun')a.push('🔫 '+GUNS[e.base].name);
   if(e.base==='bazooka'&&e.ammo!=null)a.push('🚀 '+e.ammo+'/5');
-  if(e.flash>0)a.push('💥×'+e.flash);
-  if(e.mine>0&&mode!=='zombie')a.push('🪤×'+e.mine);
-  if(e.smoke>0)a.push('💨×'+e.smoke);
-  if(e.frag>0)a.push('🧨×'+e.frag);
+  const sl=e===player&&mode==='normal'; // already shown on the item slots
+  if(e.flash>0&&!sl)a.push('💥×'+e.flash);
+  if(e.mine>0&&mode!=='zombie'&&!sl)a.push('🪤×'+e.mine);
+  if(e.smoke>0&&!sl)a.push('💨×'+e.smoke);
+  if(e.frag>0&&!sl)a.push('🧨×'+e.frag);
   if(e.molotov>0)a.push('🍾×'+e.molotov);
   if(e.flare>0)a.push('🎆×'+e.flare);
   if(now<e.blindUntil)a.push('😵 '+s(e.blindUntil));
@@ -3522,7 +3526,7 @@ function inView(o){
   inViewCache.set(o,{t,v});return v;
 }
 function drawMini(){
-  const cv=$('mini'),show=mode==='super'&&running;
+  const cv=$('mini'),show=(mode==='super'||mode==='normal')&&running;
   if(cv.style.display!==(show?'block':'none'))cv.style.display=show?'block':'none';
   if(!show)return;
   const t=performance.now();if(t-miniT<66)return;miniT=t;
@@ -3570,7 +3574,8 @@ function updateHUD(){
   renderScore();
   // grenade buttons
   const nb=(id,n)=>{const b=$(id);b.style.display=mode!=='super'&&isTouch&&n>0&&!over?'flex':'none';const t='×'+n;if(b.lastChild.textContent!==t)b.lastChild.textContent=t;};
-  nb('gFlash',player.flash);nb('gSmoke',player.smoke);nb('gFrag',mode==='zombie'?0:player.frag);nb('gFlare',mode==='zombie'?0:player.flare);nb('gMolo',player.molotov);nb('gMine',mode==='normal'?player.mine:0);
+  const ns=mode==='normal'; // Normal Mode keeps its grenades in the item slots
+  nb('gFlash',ns?0:player.flash);nb('gSmoke',ns?0:player.smoke);nb('gFrag',mode==='zombie'||ns?0:player.frag);nb('gFlare',mode==='zombie'?0:player.flare);nb('gMolo',player.molotov);nb('gMine',0);
   {const tb=$('gTorch'),show=isTouch&&player.torch&&player.alive&&!over;tb.style.display=show?'flex':'none';
    if(show){tb.classList.toggle('off',!player.torchOn);const t=player.torchOn?'ON':'OFF';if(tb.lastChild.textContent!==t)tb.lastChild.textContent=t;}}
   // flashbang whiteout and being inside smoke
@@ -3578,7 +3583,7 @@ function updateHUD(){
   let inSmoke=0;for(const sm of smokes){const d=camera.position.distanceTo(sm.p);if(d<sm.r)inSmoke=Math.max(inSmoke,Math.min(1,(sm.r-d)/4));}
   $('smokev').style.opacity=inSmoke*0.85;
   $('pHp').textContent=Math.ceil(player.hp);
-  if(mode==='super'||(mode==='zombie'&&!player.mutant)){if(selSlot>=player.inv.length)selSlot=-1;const ik=player.inv.join(',')+'|'+player.frag+'|'+player.flare+'|'+player.mine+'|'+selSlot;if(ik!==invKey){invKey=ik;$('inv').innerHTML=[0,1,2,3].map(i=>{const k=player.inv[i];return k?`<div class="slot${i===selSlot?' sel':''}" data-i="${i}" title="${PU[k].name}" style="border-color:${hexCss(PU[k].color)}"><i>${i+1}</i>${puIconHtml(k)}${(k==='frag'||k==='flare'||k==='mine')&&mode==='zombie'?`<em>×${player[k]}</em>`:''}</div>`:`<div class="slot empty"><i>${i+1}</i></div>`;}).join('');}}
+  if(mode==='super'||mode==='normal'||(mode==='zombie'&&!player.mutant)){if(selSlot>=player.inv.length)selSlot=-1;const ik=player.inv.join(',')+'|'+player.frag+'|'+player.flare+'|'+player.mine+'|'+player.flash+'|'+player.smoke+'|'+selSlot;if(ik!==invKey){invKey=ik;$('inv').innerHTML=[0,1,2,3].map(i=>{const k=player.inv[i];return k?`<div class="slot${i===selSlot?' sel':''}" data-i="${i}" title="${PU[k].name}" style="border-color:${hexCss(PU[k].color)}"><i>${i+1}</i>${puIconHtml(k)}${isStack(k)?`<em>×${player[k]}</em>`:''}</div>`:`<div class="slot empty"><i>${i+1}</i></div>`;}).join('');}}
   const pc=chips(player);
   if(pc!==chipCache.p){$('pChips').innerHTML=pc;chipCache.p=pc;}
   // cooldown
@@ -3618,9 +3623,9 @@ function updateHUD(){
   $('slowv').style.opacity=now<player.slowUntil?0.8:0;
   const fr=$('frost');fr.style.opacity=frozen?1:0;if(frozen)fr.textContent='FROZEN '+(player.frozenUntil-now).toFixed(1);
   const sk=selSlot>=0&&player.inv[selSlot]&&!player.mutant?player.inv[selSlot]:null;
-  { const rb2=$('rotBtn'),show=running&&player.alive&&!player.mutant&&(mode==='super'||mode==='zombie');if(rb2.style.display!==(show?'flex':'none'))rb2.style.display=show?'flex':'none';rb2.classList.toggle('on',!!sk);rb2.classList.toggle('zm',mode==='zombie');}
-  if(sk){const key2='skill'+sk+selSlot+(sk==='frag'||sk==='flare'||sk==='mine'?player[sk]:'');if(key2!==lastWeapon){lastWeapon=key2;fb.classList.remove('bomb','slash','special','sniper','giant','gold');fb.classList.add('skill');
-    $('fireIco').innerHTML=artOf(sk)?'<img src="'+artOf(sk)+'" alt="">':PU[sk].icon;const nm=PU[sk].name.replace(/^(Homing |Reverse |Time |Domain )/,m=>m==='Domain '?'':m);$('fireLab').style.fontSize=nm.length>9?'9px':'';$('fireLab').textContent=nm+((sk==='frag'||sk==='flare'||sk==='mine')&&mode==='zombie'?' ×'+player[sk]:'');}}
+  { const rb2=$('rotBtn'),show=running&&player.alive&&!player.mutant;if(rb2.style.display!==(show?'flex':'none'))rb2.style.display=show?'flex':'none';rb2.classList.toggle('on',!!sk);rb2.classList.toggle('zm',mode!=='super');}
+  if(sk){const key2='skill'+sk+selSlot+(isStack(sk)?player[sk]:'');if(key2!==lastWeapon){lastWeapon=key2;fb.classList.remove('bomb','slash','special','sniper','giant','gold');fb.classList.add('skill');
+    $('fireIco').innerHTML=artOf(sk)?'<img src="'+artOf(sk)+'" alt="">':PU[sk].icon;const nm=PU[sk].name.replace(/^(Homing |Reverse |Time |Domain )/,m=>m==='Domain '?'':m);$('fireLab').style.fontSize=nm.length>9?'9px':'';$('fireLab').textContent=nm+(isStack(sk)?' ×'+player[sk]:'');}}
   else if(fb.classList.contains('skill')){fb.classList.remove('skill');$('fireLab').style.fontSize='';}
   if(!sk){const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
   if(wk!==lastWeapon){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
@@ -3748,7 +3753,7 @@ function resetGame(seed,roster,myId){
 function showHud(){
   $('start').classList.add('hidden');$('end').classList.add('hidden');$('online').classList.add('hidden');$('lobby').classList.add('hidden');
   for(const id of ['bars','cross','hint'])$(id).style.display='';$('zone').style.display='block';
-  $('cd').style.display='none';$('inv').style.display=mode==='super'||mode==='zombie'?'flex':'none';invKey=null;
+  $('cd').style.display='none';$('inv').style.display='flex';invKey=null;
   fb.style.display=isTouch?'flex':'none';if(isTouch)joy.style.display='block';
   jb.style.display=isTouch?'flex':'none';$('zoomBtn').style.display=mode==='super'?'flex':'none';$('zoomBtn').classList.toggle('pc',!isTouch);
   $('hintMain').textContent=mode==='super'?'ZOOM button to zoom · Drag to look':'Drag to look · Walk over guns to swap';
@@ -3767,7 +3772,7 @@ function startGame(){
   if(mode==='zombie')toast('🧟 CO-OP: SURVIVE 10 MINUTES TOGETHER · 🔦 '+(isTouch?'TAP 🔦':'PRESS L'),'#9dff6a');else toast(soloBots>1?'FREE-FOR-ALL · '+(rule==='score'?'FIRST TO '+scoreGoal+' ELIMINATIONS WINS':'MOST ELIMINATIONS IN '+timeLimit/60+' MIN WINS'):(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
 }
 function restoreControls(){
-  for(const id of ['cross','hint'])$(id).style.display='';$('cd').style.display='none';$('inv').style.display=mode==='super'||mode==='zombie'?'flex':'none';invKey=null;
+  for(const id of ['cross','hint'])$(id).style.display='';$('cd').style.display='none';$('inv').style.display='flex';invKey=null;
   fb.style.display=isTouch?'flex':'none';if(isTouch)joy.style.display='block';jb.style.display=isTouch?'flex':'none';$('zoomBtn').style.display=mode==='super'?'flex':'none';$('zoomBtn').classList.toggle('pc',!isTouch);
 }
 function showEliminated(){
@@ -3809,7 +3814,7 @@ const MODE_DESC={super:'Press ZOOM to rocket-zoom across the city, and zoom into
   zombie:'Co-op survival: team up for 10 minutes against bigger zombie waves every minute. Anyone killed by a zombie mutates into a hulking zombie that hunts the survivors. Most points wins.'};
 const PU_INFO={
   nocd:()=>'Zoom with no wait for 10s',
-  mine:()=>'+3 landmines (carry up to 6). Drop one at your feet; it arms after 1.5s and blows up when an enemy (or a zombie) steps near it. Only 5 of yours can be out at once. '+(mode==='zombie'?'They sit in an item slot: tap it, or press B':'Place with the 🪤 button or B'),
+  mine:()=>'+3 landmines (carry up to 6). Drop one at your feet; it arms after 1.5s and blows up when an enemy (or a zombie) steps near it. Only 5 of yours can be out at once. '+(mode==='zombie'||mode==='normal'?'They sit in an item slot: tap it, pick it with ⟳, or press B':'Place with the 🪤 button or B'),
   compass:()=>'A compass at the top of your screen points to the nearest player for 15s',
   stealth:()=>'Turn nearly invisible for 10s. Firing briefly gives you away',
   bomb:()=>'Explosives that blow holes in buildings, 12s',
@@ -3831,10 +3836,10 @@ const PU_INFO={
   torch:()=>'Yours for the rest of the match. Switch it with the 🔦 button or L. In Deathmatch and Zombie Mode everyone starts with one',
   vest:()=>'+50 armor that soaks up most of the damage you take',
   helmet:()=>'+25 armor that soaks up most of the damage you take',
-  flash:()=>'Throwable. Blinds anyone looking at it. 💥 button, 1 or Q',
-  smoke:()=>'Throwable. Blocks sight for 12s. 💨 button, 2 or R',
+  flash:()=>'Throwable. Blinds anyone looking at it. '+(mode==='normal'?'Up to 3 stack in one item slot: tap it, or pick it with ⟳ and press FIRE':'💥 button, 1 or Q'),
+  smoke:()=>'Throwable. Blocks sight for 12s. '+(mode==='normal'?'Up to 3 stack in one item slot: tap it, or pick it with ⟳ and press FIRE':'💨 button, 2 or R'),
   shotgun:()=>'8-pellet spread shot, deadly up close',
-  frag:()=>'+2 frag grenades that explode after 1.8s. 🧨 button, 3 or T',
+  frag:()=>'+2 frag grenades that explode after 1.8s. '+(mode==='normal'||mode==='zombie'?'They stack in one item slot: tap it, pick it with ⟳ and press FIRE, or press T':'🧨 button, 3 or T'),
   molotov:()=>'+2 molotovs (carry up to 6). The bottle smashes on whatever it hits and leaves a fire for 8s that burns zombies and mutants (never teammates) and lights up the area. Throw with the 🍾 button or X',
   flare:()=>'+3 flares that light up where they land for 15s. 🎆 button, 4 or V',
   shield:()=>'Blocks all damage for 2s',
@@ -3981,7 +3986,7 @@ function update(dt){
     player.walk.set(-sy*iz+cy*ix,0,-cy*iz-sy*ix);
     if(keys.Space||jumpHeld)jump(player);
     const wantFire=!over&&(shooting||mouseFire||keys.KeyF);
-    if(selSlot>=0&&player.inv.length&&(mode==='super'||mode==='zombie')&&!player.mutant){if(wantFire&&!selHeld){selHeld=true;useSelected();}else if(!wantFire)selHeld=false;scoping=false;}
+    if(selSlot>=0&&player.inv.length&&!player.mutant){if(wantFire&&!selHeld){selHeld=true;useSelected();}else if(!wantFire)selHeld=false;scoping=false;}
     else if(selHeld&&wantFire){scoping=false;} // still holding from using a skill: don't start shooting
     else if(player.weapon==='sniper'&&!player.special){selHeld=false;
       // sniper: hold to scope in, release to take the shot
