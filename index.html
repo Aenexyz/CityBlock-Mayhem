@@ -78,6 +78,12 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 .kf{background:#000b;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:6px;transition:opacity .4s;color:#e8eefc}
 .kf.me{box-shadow:inset 0 0 0 1px #ffd16688}.kf.out{opacity:0}.kf b{font-weight:900}.kf b.you{color:#7dffb0}
 .kf-gun{width:34px;height:15px;display:inline-block;color:#fff}.kf-hs{font-size:12px;margin-left:-3px}
+#streak{top:32%;left:50%;transform:translate(-50%,-50%) scale(.6);font-size:38px;font-weight:900;letter-spacing:.04em;white-space:nowrap;opacity:0;pointer-events:none;color:#ffd166;text-shadow:0 0 18px #ff8a00,0 3px 0 #7a3b00,0 6px 14px #000;z-index:6}
+#streak.on{opacity:1}#streak.go{animation:streakIn 2.6s ease-out forwards}
+#streak.s5{color:#ff9a3c}#streak.s7{color:#ff5a5a;text-shadow:0 0 20px #ff1a1a,0 3px 0 #6a0000,0 6px 14px #000}#streak.s9{color:#d6a2ff;text-shadow:0 0 22px #a13cff,0 3px 0 #3a0a6a,0 6px 14px #000}#streak.s10{color:#fff6c8;font-size:44px;text-shadow:0 0 26px #ffd166,0 0 46px #ff8a00,0 3px 0 #7a3b00,0 6px 14px #000}
+@keyframes streakIn{0%{transform:translate(-50%,-50%) scale(1.8);opacity:0}12%{transform:translate(-50%,-50%) scale(.95);opacity:1}20%{transform:translate(-50%,-50%) scale(1.05)}80%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(1.1);opacity:0}}
+.kf.ks{color:#ffd166}
+html.w820 #streak{font-size:28px}html.w820 #streak.s10{font-size:32px}
 #toast{top:calc(64px + var(--st));left:50%;transform:translateX(-50%);font-weight:900;font-size:17px;text-shadow:0 2px 6px #000;white-space:nowrap;opacity:0;transition:opacity .3s}
 #edge{left:0;top:0;display:none;text-align:center;font-size:11px;font-weight:900;text-shadow:0 1px 3px #000;width:60px;margin:-20px 0 0 -30px}
 #edge .arr{width:0;height:0;margin:0 auto 2px;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:20px solid #ff3355;filter:drop-shadow(0 0 3px #000)}
@@ -199,6 +205,7 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 <div id="cd" class="hud ready" style="display:none"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="22" fill="#0008" stroke="#ffffff33" stroke-width="5"/><circle id="cdArc" cx="27" cy="27" r="22" fill="none" stroke="#5dffb0" stroke-width="5" stroke-linecap="round" stroke-dasharray="138.2" stroke-dashoffset="0" transform="rotate(-90 27 27)"/><text x="27" y="32" text-anchor="middle" font-size="16" fill="#fff" font-weight="900">⇢</text></svg><div id="cdTxt">READY</div><div id="cdLab">ZOOM</div></div>
 <div id="toast" class="hud"></div>
 <div id="kfeed" class="hud"></div>
+<div id="streak" class="hud"></div>
 <div id="edge" class="hud"><div class="arr"></div><span id="edgeTxt">AI</span></div>
 <div id="hint" class="hud" style="display:none"><span id="hintMain">ZOOM button to zoom · Drag to look</span><br><span id="hintPc">WASD walk · Hold Space/F to fire · E zooms at crosshair</span></div>
 <div id="jump" class="btn2">JUMP</div>
@@ -428,7 +435,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 40</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 41</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1329,7 +1336,7 @@ function setMuted(m){muted=m;try{localStorage.setItem('cbm_mute',m?'1':'0');}cat
 // ================= ENTITIES =================
 function makeEnt(isAI){return{isAI,id:'e'+(entSeq++),name:'AI',color:0xff2d55,local:false,alive:true,kills:0,place:0,model:null,burnUntil:0,burnSrc:null,net:null,pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,hp:100,dashT:0,dashDir:new THREE.Vector3(),cdReady:0,noCdUntil:0,weapon:'gun',weaponUntil:0,slowUntil:0,frozenUntil:0,onGround:false,fireReady:0,lastHit:-9,think:0,los:false,losT:0,seenT:0,
   torch:false,torchOn:false,nvgUntil:0,spot:null,lens:null,pts:0,zk:0,
-  special:null,specialN:0,inv:[],giantPending:0,deaths:0,mutant:false,chargeReady:0,chargeT:0,chargeDir:null,chargeHit:null,mag:0,magW:null,reloadUntil:0,reloadT0:0,reloadW:null,reloadSnd:0,compassUntil:0,awaitDead:false,respawnAt:0,giantUntil:0,wallRun:false,wallDir:new THREE.Vector3(),shieldUntil:0,droneUntil:0,droneFire:0,stunUntil:0,meteor:null,walk:new THREE.Vector3(),walkUntil:0,
+  special:null,specialN:0,inv:[],giantPending:0,deaths:0,streak:0,mutant:false,chargeReady:0,chargeT:0,chargeDir:null,chargeHit:null,mag:0,magW:null,reloadUntil:0,reloadT0:0,reloadW:null,reloadSnd:0,compassUntil:0,awaitDead:false,respawnAt:0,giantUntil:0,wallRun:false,wallDir:new THREE.Vector3(),shieldUntil:0,droneUntil:0,droneFire:0,stunUntil:0,meteor:null,walk:new THREE.Vector3(),walkUntil:0,
   base:'gun',stealthUntil:0,revealUntil:0,lastSeen:null,path:null,pi:0,navT:0,strafeDir:1,strafeUntil:0,stuckT:0,stuckPos:new THREE.Vector3(),goalKey:'',
   vest:0,helm:0,flash:0,smoke:0,frag:0,flare:0,molotov:0,mine:0,blindUntil:0,ammo:null,nadeT:0};}
 const hidden=e=>now<e.stealthUntil&&now>=e.revealUntil;
@@ -1480,6 +1487,7 @@ function killEnt(e,src){
   e.alive=false;e.hp=0;e.dashT=0;e.giantUntil=0;e.deaths=(e.deaths||0)+1;
   if(respawning()&&owned(e))e.respawnAt=now+RESPAWN;
   if(src&&src!==e){src.kills++;if(rule==='zombie')src.pts=(src.pts||0)+MUT_PTS;}
+  bumpStreak(e,src);
   if(rule==='zombie'&&e.mutant&&e.model)e.model.g.visible=false;
   feed(e,src,e.lastHow);
   if(net&&owned(e))net.send('dead',{id:e.id,by:src?src.id:null,h:e.lastHow||undefined});
@@ -1833,6 +1841,19 @@ function howIcon(how){
   if(!how)return '💀';const hs=how.startsWith('hs:'),k=hs?how.slice(3):how;
   const g=GUN_SVG[k]?'<svg class="kf-gun" viewBox="0 0 36 16" fill="currentColor">'+GUN_SVG[k]+'</svg>':(HOW_ICON[k]||'💥');
   return g+(hs?'<span class="kf-hs" title="Headshot">🎯</span>':'');
+}
+// kill streaks: kills in a row without dying
+const STREAKS={3:'THREE IN A ROW!',5:'ON A RAMPAGE!',7:'HEPTAKILL!',9:'UNSTOPPABLE!',10:'SHARP SHOOTER GOD!'};
+function bumpStreak(e,src){
+  e.streak=0;if(!src||src===e)return;
+  src.streak=(src.streak||0)+1;const t=STREAKS[src.streak];if(!t)return;
+  if(src===player){
+    const el=$('streak');el.textContent=t;el.className='hud on s'+src.streak;void el.offsetWidth;el.classList.add('go');
+    clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on','go'),2600);
+    const base=src.streak>=9?660:src.streak>=7?587:src.streak>=5?523:440;
+    [0,4,7,12].forEach((n,i)=>tone(base*Math.pow(2,n/12),base*Math.pow(2,n/12),.16,'square',.09,{dry:1,delay:i*.09}));
+  }else setTimeout(()=>{const row=document.createElement('div');row.className='kf ks';row.innerHTML='<b></b> '+t.toLowerCase().replace(/^./,c=>c.toUpperCase());row.querySelector('b').textContent=src.name;
+    const box=$('kfeed');box.prepend(row);while(box.children.length>4)box.lastChild.remove();setTimeout(()=>{row.classList.add('out');setTimeout(()=>row.remove(),400);},4500);},50);
 }
 function feed(e,src,how){
   if(e===player)SFX.death();else if(src===player)SFX.kill();
@@ -3845,7 +3866,7 @@ function endGame(win,winner,draw){
     $('end').classList.remove('hidden');fb.style.display='none';joy.style.display='none';jb.style.display='none';$('zoomBtn').style.display='none';$('inv').style.display='none';sb.style.display='none';$('gFlash').style.display='none';$('gSmoke').style.display='none';$('gFrag').style.display='none';$('gFlare').style.display='none';$('gMolo').style.display='none';$('gMine').style.display='none';$('gTorch').style.display='none';$('flashv').style.opacity=0;$('smokev').style.opacity=0;$('elim').style.display='none';
   },900);
 }
-function hideHud(){stopAmb();$('kfeed').innerHTML='';for(const id of ['bars','cross','cd','inv','hint','zone','edge','elim','compass','reloadBtn','reloadBar'])$(id).style.display='none';zoneMesh.visible=false;}
+function hideHud(){stopAmb();$('kfeed').innerHTML='';$('streak').className='hud';for(const id of ['bars','cross','cd','inv','hint','zone','edge','elim','compass','reloadBtn','reloadBar'])$(id).style.display='none';zoneMesh.visible=false;}
 // ================= MODE INFO / GEAR MENU =================
 const MODE_NAME={super:'SuperHuman',normal:'Normal',zombie:'Zombie'};
 const MODE_DESC={super:'Press ZOOM to rocket-zoom across the city, and zoom into a building to run up its side. Power-ups float in the air and on the streets.',
@@ -4446,7 +4467,7 @@ function onNetEvent(d){
     case 'lchain':if(src)lightningChain(src,true,(d.p||[]).map(a=>new THREE.Vector3(...a)));break;
     case 'hit':{const t=entById(d.to);if(t&&owned(t)){curHow=d.h||null;damage(t,d.a,entById(d.s));curHow=null;}break;}
     case 'fx':{const t=entById(d.to);if(t&&owned(t))affect(t,d.k,entById(d.s));break;}
-    case 'dead':{const e=entById(d.id);if(e&&(e.alive||e.awaitDead)){e.awaitDead=false;e.alive=false;e.hp=0;const k=d.by?entById(d.by):null;if(k&&k!==e){k.kills++;if(rule==='zombie')k.pts=(k.pts||0)+MUT_PTS;}feed(e,k,d.h);burst(eye(e),0xff3355,30);checkEnd();}break;}
+    case 'dead':{const e=entById(d.id);if(e&&(e.alive||e.awaitDead)){e.awaitDead=false;e.alive=false;e.hp=0;const k=d.by?entById(d.by):null;if(k&&k!==e){k.kills++;if(rule==='zombie')k.pts=(k.pts||0)+MUT_PTS;}bumpStreak(e,k);feed(e,k,d.h);burst(eye(e),0xff3355,30);checkEnd();}break;}
     case 'end':{for(const id of d.zb||[]){const e=entById(id);if(e)e.pts=(e.pts||0)+200;}const w=d.w?entById(d.w):null;endGame(w===player,w,!!d.draw);break;}
     case 'claim':if(net.isHost){const pu=pus[d.i],e=entById(d.id);if(pu&&e&&pu.active&&pu.type===d.t&&!isGiant(e))takePU(pu,e);}break;
     case 'grant':if(d.to===player.id)applyPU(player,d.k);else{const e=entById(d.to);if(e&&owned(e))applyPU(e,d.k);}break;

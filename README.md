@@ -133,6 +133,20 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 
 Every elimination shows a line under the top banner: **KILLER [weapon] killed VICTIM**, with a small gun silhouette (pistol, AK-47, sniper, shotgun, gatling, bazooka) or an icon for grenades 🧨, landmines 🪤, molotovs 🍾, explosions 💥 and the SuperHuman powers. A 🎯 after the weapon marks a headshot. Your own kills and deaths are outlined. The last 4 show, and each fades after a few seconds.
 
+## Kill streaks
+
+Kill fighters without dying in between and a banner pops up in the middle of your screen with a fanfare:
+
+| In a row | Banner |
+|---|---|
+| 3 | THREE IN A ROW! |
+| 5 | ON A RAMPAGE! |
+| 7 | HEPTAKILL! |
+| 9 | UNSTOPPABLE! |
+| 10 | SHARP SHOOTER GOD! |
+
+Dying resets your streak to 0. When someone else hits one, it shows in the kill feed instead ("AI-2 On a rampage!").
+
 ## Sound
 
 All sound effects are synthesized in the browser, with no audio files:
