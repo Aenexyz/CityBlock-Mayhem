@@ -85,7 +85,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ### Normal Mode
 - No zooming. You walk and jump.
 - Power-ups lie on the streets. Lightning, Black hole, No cooldown and Meteor shower are left out.
-- **Item slots:** 🧨 frag grenades, 💥 flashbangs, 💨 smoke grenades and 🪤 landmines go into the 4 slots at the bottom as stacks (×2, ×3…). Tap a slot or press 1–4 to throw one, or tap the gold ⟳ button (Q) to pick a slot: FIRE then throws that grenade until the stack runs out. 🦺 Kevlar vests and ⛑ helmets go straight onto you as armor.
+- **Item slots:** 🧨 frag grenades, 💥 flashbangs, 💨 smoke grenades, 🪤 landmines and 🍾 molotovs (a fire that burns anyone in it but you for 8s) go into the 4 slots at the bottom as stacks (×2, ×3…). Tap a slot or press 1–4 to throw one, or tap the gold ⟳ button (Q) to pick a slot: FIRE then throws that grenade until the stack runs out. 🦺 Kevlar vests and ⛑ helmets go straight onto you as armor.
 - **Minimap:** the round map under your health bar (same as SuperHuman) shows where you are and any enemy you can currently see.
 - **🪤 Landmines** (Normal Mode, Deathmatch and Zombie Mode pickup): +3 mines (carry up to 6). Drop one at your feet with B or from its item slot. It arms after 1.5 seconds and explodes when an enemy, a mutant or a zombie steps near it; never on you or your teammates. Only 5 of your mines can be out at once.
 - **🧭 Compass** (Normal Mode and Deathmatch pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. 
