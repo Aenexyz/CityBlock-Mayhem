@@ -126,8 +126,8 @@ html.w820 #zone{top:auto;bottom:calc(60px + var(--sb));font-size:12px}
 #gSmoke{bottom:calc(98px + var(--sb));background:radial-gradient(circle at 40% 35%,#c3c9cf,#5d666f)}
 #jump{right:calc(132px + var(--sr));bottom:calc(30px + var(--sb));width:68px;height:68px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#7fd3ff,#1d6fa5);font-size:12px;letter-spacing:.08em}
 #jump.on{transform:scale(.92)}
-#zoomBtn{right:calc(36px + var(--sr));bottom:calc(150px + var(--sb));width:68px;height:68px;font-size:12px;border-radius:50%;flex-direction:column;background:radial-gradient(circle at 40% 35%,#7dfff0,#0f8f86);line-height:1;gap:2px}
-#zoomBtn b{font-size:26px}#zoomBtn span{font-size:11px;letter-spacing:.1em}
+#zoomBtn{right:calc(40px + var(--sr));bottom:calc(176px + var(--sb));width:54px;height:54px;font-size:10px;border-radius:50%;flex-direction:column;background:radial-gradient(circle at 40% 35%,#7dfff0,#0f8f86);line-height:1;gap:2px}
+#zoomBtn b{font-size:21px}#zoomBtn span{font-size:9px;letter-spacing:.1em}
 #zoomBtn.cool{background:radial-gradient(circle at 40% 35%,#6b7280,#2b2e34);border-color:#ffffffaa}
 #zoomBtn.on{transform:scale(.92)}
 #endSub .rank{margin:14px auto 0;max-width:420px;display:flex;flex-direction:column;gap:6px;text-align:left}
@@ -374,6 +374,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 30 · ⟳ skill button</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
