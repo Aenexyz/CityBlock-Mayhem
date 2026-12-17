@@ -375,7 +375,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 32 · Colosseum</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 33</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2478,7 +2478,7 @@ const puIconHtml=(k,cls)=>{const a=artOf(k);return a?`<img class="${cls||'pui'}"
 // what's waiting on the fire button -> which power-up's art to show there
 const SPECIAL_ART={blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',homing:'drone',timefreeze:'freeze',domain:'slow',antigrav:'antigrav',bomb:'bomb',poison:'poison',magma:'magma'};
 function getIcon(k){const a=artOf(k);if(a){if(!artTex[k]){artTex[k]=texLoader.load(a);}return artTex[k];}if(iconTex[k])return iconTex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(PU[k].icon,64,70);return iconTex[k]=new THREE.CanvasTexture(c);}
-const octGeo=new THREE.OctahedronGeometry(1.5,0),icoGeo=new THREE.IcosahedronGeometry(2.3,0);
+const octGeo=new THREE.OctahedronGeometry(1.5,0),icoGeo=new THREE.IcosahedronGeometry(2.3,0),puGeo=new THREE.IcosahedronGeometry(2.6,0);
 const pus=[];
 function freeSpot(p){for(const [a,b,c] of [[0,0,0],[3,0,0],[-3,0,0],[0,3,0],[0,-3,0],[0,0,3],[0,0,-3]])if(solidAt(p.x+a,p.y+b,p.z+c))return false;return true;}
 // SuperHuman: power-ups sit one per square of a checkerboard over the map. Each time one is
@@ -2529,14 +2529,15 @@ function setPUType(pu,k){
   pu.type=k;const col=PU[k].color;
   pu.core.material.color.set(col);pu.core.material.emissive.set(col).multiplyScalar(.55);
   pu.shell.material.color.set(col);pu.glow.material.color.set(col);
-  pu.icon.material.map=getIcon(k);pu.icon.material.needsUpdate=true;const big=!!artOf(k);pu.icon.scale.set(big?3.6:2.6,big?3.6:2.6,1);pu.icon.position.y=big?3.6:3.3;
+  pu.icon.material.map=getIcon(k);pu.icon.material.needsUpdate=true;const big=!!artOf(k);pu.icon.scale.set(big?3.1:2.5,big?3.1:2.5,1);
 }
 function makePU(road){
   const g=new THREE.Group();
-  const core=new THREE.Mesh(octGeo,new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x000000}));
-  const shell=new THREE.Mesh(icoGeo,new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.6}));
-  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.85}));glow.scale.set(9,9,1);
-  const icon=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false}));icon.scale.set(2.6,2.6,1);icon.position.y=3.3;
+  // a see-through faceted crystal with its icon floating inside
+  const core=new THREE.Mesh(puGeo,new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x000000,transparent:true,opacity:.26,flatShading:true,depthWrite:false,side:THREE.DoubleSide}));
+  const shell=new THREE.Mesh(puGeo,new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.75,depthWrite:false}));
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.5}));glow.scale.set(8,8,1);
+  const icon=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false}));icon.scale.set(2.5,2.5,1);icon.renderOrder=3;core.renderOrder=1;shell.renderOrder=2;
   g.add(core,shell,glow,icon);scene.add(g);
   const pu={g,core,shell,glow,icon,road:!!road,pos:new THREE.Vector3(),active:false,respawn:0,type:'nocd',ph:Math.random()*6};
   placePU(pu);return pu;
@@ -2731,7 +2732,7 @@ function updatePUs(dt){
     if(pu.disabled)continue;
     if(!pu.active){if(authority()&&now>=pu.respawn){placePU(pu);worldDirty=true;}continue;}
     pu.ph+=dt;pu.g.position.y=pu.pos.y+Math.sin(pu.ph*2)*0.5;
-    pu.core.rotation.y+=dt*2;pu.shell.rotation.y-=dt*0.8;pu.shell.rotation.x+=dt*0.5;
+    pu.core.rotation.y+=dt*0.9;pu.core.rotation.x=Math.sin(pu.ph*0.7)*0.35;pu.shell.rotation.copy(pu.core.rotation);
     pu.g.position.x=pu.pos.x;pu.g.position.z=pu.pos.z;
     for(const e of ents){
       if(!e.alive||!owned(e)||isGiant(e)||e.mutant||e.pos.distanceTo(pu.g.position)>=3.8)continue;
