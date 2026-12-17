@@ -58,6 +58,8 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ## Modes
 
 ### SuperHuman Mode
+- Casting a big spell (Black hole, Energy ball, Laser beam, Meteor shower, Firestorm, Supernova, Lightning) flashes a glowing runed magic circle in front of the caster, about twice their size, coloured to match the spell.
+- Before you become the Giant Samurai, a bright pillar of light comes down on you for about a second (you're shielded meanwhile), then you transform.
 - Tap anywhere (or the ZOOM button) to zoom in that direction. Zooming has a 7 second cooldown, shown by the ring around the ZOOM button that fills back up. You can also walk and jump.
 - Power-ups you pick up are stored in 4 slots at the bottom of the screen. Use one whenever you like by tapping its slot (or pressing 1–4). When all 4 slots are full you can't pick up more until you use one.
 - Zoom into a building and you run up its side, then hop onto the roof when you reach the top. If the zoom runs out before then, you drop.
@@ -67,6 +69,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ### Normal Mode
 - No zooming. You walk and jump.
 - Power-ups lie on the streets. Lightning, Black hole, No cooldown and Meteor shower are left out.
+- **🪤 Landmines** (Normal Mode, Deathmatch and Zombie Mode pickup): +3 mines (carry up to 6). Drop one at your feet with the 🪤 button or B (in Zombie Mode they sit in an item slot like grenades). It arms after 1.5 seconds and explodes when an enemy, a mutant or a zombie steps near it; never on you or your teammates. Only 5 of your mines can be out at once.
 - **🧭 Compass** (Normal Mode and Deathmatch pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. There's no other arrow pointing at enemies in Normal Mode.
 - In Deathmatch everyone starts with a 🔦 flashlight.
 - Player names aren't shown over fighters in any mode.
@@ -136,7 +139,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | ☄ Meteor shower | Your next attack marks the spot at your crosshair, and 20 meteors rain down on it for 5s (SuperHuman only) |
 | 🌪 Firestorm | Your next attack casts a wide fire blast at your crosshair; the flames are then sucked into a fire tornado that lifts, pulls in and burns enemies for 4s (SuperHuman only) |
 | 🍯 Sticky bombs | Your next 3 attacks throw sticky bombs that cling to whoever or whatever they hit and explode 5s later (SuperHuman only) |
-| 🌩 Lightning | 4 bolts strike in a row in front of you, one block apart. Each blasts a small crater, hurts and slams anyone near it, and stops them zooming for 5s (SuperHuman only) |
+| 🌩 Lightning | Up to 10 bolts march out in front of you, 20m apart, reaching 200m. Each blasts a small crater, hurts and slams anyone near it, and stops them zooming for 5s (SuperHuman only) |
 | 🛡 Shield | Blocks all damage for 2s |
 | 💚 Heal | Restores 35 HP |
 | 🐌 Slow | Slows every enemy for 5s |
@@ -159,6 +162,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | Flashlight on/off (Deathmatch, Zombie Mode, where everyone starts with one) | 🔦 button | L |
 | Mutant charge (Zombie Mode) | CHARGE button | E or right-click |
 | Throw a molotov (Zombie Mode) | 🍾 button | X |
+| Place a landmine (Normal, Zombie Mode) | 🪤 button (Zombie: its item slot) | B |
 | Reload (Normal, Zombie Mode) | ⟳ button | R |
 | Throw a grenade / flare (Zombie Mode) | 🧨 / 🎆 buttons | 3 or T / 4 or V |
 | Menu (pause, sound, power-up info, leave) | ⚙ button, top left | Esc (also frees the cursor) |
