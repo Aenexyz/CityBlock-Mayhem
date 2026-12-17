@@ -318,7 +318,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   </section>
   <section class="st-card">
     <h2>Match</h2>
-    <div class="srow" id="mapRow"><span class="rl">Map</span><div class="diff" id="maps"><button data-k="city" class="sel">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button></div></div>
+    <div class="srow" id="mapRow"><span class="rl">Map</span><div class="diff" id="maps"><button data-k="city" class="sel">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button><button data-k="col">Colosseum</button></div></div>
     <p id="mapDesc" class="desc"></p>
     <div class="srow" id="rulesRow"><span class="rl">Rules</span><div class="diff" id="rules"><button data-r="zone" class="sel">Shrinking zone</button><button data-r="time">Time limit</button><button data-t="180" class="off">3 min</button><button data-t="300" class="off sel">5 min</button><button data-t="600" class="off">10 min</button></div></div>
     <p id="ruleDesc" class="desc"></p>
@@ -352,7 +352,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <p class="olst" id="lobInfo"></p>
   <div id="lobList" class="loblist"></div>
   <div id="hostCtl">
-    <div class="diff" id="lobMap"><button data-k="city">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button></div>
+    <div class="diff" id="lobMap"><button data-k="city">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button><button data-k="col">Colosseum</button></div>
     <div class="diff" id="lobMode"><button data-m="super">SuperHuman</button><button data-m="normal">Normal</button><button data-m="zombie">Zombie</button></div>
     <div class="diff" id="lobBots"><span class="lbl">AI bots</span><button data-n="0">0</button><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div>
     <div class="diff" id="lobRule"><button data-r="zone">Shrinking zone</button><button data-r="time">Time limit</button><button data-t="180">3 min</button><button data-t="300">5 min</button><button data-t="600">10 min</button></div>
@@ -375,7 +375,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 31</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 32 · Colosseum</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -491,6 +491,7 @@ function floorTex(dark){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(40,40);t.anisotropy=4;return t;
 }
 const tunnelFloorTex=floorTex(false),dmFloorTex=floorTex(true);
+let colGroundTex=null;
 {
   // subdivided so lamps light the floor in the dark Deathmatch map
   groundMesh=new THREE.Mesh(new THREE.PlaneGeometry(W,W,80,80),new THREE.MeshLambertMaterial({map:cityGroundTex}));
@@ -550,8 +551,24 @@ const MAPS={
   city:{name:'City',ceil:W,dash:30,jump:17},
   tunnels:{name:'Tunnels',ceil:30,dash:15,jump:12},   // half the zoom distance and jump height; walls reach the 30m ceiling
   dm:{name:'Deathmatch',ceil:25,dash:30,jump:15,dark:true,normalOnly:true},
-  zm:{name:'Zombie Facility',ceil:30,dash:0,jump:15,dark:true,zombieOnly:true}
+  zm:{name:'Zombie Facility',ceil:30,dash:0,jump:15,dark:true,zombieOnly:true},
+  col:{name:'Colosseum',ceil:W,dash:30,jump:17,superOnly:true}   // SuperHuman only: open hexagon ringed by Greek columns
 };
+// Colosseum: a regular hexagon 200m across (corner to corner) in the middle of the world.
+// The columns stand on its edges; an invisible fence just inside them keeps everyone in the ring.
+const COL_C=W/2,COL_RV=100,COL_AP=COL_RV*Math.cos(Math.PI/6),COL_IN=COL_AP-5;
+const COL_N=[0,1,2,3,4,5].map(k=>{const a=Math.PI/6+k*Math.PI/3;return [Math.cos(a),Math.sin(a)];});
+function colD(x,z){const dx=x-COL_C,dz=z-COL_C;let m=-1e9;for(const [nx,nz] of COL_N){const d=dx*nx+dz*nz;if(d>m)m=d;}return m;}
+// push an entity back inside the ring; returns true if it was outside
+function colFence(e,r){
+  if(mapKey!=='col')return false;let hit=false;
+  for(let it=0;it<2;it++)for(const [nx,nz] of COL_N){
+    const d=(e.pos.x-COL_C)*nx+(e.pos.z-COL_C)*nz-(COL_IN-r);
+    if(d>0){hit=true;e.pos.x-=nx*d;e.pos.z-=nz*d;const v=e.vel.x*nx+e.vel.z*nz;if(v>0){e.vel.x-=nx*v;e.vel.z-=nz*v;}
+      if(e.dashT>0){const dv=e.dashDir.x*nx+e.dashDir.z*nz;if(dv>0){e.dashDir.x-=nx*dv;e.dashDir.z-=nz*dv;if(e.dashDir.length()<0.35)e.dashT=0;else e.dashDir.normalize();}}}
+  }
+  return hit;
+}
 const mapCfg=()=>MAPS[mapKey];
 let CEIL=W,mapSpawns=null,reach=null;
 const hardIds=new Set(); // walls that can't be destroyed
@@ -688,9 +705,52 @@ function genZM(seed){
     const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:col,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:dim?.3:.8}));gl.scale.set(9,9,1);gl.position.set(px,py,pz);mapDecor.add(gl);
   }
 }
+function genCol(seed){
+  const R=mulberry(seed);if(!colGroundTex)colGroundTex=colSandTex(false);
+  // spawns: six around the ring and two near the middle
+  mapSpawns=[];
+  for(let k=0;k<6;k++){const a=k*Math.PI/3+Math.PI/6;mapSpawns.push([COL_C+Math.cos(a)*62,COL_C+Math.sin(a)*62]);}
+  mapSpawns.push([COL_C-14,COL_C+8],[COL_C+14,COL_C-8]);
+  mapSpawns.sort(()=>R()-.5);
+  // columns: marble shaft with flutes, a square base and a capital, every 10m along each edge
+  const fl=document.createElement('canvas');fl.width=128;fl.height=16;{const g=fl.getContext('2d');g.fillStyle='#f1ece1';g.fillRect(0,0,128,16);for(let i=0;i<16;i++){const gr=g.createLinearGradient(i*8,0,i*8+8,0);gr.addColorStop(0,'#c9c1b1');gr.addColorStop(.5,'#fbf8f0');gr.addColorStop(1,'#c9c1b1');g.fillStyle=gr;g.fillRect(i*8,0,8,16);}}
+  const flTex=new THREE.CanvasTexture(fl);flTex.wrapS=THREE.RepeatWrapping;
+  const marble=new THREE.MeshLambertMaterial({color:0xf3eee3}),shaftM=new THREE.MeshLambertMaterial({map:flTex});
+  const H=26,pts=[];
+  for(let k=0;k<6;k++){const a0=k*Math.PI/3,a1=a0+Math.PI/3;
+    const x0=COL_C+Math.cos(a0)*COL_RV,z0=COL_C+Math.sin(a0)*COL_RV,x1=COL_C+Math.cos(a1)*COL_RV,z1=COL_C+Math.sin(a1)*COL_RV;
+    for(let i=0;i<10;i++){const t=i/10;pts.push([x0+(x1-x0)*t,z0+(z1-z0)*t]);}
+    // architrave and frieze joining the column tops along this edge
+    const mx=(x0+x1)/2,mz=(z0+z1)/2,len=Math.hypot(x1-x0,z1-z0)+6,ang=-Math.atan2(z1-z0,x1-x0);
+    const ar=new THREE.Mesh(new THREE.BoxGeometry(len,2.2,6.2),marble);ar.position.set(mx,H+3.1,mz);ar.rotation.y=ang;mapDecor.add(ar);
+    const fr=new THREE.Mesh(new THREE.BoxGeometry(len,1.6,5.2),new THREE.MeshLambertMaterial({color:0xd8cfbd}));fr.position.set(mx,H+5,mz);fr.rotation.y=ang;mapDecor.add(fr);
+    const co=new THREE.Mesh(new THREE.BoxGeometry(len+1,0.9,7.2),marble);co.position.set(mx,H+6.2,mz);co.rotation.y=ang;mapDecor.add(co);
+  }
+  const n=pts.length,mtx=new THREE.Matrix4();
+  const parts=[[new THREE.CylinderGeometry(1.9,2.3,H-3,16,1),shaftM,(H-3)/2+1.2],
+    [new THREE.BoxGeometry(5.6,1.2,5.6),marble,0.6],[new THREE.CylinderGeometry(2.6,2.6,0.8,16),marble,1.6],
+    [new THREE.CylinderGeometry(2.9,1.9,1.4,16),marble,H-1.1],[new THREE.BoxGeometry(6,1,6),marble,H+0.5]];
+  for(const [geo,mat,y] of parts){const im=new THREE.InstancedMesh(geo,mat,n);pts.forEach(([x,z],i)=>{mtx.makeTranslation(x,y,z);im.setMatrixAt(i,mtx);});mapDecor.add(im);}
+  // stepped stands outside the columns
+  const stone=[0xcbbf9f,0xbfb391,0xb3a684,0xa89a78];
+  for(let tier=0;tier<4;tier++){const rv=COL_RV+14+tier*9,h=4+tier*5,mat=new THREE.MeshLambertMaterial({color:stone[tier]});
+    for(let k=0;k<6;k++){const a0=k*Math.PI/3,a1=a0+Math.PI/3,x0=COL_C+Math.cos(a0)*rv,z0=COL_C+Math.sin(a0)*rv,x1=COL_C+Math.cos(a1)*rv,z1=COL_C+Math.sin(a1)*rv;
+      const b=new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(x1-x0,z1-z0)+9,h,9),mat);b.position.set((x0+x1)/2,h/2,(z0+z1)/2);b.rotation.y=-Math.atan2(z1-z0,x1-x0);mapDecor.add(b);}}
+  // the sand floor inside the ring: a slightly lighter hexagon
+  const hs=new THREE.Shape();for(let k=0;k<6;k++){const a=k*Math.PI/3;const x=Math.cos(a)*COL_RV,y=Math.sin(a)*COL_RV;k?hs.lineTo(x,y):hs.moveTo(x,y);}
+  const sandIn=new THREE.Mesh(new THREE.ShapeGeometry(hs),new THREE.MeshLambertMaterial({map:colSandTex(true)}));sandIn.rotation.x=-Math.PI/2;sandIn.position.set(COL_C,0.04,COL_C);mapDecor.add(sandIn);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(18,19.2,6,1,Math.PI/6*0),new THREE.MeshBasicMaterial({color:0x9c7a4a,transparent:true,opacity:.5}));ring.rotation.x=-Math.PI/2;ring.position.set(COL_C,0.06,COL_C);mapDecor.add(ring);
+}
+function colSandTex(inner){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle=inner?'#d6bb84':'#c2a774';g.fillRect(0,0,256,256);
+  for(let i=0;i<2500;i++){const v=Math.random();g.fillStyle=v<.5?`rgba(120,90,50,${Math.random()*0.12})`:`rgba(255,250,235,${Math.random()*0.18})`;g.fillRect(Math.random()*256,Math.random()*256,2,2);}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(inner?0.06:40,inner?0.06:40);t.anisotropy=4;return t;
+}
 // floor cells you can actually walk to from the first spawn (used to place items on Tunnels and Deathmatch)
 function computeReach(){
   if(mapKey==='city'){reach=null;return;}
+  if(mapKey==='col'){reach=new Uint8Array(NX*NZ);for(let z=0;z<NZ;z++)for(let x=0;x<NX;x++)if(colD((x+.5)*S,(z+.5)*S)<COL_IN-8)reach[x+NX*z]=1;return;}
   reach=new Uint8Array(NX*NZ);const sp=mapSpawns[0],s0=Math.floor(sp[0]/S)+NX*Math.floor(sp[1]/S),q=[s0];reach[s0]=1;
   for(let h=0;h<q.length;h++){const c=q[h],x=c%NX,z=(c/NX)|0;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Z=z+b;if(X<0||Z<0||X>=NX||Z>=NZ)continue;const n=X+NX*Z;if(reach[n]||solid[I(X,0,Z)])continue;reach[n]=1;q.push(n);}}
 }
@@ -710,7 +770,7 @@ function genMap(seed){
   if(mapKey==='city'){genCity(seed);hardIds.clear();}
   else{
     solid.fill(0);bid.fill(0);bcol=[new THREE.Color(0xffffff)];layerCnt=[null];bbox=[null];rubbleIds.clear();rubbleCache.clear();hardIds.clear();pendingCells=[];pendingBids.clear();
-    mapKey==='tunnels'?genTunnels(seed):mapKey==='zm'?genZM(seed):genDM(seed);
+    mapKey==='tunnels'?genTunnels(seed):mapKey==='zm'?genZM(seed):mapKey==='col'?genCol(seed):genDM(seed);
   }
   computeReach();applyEnv();
 }
@@ -720,7 +780,7 @@ function applyEnv(){
   const dark=!!mapCfg().dark;
   scene.background.set(dark?NIGHT:HORIZON);scene.fog.color.set(dark?NIGHT:HORIZON);scene.fog.near=dark?25:160;scene.fog.far=dark?170:700;
   hemi.intensity=dark?0.05:0.85;sun.intensity=dark?0:0.8;sky.visible=!dark;
-  groundMesh.material.map=mapKey==='city'?cityGroundTex:dark?dmFloorTex:tunnelFloorTex;groundMesh.material.needsUpdate=true;
+  groundMesh.material.map=mapKey==='city'?cityGroundTex:mapKey==='col'?colGroundTex:dark?dmFloorTex:tunnelFloorTex;groundMesh.material.needsUpdate=true;
 }
 function winTex(){
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
@@ -1249,6 +1309,7 @@ function physics(e,dt){
       }
     }
   }
+  colFence(e,isGiant(e)?GIANT_W:HX);
   if(dashing0&&e.dashT<=0&&isGiant(e))giantStomp(e);
   if(impact>24&&!wasDash){
     if(e===player){shake=Math.max(shake,Math.min(1.2,impact/50));SFX.land(1);}
@@ -2435,6 +2496,7 @@ const f0y=p=>p.y; // floor spots already sit at pickup height
 function cellSpot(pu,p){
   const g=pu.cell.g,x0=pu.cell.c*W/g,z0=pu.cell.r*W/g,x1=x0+W/g,z1=z0+W/g,m=6;
   const rx=()=>x0+m+Math.random()*(x1-x0-2*m),rz=()=>z0+m+Math.random()*(z1-z0-2*m);
+  if(mapKey==='col'){p.copy(floorSpot(2.6));if(!pu.road)p.y=f0y(p)+jumpReach();return;}
   if(mapKey!=='city'){
     // Tunnels: any open floor inside the square (air ones float above it)
     for(let t=0;t<40;t++){const f=floorSpot(2.6);if(f.x>=x0&&f.x<x1&&f.z>=z0&&f.z<z1){p.copy(f);break;}if(t===39)p.copy(f);}
@@ -2876,6 +2938,7 @@ function resetZone(seed){
   if(rule!=='zone'){zone={cx:W/2,cz:W/2,r:1e5,stage:ZSTAGES.length,phase:'wait',t:0,from:1e5,dps:0};return;}
   const R=mulberry((seed??((Math.random()*1e9)|0))+7);
   const cx=W/2+(R()-.5)*120,cz=W/2+(R()-.5)*120;
+  if(mapKey==='col'){const c2=COL_C+(R()-.5)*30,c3=COL_C+(R()-.5)*30;zone={cx:c2,cz:c3,r:125,stage:0,phase:'wait',t:0,from:125,dps:1};return;}
   zone={cx,cz,r:380,stage:0,phase:'wait',t:0,from:380,dps:1};
 }
 function zoneHurt(e,amt){
@@ -2889,14 +2952,15 @@ function updateZone(dt){
   if(z.stage<ZSTAGES.length){
     const st=ZSTAGES[z.stage];
     if(z.phase==='wait'){if(z.t>=st.wait){z.phase='shrink';z.t=0;z.from=z.r;z.dps=st.dps;toast('⚠ THE ZONE IS SHRINKING','#c9a2ff');SFX.siren();}}
-    else{const k=Math.min(1,z.t/st.dur);z.r=z.from+(st.to-z.from)*k;if(k>=1){z.stage++;z.phase='wait';z.t=0;}}
+    else{const k=Math.min(1,z.t/st.dur);z.r=z.from+(zTo(st)-z.from)*k;if(k>=1){z.stage++;z.phase='wait';z.t=0;}}
   }
   for(const e of ents)if(e.alive&&owned(e)&&Math.hypot(e.pos.x-z.cx,e.pos.z-z.cz)>z.r)zoneHurt(e,Math.max(1,z.dps)*dt);
   zoneMesh.visible=true;zoneMesh.scale.set(z.r,W*1.05,z.r);zoneMesh.position.set(z.cx,W*0.52,z.cz);
   zoneTex.offset.y-=dt*0.08;zoneTex.offset.x+=dt*0.01;
 }
 // radius the zone is heading for (where it's safe to stand)
-function zoneSafeR(){const z=zone;if(z.stage>=ZSTAGES.length)return z.r;const st=ZSTAGES[z.stage];return (z.phase==='shrink'||z.t>st.wait-10)?st.to:z.r;}
+function zoneSafeR(){const z=zone;if(z.stage>=ZSTAGES.length)return z.r;const st=ZSTAGES[z.stage];return (z.phase==='shrink'||z.t>st.wait-10)?zTo(st):z.r;}
+function zTo(st){return mapKey==='col'?Math.min(st.to*0.45,90):st.to;}
 
 // ================= AI NAVIGATION (Normal Mode) =================
 const navSeen=new Int32Array(NX*NZ),navPrev=new Int32Array(NX*NZ);let navId=0;
@@ -3561,15 +3625,17 @@ function resetGame(seed,roster,myId){
   // Freeze is the exception: only one of it, so only one freeze is ever out at a time.
   const want=mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16;
   while(pus.length<want)pus.push(makePU(pus.length%2===0));
-  for(const pu of pus){pu.cell=null;pu.fixedType=null;pu.placed=false;}
+  for(const pu of pus){pu.cell=null;pu.fixedType=null;pu.placed=false;pu.colOff=false;}
   if(mode==='super'){
     const T=SUPER_PU.length,g=Math.ceil(Math.sqrt(2*T)),shuf=a=>{for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
     const gc=[],ac=[];for(let r=0;r<g;r++)for(let c=0;c<g;c++)((r+c)%2?ac:gc).push({r,c,g});
     const gC=shuf(gc).slice(0,T),aC=shuf(ac).slice(0,T),gT=shuf([...SUPER_PU]),aT=shuf(SUPER_PU.filter(k=>k!=='freeze'));
     superCells={ground:gc,air:ac};
     for(let i=0;i<T;i++){const a=pus[2*i],b=pus[2*i+1];a.road=true;a.cell=gC[i];a.fixedType=gT[i];if(aT[i]){b.road=false;b.cell=aC[i];b.fixedType=aT[i];}}
+    // Colosseum is a quarter the size of the city: one of each power-up, half on the sand and half one jump up
+    if(mapKey==='col')for(let i=0;i<T;i++){const a=pus[2*i],b=pus[2*i+1];if(!b)continue;if(i%2&&gT[i]!=='freeze'){a.colOff=true;b.fixedType=gT[i];}else b.colOff=true;}
   }
-  pus.forEach((pu,i)=>{if(mode!=='super')pu.road=i%2===0;pu.disabled=i>=want;if(pu.disabled){pu.active=false;pu.g.visible=false;}else placePU(pu);});
+  pus.forEach((pu,i)=>{if(mode!=='super')pu.road=i%2===0;pu.disabled=i>=want||pu.colOff;if(pu.disabled){pu.active=false;pu.g.visible=false;}else placePU(pu);});
   for(const it of wpns)scene.remove(it.g);wpns.length=0;nearWpn=null;wpnT=12;
   if(mode!=='super'&&authority()){
     // a gun near every spawn, the rest around the city
@@ -3738,12 +3804,13 @@ $('resumeBtn').addEventListener('click',()=>setPaused(false));
 // solo: pause when the app goes to the background
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&inMatch()&&!net)setPaused(true);});
 const MAP_DESC={zm:'Zombie Mode only: a dark facility with rooms, hallways and low tunnels under a 30m ceiling, lit by lamps placed with gaps so some areas stay pitch black.',city:'A city of tall blocks under open sky.',tunnels:'Walled pathways from the Tunnels floor plan, with crates for cover. Half the zoom and jump height; walls go up to the ceiling.',
+  col:'SuperHuman Mode only. A wide-open hexagonal arena of sand, 200m across, ringed by Greek columns and stone stands. Nowhere to hide: keep zooming.',
   dm:'Normal Mode only. A dark, roofed warehouse lit by scattered lamps, with extra guns, bombs and grenades, and night vision goggles.'};
 function syncPickers(){
   const zm=mode==='zombie';
-  for(const x of $('modes').children){x.classList.toggle('sel',x.dataset.m===mode);x.classList.toggle('off',x.dataset.m==='super'&&!!MAPS[mapKey].normalOnly);}
+  for(const x of $('modes').children){x.classList.toggle('sel',x.dataset.m===mode);x.classList.toggle('off',(x.dataset.m==='super'&&!!MAPS[mapKey].normalOnly)||(x.dataset.m==='normal'&&!!MAPS[mapKey].superOnly));}
   for(const x of $('maps').querySelectorAll('button')){x.classList.toggle('sel',x.dataset.k===mapKey);x.classList.toggle('off',zm);}
-  $('mapDesc').textContent=(zm?'Map: Zombie Facility. ':'')+MAP_DESC[mapKey].replace(/^(Zombie|Normal) Mode only[:.] ?/,'').replace(/^./,c=>c.toUpperCase());
+  $('mapDesc').textContent=(zm?'Map: Zombie Facility. ':'')+MAP_DESC[mapKey].replace(/^(Zombie|Normal|SuperHuman) Mode only[:.] ?/,'').replace(/^./,c=>c.toUpperCase());
   $('modeDesc').textContent=MODE_DESC[mode];
   $('mapRow').style.display=zm?'none':'';if(zm)$('ruleDesc').textContent='';$('rulesRow').style.display=zm?'none':'';
   renderPuList($('puList'));$('puSum').textContent='Power-ups in '+MODE_NAME[mode]+' Mode'+(mapKey==='dm'?' · Deathmatch':'');
@@ -3754,6 +3821,7 @@ function setMode(m){
   const was=mode;mode=m;
   if(m==='zombie'){mapKey='zm';rule='zombie';timeLimit=600;}
   else if(was==='zombie'){mapKey='city';rule='zone';timeLimit=300;}
+  else if(m==='normal'&&MAPS[mapKey].superOnly)mapKey='city';
   syncPickers();
 }
 function syncRules(){
@@ -3761,7 +3829,7 @@ function syncRules(){
   $('ruleDesc').textContent=mode==='zombie'?'':rule==='time'?'Respawn after each elimination. Most eliminations when time runs out wins.':'The safe zone shrinks over time. Last one standing wins.';
 }
 $('rules').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||mode==='zombie')return;if(b.dataset.r)rule=b.dataset.r;else timeLimit=+b.dataset.t;syncRules();});
-function setMap(k){if(mode==='zombie')return;mapKey=k;if(MAPS[k].normalOnly)mode='normal';syncPickers();}
+function setMap(k){if(mode==='zombie')return;mapKey=k;if(MAPS[k].normalOnly)mode='normal';if(MAPS[k].superOnly)mode='super';syncPickers();}
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off'))return;setMode(b.dataset.m);});
 $('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMap(b.dataset.k);});
 syncPickers();
@@ -4078,7 +4146,7 @@ function renderLobby(){
   [...$('lobList').children].forEach((d,i)=>{if(i<ids.length)d.querySelector('span').textContent=(net.players[ids[i]].name||'PLAYER')+(ids[i]===net.me?' (you)':'');});
   $('lobInfo').textContent=(MAPS[m.map||'city']||MAPS.city).name+' · '+(m.mode==='zombie'?'10 min, last one standing':m.rule==='time'?(m.tl||300)/60+'-min time limit':'Shrinking zone')+' · '+(m.mode==='zombie'?'Zombie Mode':m.mode==='normal'?'Normal Mode':'SuperHuman Mode')+' · '+ids.length+'/'+MAX_PLAYERS+' players'+(nb?' + '+nb+' AI':'')+' · '+({easy:'Easy',normal:'Normal',hard:'Hard'}[m.diff]||'Normal')+' AI';
   $('hostCtl').style.display=net.isHost?'':'none';$('lobStart').style.display=net.isHost?'':'none';
-  for(const b of $('lobMode').children){b.classList.toggle('sel',b.dataset.m===m.mode);b.classList.toggle('off',b.dataset.m==='super'&&m.map==='dm');}
+  for(const b of $('lobMode').children){b.classList.toggle('sel',b.dataset.m===m.mode);b.classList.toggle('off',(b.dataset.m==='super'&&m.map==='dm')||(b.dataset.m==='normal'&&m.map==='col'));}
   for(const b of $('lobMap').children){b.classList.toggle('sel',b.dataset.k===(m.map||'city'));b.classList.toggle('off',m.mode==='zombie');}
   for(const b of $('lobRule').querySelectorAll('button'))b.classList.toggle('sel',b.dataset.r?b.dataset.r===(m.rule||'zone'):m.rule==='time'&&+b.dataset.t===(m.tl||300));
   $('lobRule').querySelectorAll('button').forEach(b=>b.classList.toggle('off',m.mode==='zombie'||(!b.dataset.r&&m.rule!=='time')));
@@ -4253,9 +4321,9 @@ $('lobStart').addEventListener('click',hostStart);
 $('lobLeave').addEventListener('click',()=>{leaveRoom();$('lobby').classList.add('hidden');$('online').classList.remove('hidden');olStatus('');});
 $('lobMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost)return;const m=net.meta||{},k=b.dataset.m;
   if(k==='zombie')net.R.child('meta').update({mode:'zombie',map:'zm',rule:'zombie',tl:600});
-  else net.R.child('meta').update(m.mode==='zombie'?{mode:k,map:'city',rule:'zone',tl:300}:{mode:k});});
+  else net.R.child('meta').update(m.mode==='zombie'?{mode:k,map:'city',rule:'zone',tl:300}:k==='normal'&&MAPS[m.map]&&MAPS[m.map].superOnly?{mode:k,map:'city'}:{mode:k});});
 $('lobRule').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost||(net.meta||{}).mode==='zombie')return;net.R.child('meta').update(b.dataset.r?{rule:b.dataset.r}:{tl:+b.dataset.t});});
-$('lobMap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost)return;const k=b.dataset.k,u={map:k};if(MAPS[k].normalOnly)u.mode='normal';net.R.child('meta').update(u);});
+$('lobMap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('off')||!net||!net.isHost)return;const k=b.dataset.k,u={map:k};if(MAPS[k].normalOnly)u.mode='normal';if(MAPS[k].superOnly)u.mode='super';net.R.child('meta').update(u);});
 $('lobBots').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!net||!net.isHost)return;const n=+b.dataset.n;net.R.child('meta').update({bots:n});});
 $('lobDiff').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&net&&net.isHost)net.R.child('meta').update({diff:b.dataset.d});});
 addEventListener('beforeunload',()=>{if(net)leaveRoom(true);});
