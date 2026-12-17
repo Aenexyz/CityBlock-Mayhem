@@ -58,9 +58,10 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 ## Modes
 
 ### SuperHuman Mode
-- Tap anywhere to zoom in that direction (2 second cooldown).
+- Tap anywhere (or the ZOOM button) to zoom in that direction. Zooming has a 7 second cooldown, shown by the ring around the ZOOM button that fills back up. You can also walk and jump.
+- Power-ups you pick up are stored in 4 slots at the bottom of the screen. Use one whenever you like by tapping its slot (or pressing 1–4). When all 4 slots are full you can't pick up more until you use one.
 - Zoom into a building and you run up its side, then hop onto the roof when you reach the top. If the zoom runs out before then, you drop.
-- Two of every power-up type (39 in all): one lies on the ground and one floats in the air. Freeze is the exception, with only one (on the ground), so only one freeze is ever out at a time. The map is split into a 7×7 checkerboard with one power-up per square, ground and air squares alternating, so they're spread evenly. A taken power-up comes back 4–8 seconds later as the same type, in a different, randomly chosen empty square.
+- Two of every power-up type (39 in all): one lies on the ground and one floats in the air. Freeze is the exception, with only one (on the ground), so only one freeze is ever out at a time. The map is split into a 7×7 checkerboard with one power-up per square, ground and air squares alternating, so they're spread evenly. A taken power-up comes back 5 seconds later as the same type, in a different, randomly chosen empty square.
 - Every power-up except the plain Sword is in play (Mega slash takes its place).
 
 ### Normal Mode
@@ -129,7 +130,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | ☄ Meteor shower | Your next attack marks the spot at your crosshair, and 20 meteors rain down on it for 5s (SuperHuman only) |
 | 🌪 Firestorm | Your next attack casts a wide fire blast at your crosshair; the flames are then sucked into a fire tornado that lifts, pulls in and burns enemies for 4s (SuperHuman only) |
 | 🍯 Sticky bombs | Your next 3 attacks throw sticky bombs that cling to whoever or whatever they hit and explode 5s later (SuperHuman only) |
-| 🌩 Lightning | Strikes the nearest enemy and stops them zooming for 5s (SuperHuman only) |
+| 🌩 Lightning | 4 bolts strike in a row in front of you, one block apart. Each blasts a small crater, hurts and slams anyone near it, and stops them zooming for 5s (SuperHuman only) |
 | 🛡 Shield | Blocks all damage for 2s |
 | 💚 Heal | Restores 35 HP |
 | 🐌 Slow | Slows every enemy for 5s |
@@ -143,8 +144,9 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | Look | Drag the screen or the fire button | Move the mouse (the cursor is captured during a match; click the game to recapture it) |
 | Walk | Left stick | WASD or arrow keys |
 | Fire / attack | Hold the red button | Hold the left mouse button (or F) |
-| Zoom (SuperHuman) | ZOOM button above the fire button (zooms where you're facing), or tap where you want to go | Right-click, Space or E (zooms where you're facing) |
-| Jump (Normal) | JUMP button | Space |
+| Zoom (SuperHuman) | ZOOM button above the fire button (zooms where you're facing), or tap where you want to go | Right-click or E (zooms where you're facing) |
+| Jump | JUMP button | Space |
+| Use a stored power-up (SuperHuman) | Tap its slot at the bottom | 1, 2, 3 or 4 |
 | Swap weapon (Normal) | SWAP button | G |
 | Throw flashbang (Normal) | 💥 button | 1 or Q |
 | Throw smoke (Normal) | 💨 button | 2 or R |
