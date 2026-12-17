@@ -143,7 +143,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🛡 Shield | Blocks all damage for 2s |
 | 💚 Heal | Restores 35 HP |
 | 🔮 Domain expansion | Doesn't go off when picked up: your next attack raises a light-purple dome (dark purple outline, a rune circle on top, glowing runes floating on its surface and dark purple lines of light climbing it from the ground) 80m round where you're standing. For 10s nobody inside it but you can use skills, stored power-ups or zooms; guns still work. Anyone sealed sees SEALED and purple screen edges |
-| ⏸ Time freeze | Doesn't go off when picked up: your next attack stops time in a 100m-wide faceted, polygon-shaped sphere (light sky blue, dark blue edges, snowflake icons floating round the outside and snow falling inside) up to 80m away where you aim. Everything inside except you (players, bullets, rockets, grenades, zombies) freezes for 2.5s. Only one is ever out on the map at a time |
+| ⏸ Time freeze | Doesn't go off when picked up: your next attack stops time in a 100m-wide faceted, polygon-shaped sphere (light sky blue, dark blue edges, snowflake icons floating round the outside and snow falling inside) up to 80m away where you aim. Everything inside except you (players, bullets, rockets, grenades, zombies) freezes for 2.5s; the sphere and its snow stay on screen for 4s. Only one is ever out on the map at a time |
 | 👻 Stealth | Nearly invisible for 10s. Firing briefly gives you away |
 
 ## Controls
