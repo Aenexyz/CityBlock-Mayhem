@@ -15,6 +15,7 @@
 <meta name="claude:search" content="CityBlock Mayhem: a first-person 3D arena shooter set in a giant cube of plain city skyscrapers, played solo against AI bots or online free-for-all with up to 5 players. Tap the screen to rocket-zoom toward that spot, fall with gravity, shoot from the center crosshair and grab floating power-ups like bombs, a sword, freeze and slow. You duel an AI opponent; both have health bars and buildings can be blasted apart. Similar to a web-swinging superhero game crossed with an arena FPS.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html.rot body{position:fixed;left:0;top:0;transform-origin:0 0}
 html,body{width:100%;height:100%;overflow:hidden;background:#0b1220;font-family:"Rubik",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;color:#fff}
 canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 .hud{position:fixed;pointer-events:none;z-index:5}
@@ -95,7 +96,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 #joy span{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;letter-spacing:.1em;text-shadow:0 1px 3px #000}
 #zone{top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-weight:900;font-size:13px;text-shadow:0 1px 3px #000;background:#000a;padding:5px 12px;border-radius:14px;white-space:nowrap;display:none}
 #zone.out{background:#7b2cbfdd}
-@media(max-width:820px){#zone{top:auto;bottom:calc(60px + env(safe-area-inset-bottom));font-size:12px}}
+html.w820 #zone{top:auto;bottom:calc(60px + env(safe-area-inset-bottom));font-size:12px}
 #zoneArr{display:none;margin-right:6px}
 #zone.out #zoneArr{display:inline-block}
 #zonev{box-shadow:inset 0 0 160px 50px #8a2be2;opacity:0;transition:opacity .3s}
@@ -230,7 +231,7 @@ details.legend[open] summary::after{content:' ▴'}
 .srow .rl{font-size:14px;font-weight:700;color:#c9d8f2}
 .srow .diff{justify-content:flex-start;margin:0;gap:6px}
 .srow .diff button{padding:8px 14px}
-@media(max-width:520px){.srow{grid-template-columns:1fr;gap:6px}}
+html.w520 .srow{grid-template-columns:1fr;gap:6px}
 details.legend.st-card{padding:0 14px;margin-top:10px}
 details.legend.st-card summary{justify-content:flex-start;padding:10px 0}
 details.legend.st-card[open]{padding-bottom:14px}
@@ -399,11 +400,39 @@ renderer.setSize(innerWidth,innerHeight);
 renderer.domElement.id='c';
 document.body.prepend(renderer.domElement);
 const canvas=renderer.domElement;
+// Phones: the game is landscape-only. Where the browser allows it (Android, installed app), the first tap
+// goes full screen and locks the screen to landscape. Where it doesn't (iPhone Safari, inside another app),
+// holding the phone upright turns the whole game sideways so it still fills the screen in landscape.
+const isTouchDev=matchMedia('(pointer:coarse)').matches;
+let rot=false;
+const VW=()=>rot?innerHeight:innerWidth,VH=()=>rot?innerWidth:innerHeight;
+// screen point -> game point (the game is turned 90° clockwise when rot)
+const gX=e=>rot?e.clientY:e.clientX,gY=e=>rot?innerWidth-e.clientX:e.clientY;
+function fitScreen(){
+  rot=isTouchDev&&innerHeight>innerWidth*1.05;
+  const de=document.documentElement,b=document.body;de.classList.toggle('rot',rot);
+  if(rot){b.style.width=innerHeight+'px';b.style.height=innerWidth+'px';b.style.transform='translateX('+innerWidth+'px) rotate(90deg)';}
+  else{b.style.width='';b.style.height='';b.style.transform='';}
+  de.classList.toggle('w820',VW()<=820);de.classList.toggle('w520',VW()<=520);
+  renderer.setSize(VW(),VH());if(typeof camera!=='undefined'){camera.aspect=VW()/VH();camera.updateProjectionMatrix();}
+}
+function goLandscape(){
+  if(!isTouchDev)return;
+  const done=()=>{try{const o=screen.orientation;if(o&&o.lock)o.lock('landscape').catch(()=>{});}catch(_){}};
+  try{
+    const d=document.documentElement,rf=d.requestFullscreen||d.webkitRequestFullscreen;
+    if(!(document.fullscreenElement||document.webkitFullscreenElement)&&rf){const r=rf.call(d,{navigationUI:'hide'});if(r&&r.then)r.then(done,()=>{});else done();}
+    else done();
+  }catch(_){}
+}
+addEventListener('pointerup',goLandscape,{once:true,capture:true});
+// pressing a play button asks again (e.g. after leaving full screen)
+addEventListener('pointerup',e=>{const t=e.target;if(t&&t.closest&&t.closest('#goBtn,#againBtn,#createBtn,#joinBtn,#lobStart'))goLandscape();},true);
 const scene=new THREE.Scene();
 const HORIZON=0xcfe3f2;
 scene.background=new THREE.Color(HORIZON);
 scene.fog=new THREE.Fog(HORIZON,160,700);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.05,2200);
+const camera=new THREE.PerspectiveCamera(75,VW()/VH(),0.05,2200);
 camera.rotation.order='YXZ';
 scene.add(camera);
 const hemi=new THREE.HemisphereLight(0xe6f2ff,0x6d655c,0.85);scene.add(hemi);
@@ -2318,11 +2347,11 @@ const PU={
 };
 const PU_KEYS=Object.keys(PU);
 const GEAR=['vest','helmet','flash','smoke'];
-const NORMAL_PU=['bomb','slash','slow','freeze','antigrav','drone','mega','shield','heal','stealth','compass','mine',...GEAR];
+const NORMAL_PU=['bomb','slash','drone','mega','shield','heal','stealth','compass','mine',...GEAR];
 const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.6,molotov:1.4,mine:1.2,heal:1.7,stealth:.7,nvg:1,shotgun:1,flare:1.3,sticky:1};
 // SuperHuman: no plain sword (Mega slash takes its place)
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash','compass','molotov','mine'].includes(k));
-const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,slow:.3,freeze:.3,drone:.3,mega:.3,stealth:.4};
+const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,drone:.3,mega:.3,stealth:.4};
 const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
 function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')),Wt=zm?ZM_W:dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
@@ -2392,7 +2421,7 @@ function makePU(road){
 }
 const INV_MAX=4;
 function applyPU(e,k,use){
-  if(mode==='zombie'&&(k==='freeze'||k==='slow'||k==='antigrav'))return; // no time freeze or domain expansion in Zombie Mode
+  if(mode!=='super'&&(k==='freeze'||k==='slow'||k==='antigrav'))return; // SuperHuman-only spells // no time freeze or domain expansion in Zombie Mode
   // SuperHuman: what you pick up goes into your 4 slots, to use whenever you like
   // Zombie Mode: grenades and flares each take one item slot, as a stack you throw straight from the slot
   if(e===player&&!use&&mode==='zombie'&&(k==='frag'||k==='flare'||k==='mine')){
@@ -3063,7 +3092,7 @@ document.addEventListener('mousemove',e=>{
 document.addEventListener('mousedown',e=>{
   if(!locked()||!running||over)return;
   if(e.button===0&&player.alive)mouseFire=true;
-  else if(e.button===2&&mode==='super'&&player.alive)zoomTo(innerWidth/2,innerHeight/2);
+  else if(e.button===2&&mode==='super'&&player.alive)zoomTo(VW()/2,VH()/2);
   else if(e.button===2&&player.mutant)charge(player,fwd(player.yaw,0));
 });
 document.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false;});
@@ -3074,38 +3103,38 @@ canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&deskMouse&&!paused&&'pointerLockElement' in document){lockMouse();return;}
   // mouse: left button fires (hold to keep firing, drag to aim while firing); right button zooms in SuperHuman
   if(e.pointerType==='mouse'){
-    if(e.button===2){if(mode==='super'&&player.alive)zoomTo(e.clientX,e.clientY);else if(player.mutant)charge(player,fwd(player.yaw,0));return;}
+    if(e.button===2){if(mode==='super'&&player.alive)zoomTo(gX(e),gY(e));else if(player.mutant)charge(player,fwd(player.yaw,0));return;}
     if(e.button===0&&player.alive)mouseFire=true;
   }
   if(look)return;
-  look={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:0,mouse:e.pointerType==='mouse'};
+  look={id:e.pointerId,x:gX(e),y:gY(e),t:performance.now(),moved:0,mouse:e.pointerType==='mouse'};
   try{canvas.setPointerCapture(e.pointerId);}catch(_){}
 });
 canvas.addEventListener('pointermove',e=>{
   if(!look||e.pointerId!==look.id)return;
-  const dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;look.moved+=Math.abs(dx)+Math.abs(dy);
+  const dx=gX(e)-look.x,dy=gY(e)-look.y;look.x=gX(e);look.y=gY(e);look.moved+=Math.abs(dx)+Math.abs(dy);
   const sens=(look.mouse?0.0042:0.0055)*(scoping?0.3:1);
   if(now>=player.frozenUntil){player.yaw-=dx*sens;player.pitch=Math.max(-1.5,Math.min(1.5,player.pitch-dy*sens));}
 });
 const endLook=e=>{
   if(!look||e.pointerId!==look.id)return;
   if(look.mouse)mouseFire=false;
-  else if(mode==='super'&&e.type==='pointerup'&&look.moved<14&&performance.now()-look.t<380)zoomTo(e.clientX,e.clientY);
+  else if(mode==='super'&&e.type==='pointerup'&&look.moved<14&&performance.now()-look.t<380)zoomTo(gX(e),gY(e));
   look=null;
 };
 canvas.addEventListener('pointerup',endLook);canvas.addEventListener('pointercancel',endLook);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function zoomTo(sx,sy){
-  const v=new THREE.Vector3(sx/innerWidth*2-1,-(sy/innerHeight)*2+1,0.5).unproject(camera).sub(camera.position).normalize();
+  const v=new THREE.Vector3(sx/VW()*2-1,-(sy/VH())*2+1,0.5).unproject(camera).sub(camera.position).normalize();
   if(!tryDash(player,v)){const c=$('zoomBtn');c.classList.remove('nope');void c.offsetWidth;c.classList.add('nope');SFX.nope();}
 }
 const fb=$('fire');
 // the fire button doubles as an aim stick: hold to shoot, drag to turn the view
 const fireDrag={id:null,x:0,y:0};
-fb.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();shooting=true;fb.classList.add('on');fireDrag.id=e.pointerId;fireDrag.x=e.clientX;fireDrag.y=e.clientY;try{fb.setPointerCapture(e.pointerId);}catch(_){}});
+fb.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();shooting=true;fb.classList.add('on');fireDrag.id=e.pointerId;fireDrag.x=gX(e);fireDrag.y=gY(e);try{fb.setPointerCapture(e.pointerId);}catch(_){}});
 fb.addEventListener('pointermove',e=>{
   if(e.pointerId!==fireDrag.id)return;
-  const dx=e.clientX-fireDrag.x,dy=e.clientY-fireDrag.y;fireDrag.x=e.clientX;fireDrag.y=e.clientY;
+  const dx=gX(e)-fireDrag.x,dy=gY(e)-fireDrag.y;fireDrag.x=gX(e);fireDrag.y=gY(e);
   if(!running||now<player.frozenUntil)return;
   const sens=(e.pointerType==='mouse'?0.0042:0.0055)*(scoping?0.3:1);
   player.yaw-=dx*sens;player.pitch=Math.max(-1.5,Math.min(1.5,player.pitch-dy*sens));
@@ -3114,8 +3143,8 @@ const stopFire=()=>{shooting=false;fireDrag.id=null;fb.classList.remove('on');};
 fb.addEventListener('pointerup',stopFire);fb.addEventListener('pointercancel',stopFire);fb.addEventListener('lostpointercapture',stopFire);
 // walk joystick
 const joy=$('joy'),knob=$('knob'),stick={id:null,x:0,y:0,cx:0,cy:0};
-joy.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();const r=joy.getBoundingClientRect();stick.id=e.pointerId;stick.cx=r.left+r.width/2;stick.cy=r.top+r.height/2;moveStick(e);try{joy.setPointerCapture(e.pointerId);}catch(_){}});
-function moveStick(e){let dx=e.clientX-stick.cx,dy=e.clientY-stick.cy;const L=Math.hypot(dx,dy),M=46;if(L>M){dx*=M/L;dy*=M/L;}stick.x=dx/M;stick.y=dy/M;knob.style.transform=`translate(${dx}px,${dy}px)`;}
+joy.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();const r=joy.getBoundingClientRect(),c={clientX:r.left+r.width/2,clientY:r.top+r.height/2};stick.id=e.pointerId;stick.cx=gX(c);stick.cy=gY(c);moveStick(e);try{joy.setPointerCapture(e.pointerId);}catch(_){}});
+function moveStick(e){let dx=gX(e)-stick.cx,dy=gY(e)-stick.cy;const L=Math.hypot(dx,dy),M=46;if(L>M){dx*=M/L;dy*=M/L;}stick.x=dx/M;stick.y=dy/M;knob.style.transform=`translate(${dx}px,${dy}px)`;}
 joy.addEventListener('pointermove',e=>{if(e.pointerId===stick.id)moveStick(e);});
 const endStick=e=>{if(e.pointerId!==stick.id)return;stick.id=null;stick.x=stick.y=0;knob.style.transform='';};
 joy.addEventListener('pointerup',endStick);joy.addEventListener('pointercancel',endStick);
@@ -3128,7 +3157,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyM'&&!e.repeat){initAudio();setMuted(!muted);return;}
   if(paused||!$('gearMenu').classList.contains('hidden'))return;
   keys[e.code]=true;
-  if(e.code==='KeyE'&&!e.repeat&&running&&!over&&mode==='super'&&player.alive)zoomTo(innerWidth/2,innerHeight/2);
+  if(e.code==='KeyE'&&!e.repeat&&running&&!over&&mode==='super'&&player.alive)zoomTo(VW()/2,VH()/2);
   if(e.code==='KeyE'&&!e.repeat&&running&&!over&&player.mutant)charge(player,fwd(player.yaw,0));
   if(e.code==='KeyG'&&running&&nearWpn&&!over)requestSwap(nearWpn);
   if((mode==='super'||mode==='zombie')&&/^Digit[1-4]$/.test(e.code)&&!e.repeat){usePU(+e.code.slice(5)-1);return;}
@@ -3153,7 +3182,7 @@ $('gFlare').addEventListener('pointerdown',e=>{e.preventDefault();playerThrow('f
 $('gMolo').addEventListener('pointerdown',e=>{e.preventDefault();playerThrow('molotov');});
 $('gTorch').addEventListener('pointerdown',e=>{e.preventDefault();toggleTorch();});
 const zb=$('zoomBtn');
-zb.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();zb.classList.add('on');if(running&&!paused&&mode==='super'&&player.alive&&!over)zoomTo(innerWidth/2,innerHeight/2);else if(running&&!paused&&player.mutant&&!over)charge(player,fwd(player.yaw,0));});
+zb.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();zb.classList.add('on');if(running&&!paused&&mode==='super'&&player.alive&&!over)zoomTo(VW()/2,VH()/2);else if(running&&!paused&&player.mutant&&!over)charge(player,fwd(player.yaw,0));});
 const zbUp=()=>zb.classList.remove('on');zb.addEventListener('pointerup',zbUp);zb.addEventListener('pointercancel',zbUp);
 sb.addEventListener('pointerdown',e=>{e.preventDefault();if(running&&nearWpn&&!over)requestSwap(nearWpn);});
 $('reloadBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(running&&!over)startReload(player);});
@@ -3198,7 +3227,7 @@ function chips(e){
 }
 let lastWeapon='';
 // right side: a live scoreboard in time-limit matches (empty in zone matches)
-let scoreKey='',scoreCollapsed=innerWidth<700;
+let scoreKey='',scoreCollapsed=VW()<700;
 try{const v=localStorage.getItem('cbm_score');if(v)scoreCollapsed=v==='1';}catch(_){}
 function renderScore(){
   const box=$('opps');
@@ -3333,7 +3362,7 @@ function updateHUD(){
   if(!behind&&Math.abs(x)<0.95&&Math.abs(y)<0.9){edge.style.display='none';}
   else{
     const ang=Math.atan2(y,x),m=Math.max(Math.abs(x),Math.abs(y))||1;x/=m;y/=m;
-    const px=(x*0.86+1)/2*innerWidth,py=(1-y*0.78)/2*innerHeight;
+    const px=(x*0.86+1)/2*VW(),py=(1-y*0.78)/2*VH();
     edge.style.display='block';edge.style.transform=`translate(${px}px,${py}px)`;
     edge.firstElementChild.style.transform=`rotate(${90-ang*180/Math.PI}deg)`;
     $('edgeTxt').textContent=Math.round(tgt.pos.distanceTo(player.pos))+'m';
@@ -3782,7 +3811,8 @@ function loop(t){
   if(running&&!paused)update(dt);
   render(dt);
 }
-addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+addEventListener('resize',fitScreen);addEventListener('orientationchange',()=>setTimeout(fitScreen,250));
+fitScreen();
 
 // ================= ONLINE (Firebase Realtime Database) =================
 // Each player runs their own fighter; the room's host also runs the AI bots, power-ups,

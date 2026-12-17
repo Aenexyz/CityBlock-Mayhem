@@ -99,6 +99,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - AI bots fight alongside you, and turn into mutant bots that hunt you if the zombies get them. Online, the host runs the zombies and everyone sees them move.
 
 ### In every mode
+- On phones the game is landscape and full screen. On Android (and when it's installed to the home screen) the first tap goes full screen and locks the screen sideways. Where a browser doesn't allow that (iPhone Safari, or inside another app), holding the phone upright turns the whole game sideways so it still fills the screen; just turn the phone.
 - Everyone walks at 12.8 m/s, and jumps come back down quicker than they go up (no floaty glide on the way down).
 - **Shrinking zone (zone matches):** a purple wall closes in over five stages. You take damage while you're outside it.
 - **Building physics:**
@@ -144,7 +145,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🛡 Shield | Blocks all damage for 2s |
 | 💚 Heal | Restores 35 HP |
 | 🔮 Domain expansion | Doesn't go off when picked up: your next attack raises a light-purple dome (dark purple outline, a rune circle on top, glowing runes floating on its surface and dark purple lines of light climbing it from the ground) 80m round where you're standing. For 10s nobody inside it but you can use skills, stored power-ups or zooms, and they move 40% slower; guns still work. Anyone sealed sees SEALED and purple screen edges |
-| 🌀 Reverse gravity | Doesn't go off when picked up: your next attack raises a mint-green pillar 100m wide where you aim (up to 80m away). Everyone inside but you floats upwards for 2s, then drops. A Giant Samurai is too heavy to lift. Also in Normal Mode |
+| 🌀 Reverse gravity | Doesn't go off when picked up: your next attack raises a mint-green pillar 100m wide where you aim (up to 80m away). Everyone inside but you floats upwards for 2s, then drops. A Giant Samurai is too heavy to lift. SuperHuman only |
 | ⏸ Time freeze | Doesn't go off when picked up: your next attack stops time in a 100m-wide faceted, polygon-shaped sphere (light sky blue, dark blue edges, snowflake icons floating round the outside and snow falling inside) up to 80m away where you aim. Everything inside except you (players, bullets, rockets, grenades, zombies) freezes for 2.5s; the sphere and its snow stay on screen for 4s. Only one is ever out on the map at a time |
 | 👻 Stealth | Nearly invisible for 10s. Firing briefly gives you away |
 
