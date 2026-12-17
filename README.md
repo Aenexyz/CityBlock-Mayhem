@@ -59,7 +59,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 
 ### SuperHuman Mode
 - Casting a big spell (Black hole, Energy ball, Laser beam, Meteor shower, Firestorm, Supernova, Lightning) flashes a glowing runed magic circle in front of the caster, about twice their size, coloured to match the spell.
-- Before you become the Giant Samurai, a bright pillar of light comes down on you for about a second (you're shielded meanwhile), then you transform.
+- Before you become the Giant Samurai, a bright pillar of light comes down on you (you're shielded meanwhile); you transform about a second in, and the pillar fades out after 2 seconds.
 - Tap anywhere (or the ZOOM button) to zoom in that direction. Zooming has a 7 second cooldown, shown by the ring around the ZOOM button that fills back up. You can also walk and jump.
 - Power-ups you pick up are stored in 4 slots at the bottom of the screen. Use one whenever you like by tapping its slot (or pressing 1–4). When all 4 slots are full you can't pick up more until you use one.
 - Zoom into a building and you run up its side, then hop onto the roof when you reach the top. If the zoom runs out before then, you drop.
@@ -132,7 +132,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🗡 Mega slash | 3 charges: each of your next 3 attacks is a 110m slash that cuts through buildings |
 | 🕳 Black hole | Next attack opens a giant black hole that pulls everything in (SuperHuman only) |
 | 🌕 Energy ball | 3 charges: each attack launches a big bright white ball with a yellow aura that flies to the crosshair and blasts on impact (SuperHuman only) |
-| 👺 Giant samurai | For 6s you become a samurai as tall as a building: giant slashes (half Mega slash range, one every 1.5s), 80% less damage taken, zooms stay on the ground (no flying over buildings) and slam the ground where they end. No power-ups while giant (SuperHuman only) |
+| 👺 Giant samurai | For 10s you become a samurai as tall as a building: giant slashes (half Mega slash range, one every 1.5s), 80% less damage taken, zooms stay on the ground (no flying over buildings) and slam the ground where they end. No power-ups while giant (SuperHuman only) |
 | 🌋 Magma | Weapon for 12s: throws blobs of magma that leave a pool on the ground or wall, burning anyone in it for 6s (SuperHuman only) |
 | 🔴 Laser beam | Next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches (30 damage per second) and cutting into buildings (SuperHuman only) |
 | 🛸 Drone | Shoots the nearest enemy every 1s at short range. 15s, or permanent in Normal |
@@ -142,8 +142,8 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🌩 Lightning | Up to 10 bolts march out in front of you, 20m apart, reaching 200m. Each blasts a small crater, hurts and slams anyone near it, and stops them zooming for 5s (SuperHuman only) |
 | 🛡 Shield | Blocks all damage for 2s |
 | 💚 Heal | Restores 35 HP |
-| 🐌 Slow | Slows every enemy for 5s |
-| ❄ Freeze | Freezes every enemy for 3s |
+| 🔮 Domain expansion | Doesn't go off when picked up: your next attack raises a light-purple dome (dark purple outline, a rune circle on top) 80m round where you're standing. For 10s nobody inside it but you can use skills, stored power-ups or zooms; guns still work. Anyone sealed sees SEALED and purple screen edges |
+| ⏸ Time freeze | Doesn't go off when picked up: your next attack stops time in a 100m-wide sphere (light sky blue, dark blue outline) up to 80m away where you aim. Everything inside except you (players, bullets, rockets, grenades, zombies) freezes for 2.5s. Only one is ever out on the map at a time |
 | 👻 Stealth | Nearly invisible for 10s. Firing briefly gives you away |
 
 ## Controls

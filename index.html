@@ -86,6 +86,8 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 #mutWarn span{display:block;margin-top:6px;font-size:clamp(12px,2.2vw,17px);font-weight:800;color:#ffd0d0;text-shadow:0 1px 4px #000}
 #mutWarn.show{animation:mutWarn 3.2s ease-out forwards}
 @keyframes mutWarn{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}8%{opacity:1;transform:translate(-50%,-50%) scale(1)}12%,20%{transform:translate(calc(-50% - 6px),-50%)}16%,24%{transform:translate(calc(-50% + 6px),-50%)}28%{transform:translate(-50%,-50%)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.96)}}
+#domv{box-shadow:inset 0 0 120px 30px #6a1fb0;background:radial-gradient(ellipse at center,transparent 55%,#b57bff33 100%);opacity:0;transition:opacity .4s}
+#domv.on{opacity:.7}
 #mutv.on{opacity:.55;animation:mutPulse 2.4s ease-in-out infinite}
 @keyframes mutPulse{0%,100%{opacity:.45}50%{opacity:.65}}
 #joy{position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;border:3px solid #ffffffaa;background:#0005;z-index:6;display:none;touch-action:none}
@@ -166,6 +168,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 <div id="frost" class="hud fs">FROZEN</div>
 <div id="shieldv" class="hud fs"></div>
 <div id="mutv" class="hud fs"></div>
+<div id="domv" class="hud fs"></div>
 <div id="mutWarn" class="hud"><b>☣ YOU HAVE MUTATED</b><span>You became a zombie · follow the blood scent and hunt the survivors</span></div>
 <div id="compass" class="hud" style="display:none"><div class="dial"><i>N</i><div class="needle"></div></div><span id="compTxt"></span></div>
 <div id="zonev" class="hud fs"></div>
@@ -1136,7 +1139,7 @@ const sameSide=(a,b)=>rule==='zombie'&&a&&b&&a!==b&&!a.isZombie&&!b.isZombie&&!!
 function nearestEnemy(e,visibleOnly){let b=null,bd=1e9;for(const o of enemiesOf(e)){if(visibleOnly&&hidden(o))continue;const d=o.pos.distanceTo(e.pos);if(d<bd){bd=d;b=o;}}return b;}
 const entById=id=>ents.find(e=>e.id===id);
 // Giant samurai (SuperHuman): as tall as a building for 6s
-const GIANT_T=6,GIANT_W=3.5,PILLAR_T=1.3;
+const GIANT_T=10,GIANT_W=3.5,PILLAR_T=1.3,PILLAR_FADE=2; // transform 1.3 s into the pillar; the pillar fades out at 2 s
 const giantH=()=>Math.min(36,mapCfg().ceil-4);
 const isGiant=e=>now<(e.giantUntil||0);
 const eye=e=>new THREE.Vector3(e.pos.x,e.pos.y+(isGiant(e)?giantH()-HY-1.5:0.9),e.pos.z);
@@ -1212,7 +1215,7 @@ function giantStomp(e){
 }
 function dashReady(e){return now>=e.cdReady&&now>=e.frozenUntil&&now>=e.stunUntil;}
 function tryDash(e,dir){
-  if(!dashReady(e)||over)return false;
+  if(!dashReady(e)||over||sealed(e))return false;
   if(dir.lengthSq()<1e-6)return false;
   const slow=now<e.slowUntil?0.45:1;
   e.dashDir.copy(dir);if(isGiant(e)){e.dashDir.y=0;if(e.dashDir.lengthSq()<1e-4)return false;}e.dashDir.normalize();e.dashT=mapCfg().dash/(DASH_SPEED*slow);
@@ -1314,7 +1317,7 @@ function claw(e,dir,remote){
   }
 }
 function charge(e,dir){
-  if(!e.mutant||!e.alive||now<(e.chargeReady||0)||now<e.frozenUntil||now<e.stunUntil||over)return false;
+  if(!e.mutant||!e.alive||now<(e.chargeReady||0)||now<e.frozenUntil||now<e.stunUntil||over||sealed(e))return false;
   const h=new THREE.Vector3(dir.x,0,dir.z);if(h.lengthSq()<1e-4)return false;h.normalize();
   e.chargeDir=h;e.dashDir.copy(h);e.dashT=CHARGE_RANGE/DASH_SPEED;e.chargeT=e.dashT+0.05;e.chargeHit=new Set();e.chargeReady=now+CHARGE_CD;
   if(net)net.send('roar',{o:e.id});SFX.groan(e.pos);noise(.5,.3*Math.max(.2,vol(e)),400,'lowpass',80);
@@ -1444,9 +1447,9 @@ function pillarAura(e,remote){
   const mk=(r,col,op)=>{const m=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});m.userData.own=true;const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,160,28,1,true),m);o.position.y=78;return o;};
   const core=mk(1.6,0xffffff,.9),mid=mk(3.4,0xfff1a8,.55),outer=mk(6,0xffc94a,.28);g.add(core,mid,outer);
   const base=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffe08a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));base.material.userData.own=true;base.scale.set(22,22,1);g.add(base);
-  addFx(g,PILLAR_T+0.35,(o,k)=>{
+  addFx(g,PILLAR_FADE,(o,k)=>{
     o.position.set(e.pos.x,e.pos.y-HY,e.pos.z);
-    const grow=Math.min(1,k*5),fade=k>0.8?Math.max(0,(1-k)/0.2):1,pulse=0.85+0.15*Math.sin(k*60);
+    const grow=Math.min(1,k*5),fade=k>0.65?Math.max(0,(1-k)/0.35):1,pulse=0.85+0.15*Math.sin(k*60);
     core.scale.set(grow*pulse,1,grow*pulse);mid.scale.set(grow,1,grow);outer.scale.set(grow*(1+k*0.6),1,grow*(1+k*0.6));
     const M=e===player?0.22:1; // from inside it, a glowing ring round you rather than a white-out
     core.material.opacity=0.9*fade*M;mid.material.opacity=0.55*fade*pulse*M;outer.material.opacity=0.28*fade*(e===player?0.6:1);base.material.opacity=fade*(e===player?0.35:1);
@@ -1457,6 +1460,65 @@ function pillarAura(e,remote){
   const v=Math.max(.2,vol(e));tone(220,880,PILLAR_T,'sine',.12*v);tone(330,1320,PILLAR_T,'triangle',.06*v);noise(PILLAR_T,.12*v,3000,'bandpass',600);
   if(e===player)toast('⛩ THE SAMURAI AWAKENS…','#ffe08a');
 }
+function domeMat(fill,rim,fillA,rimA){
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{fill:{value:new THREE.Color(fill)},rim:{value:new THREE.Color(rim)},fillA:{value:fillA},rimA:{value:rimA},fade:{value:1}},
+    vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform vec3 fill;uniform vec3 rim;uniform float fillA;uniform float rimA;uniform float fade;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.0-abs(dot(vN,vV)),2.2);float k=smoothstep(0.45,0.92,f);gl_FragColor=vec4(mix(fill,rim,k),mix(fillA,rimA,k)*fade);}'});
+  m.userData.own=true;return m;
+}
+const domeGeo=new THREE.SphereGeometry(1,40,24);
+
+// ================= TIME FREEZE: cast at a spot up to 80 m away; everything in a 100 m sphere (but the caster) stops for 2.5 s =================
+const TF_R=50,TF_T=2.5,TF_RANGE=80,tfreezes=[];
+function timeFreeze(p,owner,remote){
+  if(!remote&&net&&owner&&owned(owner))net.send('tfreeze',{p:v3a(p),o:owner.id});
+  const mat=domeMat(0x87cefa,0x0a2a8a,0.24,0.8),m=new THREE.Mesh(domeGeo,mat);m.position.copy(p);scene.add(m);
+  const tf={p:p.clone(),owner,t0:now,m,mat};tfreezes.push(tf);
+  // fighters you control stop dead
+  for(const e of ents){
+    if(e===owner||!e.alive||!owned(e)||e.pos.distanceTo(p)>TF_R)continue;
+    e.frozenUntil=Math.max(e.frozenUntil,now+TF_T);e.dashT=0;e.chargeT=0;e.vel.set(0,0,0);
+    if(e===player)toast('⏸ TIME STOPPED','#9fe0ff');
+  }
+  // so do bullets, rockets and anything thrown (not the caster's)
+  for(const pr of projs)if(pr.owner!==owner&&pr.pos.distanceTo(p)<TF_R)pr.stopUntil=now+TF_T;
+  for(const n of nades)if(n.owner!==owner&&n.pos.distanceTo(p)<TF_R)n.stopUntil=now+TF_T;
+  if(authority())for(const z of zombies)if(z.alive&&z.pos.distanceTo(p)<TF_R)z.stopUntil=now+TF_T;
+  const v=Math.max(.2,vol2(p));tone(1200,300,.8,'sine',.18*v);tone(600,150,1.2,'triangle',.1*v);noise(.6,.15*v,4000,'highpass',0);
+}
+function updateTimeFreezes(){
+  for(let i=tfreezes.length-1;i>=0;i--){
+    const tf=tfreezes[i],age=now-tf.t0,grow=Math.min(1,age/0.25),fade=age>TF_T-0.4?Math.max(0,(TF_T-age)/0.4):1;
+    tf.m.scale.setScalar(TF_R*(0.15+0.85*(1-Math.pow(1-grow,3))));tf.mat.uniforms.fade.value=fade;
+    if(age>=TF_T){scene.remove(tf.m);tf.mat.dispose();tfreezes.splice(i,1);}
+  }
+}
+
+// ================= DOMAIN EXPANSION: an 80 m dome where you stood; for 10 s nobody inside but you can use skills (or zoom) =================
+const DOM_R=80,DOM_T=10,domains=[];
+function domainExpand(p,owner,remote){
+  if(!remote&&net&&owner&&owned(owner))net.send('domain',{p:v3a(p),o:owner.id});
+  const mat=domeMat(0xd9b8ff,0x3c0a6e,0.24,0.9),m=new THREE.Mesh(domeGeo,mat);m.position.copy(p);scene.add(m);
+  // a runed circle crowns the dome
+  const rm=new THREE.MeshBasicMaterial({map:RUNE_TEX,color:0xb57bff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});rm.userData.own=true;
+  const rune=new THREE.Mesh(new THREE.PlaneGeometry(1,1),rm);rune.rotation.x=-Math.PI/2;scene.add(rune);
+  domains.push({p:p.clone(),owner,t0:now,m,mat,rune,rm});
+  if(owner===player)toast('🔮 DOMAIN EXPANSION · nobody else can use skills here for 10s','#d9b8ff');
+  else if(player.alive&&player.pos.distanceTo(p)<DOM_R)toast('🔮 SEALED IN A DOMAIN · no skills or zooms','#d9b8ff');
+  const v=Math.max(.2,vol2(p));tone(90,180,1.5,'sawtooth',.14*v);tone(360,720,1.2,'sine',.1*v);noise(1.2,.12*v,800,'lowpass',200);
+}
+function updateDomains(){
+  for(let i=domains.length-1;i>=0;i--){
+    const d=domains[i],age=now-d.t0,grow=Math.min(1,age/0.7),fade=age>DOM_T-0.6?Math.max(0,(DOM_T-age)/0.6):1;
+    const r=DOM_R*(1-Math.pow(1-grow,3));d.m.scale.setScalar(Math.max(0.1,r));d.mat.uniforms.fade.value=fade;
+    d.rune.position.set(d.p.x,d.p.y+r+0.5,d.p.z);const rs=r*0.55;d.rune.scale.set(rs,rs,1);d.rune.rotation.z+=0.01;d.rm.opacity=0.9*fade;
+    if(age>=DOM_T){scene.remove(d.m);scene.remove(d.rune);d.mat.dispose();d.rm.dispose();d.rune.geometry.dispose();domains.splice(i,1);}
+  }
+}
+// is this fighter inside somebody else's domain right now?
+const sealed=e=>domains.some(d=>d.owner!==e&&now-d.t0<DOM_T&&e.pos.distanceTo(d.p)<DOM_R);
+function clearDomes(){for(const tf of tfreezes){scene.remove(tf.m);tf.mat.dispose();}tfreezes.length=0;for(const d of domains){scene.remove(d.m);scene.remove(d.rune);}domains.length=0;}
 function feed(e,src){
   if(e===player)SFX.death();else if(src===player)SFX.kill();
   const who=src&&src!==e?src.name:null;
@@ -1633,11 +1695,15 @@ function rayMarch(o,d,maxD,ignore){
 }
 function fire(e,dir,origin){
   if(over||now<e.frozenUntil||now<e.fireReady)return;
+  if(!origin)origin=eye(e).addScaledVector(dir,1);
   if(e.mutant){e.fireReady=now+0.65;claw(e,dir);return;}
   if(isGiant(e)){e.fireReady=now+1.5;megaSlash(e,dir,false,null,55);return;}
-  if(e.special){
+  if(e.special&&sealed(e)&&e===player&&!(e.sealNagT>now)){e.sealNagT=now+1.5;toast('🔮 SEALED · no skills inside the domain','#d9b8ff');}
+  if(e.special&&!sealed(e)){
     const sp=e.special;e.specialN=(e.specialN||1)-1;if(e.specialN<=0){e.special=null;e.specialN=0;}e.fireReady=now+0.7;
-    if(['blackhole','eball','laser','meteor','firestorm'].includes(sp))runeCircle(e,dir,{blackhole:0xb06aff,eball:0x5ff3ff,laser:0xff4a6a,meteor:0xff8a3a,firestorm:0xff5a1a}[sp]);
+    if(['blackhole','eball','laser','meteor','firestorm','timefreeze','domain'].includes(sp))runeCircle(e,dir,{blackhole:0xb06aff,eball:0x5ff3ff,laser:0xff4a6a,meteor:0xff8a3a,firestorm:0xff5a1a,timefreeze:0x87cefa,domain:0xb57bff}[sp]);
+    if(sp==='timefreeze'){const ea=eye(e),t=rayMarch(ea,dir,TF_RANGE,e);timeFreeze(ea.addScaledVector(dir,Math.min(TF_RANGE,Math.max(6,t-1))),e);return;}
+    if(sp==='domain'){domainExpand(e.pos.clone(),e);return;}
     if(sp==='blackhole'){const ea=eye(e),t=rayMarch(ea,dir,130,e);spawnHole(ea.addScaledVector(dir,Math.max(8,t-2)),e);}
     else if(sp==='eball'){e.fireReady=now+0.9;const o=eye(e).addScaledVector(dir,2.5);const mesh=projMesh('eball');scene.add(mesh);addProj({bomb:true,kind:'eball',owner:e,pos:o,vel:dir.clone().multiplyScalar(70),life:4,mesh});SFX.gun('eball',e);if(e===player)vmKick=0.25;}
     else if(sp==='laser'){e.fireReady=now+LASER_T+0.2;startLaser(e,dir);}
@@ -1757,7 +1823,7 @@ function updateProjs(dt){
   // someone else's bullet flying past your head
   for(const pr of projs){if(pr.kind!=='bullet'||pr.owner===player||pr.whz||!player.alive)continue;if(pr.pos.distanceTo(camera.position)<4){pr.whz=true;SFX.whiz(at(pr.pos).pan);}}
   for(let i=projs.length-1;i>=0;i--){
-    const pr=projs[i];pr.life-=dt;
+    const pr=projs[i];if(now<(pr.stopUntil||0))continue;pr.life-=dt;
     if(pr.kind==='bomb'||pr.kind==='sticky')pr.vel.y-=22*dt;else if(pr.kind==='glob'||pr.kind==='magma')pr.vel.y-=14*dt;
     if(pr.kind==='magma'&&Math.random()<.6){tc.set(Math.random()<.5?0xffb020:0xff4a10);sparks.spawn(pr.pos.x,pr.pos.y,pr.pos.z,(Math.random()-.5)*3,Math.random()*2,(Math.random()-.5)*3,.4,tc,1.1);}
     if(pr.kind==='eball'){for(let q=0;q<2;q++){tc.set(Math.random()<.5?0xfff6c8:0xffcc2a);sparks.spawn(pr.pos.x+(Math.random()-.5)*2,pr.pos.y+(Math.random()-.5)*2,pr.pos.z+(Math.random()-.5)*2,(Math.random()-.5)*4,(Math.random()-.5)*4,(Math.random()-.5)*4,.35,tc,1.6);}pr.mesh.scale.setScalar(1.6+Math.sin(now*30)*0.12);}
@@ -2133,8 +2199,8 @@ const PU={
   nocd:{name:'NO COOLDOWN',color:0x31e7ff,icon:'⚡'},
   bomb:{name:'BOMBS',color:0xff8a1f,icon:'💣'},
   slash:{name:'SWORD',color:0xff3b78,icon:'⚔'},
-  slow:{name:'SLOW',color:0xb36bff,icon:'🐌'},
-  freeze:{name:'FREEZE',color:0x8fe3ff,icon:'❄'},
+  slow:{name:'DOMAIN EXPANSION',color:0xb36bff,icon:'🔮'},
+  freeze:{name:'TIME FREEZE',color:0x87cefa,icon:'⏸'},
   drone:{name:'DRONE',color:0x9cff57,icon:'🛸'},
   blackhole:{name:'BLACK HOLE',color:0x7a3cff,icon:'🕳'},
   mega:{name:'MEGA SLASH',color:0xff1f5a,icon:'🗡'},
@@ -2253,8 +2319,8 @@ function applyPU(e,k,use){
   else if(k==='magma'){e.weapon='magma';e.weaponUntil=now+12;}
   else if(k==='giant'){e.giantPending=now+PILLAR_T;e.shieldUntil=Math.max(e.shieldUntil,now+PILLAR_T);pillarAura(e);}
   else if(k==='slash'){e.weapon='slash';e.weaponUntil=Infinity;}
-  else if(k==='slow'){foes.forEach(o=>affect(o,'slow',e));}
-  else if(k==='freeze'){foes.forEach(o=>affect(o,'freeze',e));}
+  else if(k==='slow'){e.special='domain';e.specialN=1;}
+  else if(k==='freeze'){e.special='timefreeze';e.specialN=1;}
   else if(k==='blackhole'||k==='mega'||k==='eball'||k==='laser'||k==='meteor'||k==='firestorm'||k==='sticky'){e.special=k;e.specialN=k==='mega'||k==='eball'||k==='sticky'?3:1;}
   else if(k==='drone'){e.droneUntil=mode!=='super'?Infinity:now+15;e.droneFire=now+1;}
   else if(k==='stealth'){e.stealthUntil=now+10;e.revealUntil=0;}
@@ -2276,7 +2342,7 @@ function applyPU(e,k,use){
   else if(k==='compass'){e.compassUntil=now+15;}
   if(!me)return;
   const nm=near?near.name:'';
-  const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 6s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🐌 ENEMIES SLOWED · 5s',freeze:'❄ ENEMIES FROZEN · 3s',
+  const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
     compass:'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap 🧨 to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
@@ -2390,6 +2456,7 @@ function clearPools(){for(const P of pools){scene.remove(P.g);if(P.L)P.L.intensi
 let invFullT=0,invKey=null;
 function usePU(i){
   if(!running||over||paused||(mode!=='super'&&mode!=='zombie')||!player.alive||player.mutant||i>=player.inv.length)return;
+  if(sealed(player)){toast('🔮 SEALED · no skills inside the domain','#d9b8ff');return;}
   if(mode==='zombie'&&(player.inv[i]==='frag'||player.inv[i]==='flare')){playerThrow(player.inv[i]);return;}
   if(mode==='zombie'&&player.inv[i]==='mine'){placeMine(player);return;}
   const k=player.inv.splice(i,1)[0];applyPU(player,k,true);
@@ -2502,7 +2569,7 @@ function throwNade(e,kind,dir){
 }
 function updateNades(dt){
   for(let i=nades.length-1;i>=0;i--){
-    const n=nades[i];n.fuse-=dt;n.vel.y-=G*dt;
+    const n=nades[i];if(now<(n.stopUntil||0))continue;n.fuse-=dt;n.vel.y-=G*dt;
     const steps=Math.max(1,Math.ceil(n.vel.length()*dt/0.5));
     for(let s=0;s<steps;s++)for(const a of AX){
       const d=n.vel[a]*dt/steps;n.pos[a]+=d;
@@ -2783,7 +2850,7 @@ function updateZombies(dt){
     zFlowT-=dt;if(zFlowT<=0){zFlowT=0.35;zFlow();}
     const sp=8+6*k;
     for(const z of zombies){
-      if(!z.alive)continue;
+      if(!z.alive||now<(z.stopUntil||0))continue;
       let tgt=null,td=1e9;for(const f of fs){const d=f.pos.distanceTo(z.pos);if(hidden(f)&&d>3)continue;if(d<td){td=d;tgt=f;}}
       let dx=0,dz=0;
       if(tgt&&td<9&&Math.abs(tgt.pos.y-z.pos.y)<4){dx=tgt.pos.x-z.pos.x;dz=tgt.pos.z-z.pos.z;}
@@ -2837,7 +2904,7 @@ function aiUpdate(a,dt){
     if(a.seenT>diff.react){
       if(a.mutant){if(dist<5)fire(a,to.clone().normalize(),ea);else if(dist<CHARGE_RANGE-2&&dist>7&&Math.abs(to.y)<4)charge(a,to);}
       else if(isGiant(a)){if(dist<52)fire(a,to.clone().normalize(),ea);}
-      else if(a.special){if(dist<({mega:50,sticky:45,firestorm:90}[a.special]||110))fire(a,to.clone().normalize(),ea);}
+      else if(a.special){if(dist<({mega:50,sticky:45,firestorm:90,timefreeze:75,domain:60}[a.special]||110))fire(a,to.clone().normalize(),ea);}
       else if(w==='slash'){if(dist<14)fire(a,to.clone().normalize(),ea);}
       else if(dist<((w==='bomb'||w==='poison'||w==='magma')?150:gs?gs.range():190)){
         const spd=w==='bomb'?115:(w==='poison'||w==='magma')?90:gs.speed,tt=dist/spd,d=to.clone().addScaledVector(p.vel,tt*0.55);
@@ -3016,6 +3083,7 @@ function chips(e){
   if(e.flare>0)a.push('🎆×'+e.flare);
   if(now<e.blindUntil)a.push('😵 '+s(e.blindUntil));
   if(now<e.burnUntil)a.push('🔥 '+s(e.burnUntil));
+  if(sealed(e))a.push('🔮 SEALED');
   if(e.mutant)a.push('🧟 MUTANT');else if(now<(e.nvgUntil||0))a.push('🥽 '+s(e.nvgUntil));
   if(e.torch)a.push(e.torchOn?'🔦 ON':'🔦 OFF');
   if(now<e.stealthUntil)a.push('👻 '+s(e.stealthUntil));
@@ -3025,7 +3093,7 @@ function chips(e){
   if(isGiant(e))a.push('👺 '+s(e.giantUntil));
   if(e.weapon==='slash')a.push('⚔ SWORD');
   if(e.laser&&now<e.laser.until)a.push('🔴 '+Math.ceil(e.laser.until-now)+'s');
-  if(e.special)a.push(e.special==='sticky'?'🍯×'+e.specialN:e.special==='meteor'?'☄ READY':e.special==='firestorm'?'🌪 READY':e.special==='mega'?'🗡×'+e.specialN:e.special==='eball'?'🌕×'+e.specialN:e.special==='laser'?'🔴 READY':'🕳 READY');
+  if(e.special)a.push(e.special==='timefreeze'?'⏸ READY':e.special==='domain'?'🔮 READY':e.special==='sticky'?'🍯×'+e.specialN:e.special==='meteor'?'☄ READY':e.special==='firestorm'?'🌪 READY':e.special==='mega'?'🗡×'+e.specialN:e.special==='eball'?'🌕×'+e.specialN:e.special==='laser'?'🔴 READY':'🕳 READY');
   if(now<e.droneUntil)a.push('🛸 '+s(e.droneUntil));
   if(now<e.shieldUntil)a.push('🛡 '+s(e.shieldUntil));
   if(e.meteor)a.push('☄ '+e.meteor.left);
@@ -3097,7 +3165,7 @@ function updateHUD(){
   $('cdTxt').textContent=frozen?'FROZEN':stun?'STUN '+(player.stunUntil-now).toFixed(1):now<player.noCdUntil?'NO CD':rem>0?rem.toFixed(1)+'s':'READY';
   if(stun)$('cdArc').setAttribute('stroke','#fff35c');
   cd.classList.toggle('ready',rem<=0&&!frozen&&!stun);
-  if(mode==='super'){const zr=rem<=0&&!frozen&&!stun,zl=zr?'ZOOM':frozen?'FROZEN':stun?'STUN':rem.toFixed(1)+'s';$('zoomBtn').classList.toggle('cool',!zr);const zs=$('zoomBtn').lastElementChild;if(zs.textContent!==zl)zs.textContent=zl;
+  if(mode==='super'){const sl=sealed(player),zr=rem<=0&&!frozen&&!stun&&!sl,zl=zr?'ZOOM':sl?'SEALED':frozen?'FROZEN':stun?'STUN':rem.toFixed(1)+'s';$('zoomBtn').classList.toggle('cool',!zr);const zs=$('zoomBtn').lastElementChild;if(zs.textContent!==zl)zs.textContent=zl;
     // the ring around the zoom button fills back up as the cooldown runs out
     const za=$('zArc');za.setAttribute('stroke-dashoffset',(289*Math.min(1,stun?(player.stunUntil-now)/5:rem/tot)).toFixed(1));
     za.setAttribute('stroke',stun?'#fff35c':frozen?'#9fe9ff':now<player.noCdUntil?'#31e7ff':rem>0?'#ffb84d':'#5dffb0');}
@@ -3119,14 +3187,15 @@ function updateHUD(){
         $('rArc').setAttribute('stroke-dashoffset',(276.5*(rl?1-k:1)).toFixed(1));}}
   }
   $('mutv').classList.toggle('on',!!(player.mutant&&player.alive&&running));
+  $('domv').classList.toggle('on',!!(running&&player.alive&&sealed(player)));
   // overlays
   $('speed').style.opacity=player.dashT>0?1:0;
   $('slowv').style.opacity=now<player.slowUntil?0.8:0;
   const fr=$('frost');fr.style.opacity=frozen?1:0;if(frozen)fr.textContent='FROZEN '+(player.frozenUntil-now).toFixed(1);
   const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
   if(wk!==lastWeapon){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
-    $('fireIco').textContent={gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
-    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
+    $('fireIco').textContent={timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
+    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('cross').style.opacity=scoping?0:1;
   // swap prompt
@@ -3211,10 +3280,10 @@ function resetGame(seed,roster,myId){
   for(const c of clouds)c.puffs.forEach(p=>scene.remove(p));clouds.length=0;
   for(const h of holes)scene.remove(h.g);holes.length=0;hideLasers();clearPools();
   for(const ch of chunks)scene.remove(ch.mesh);chunks.length=0;
-  clearZombies();zSpawnT=1;zFlowT=0;zQueue=0;zWave=-1;zWaveSeen=-1;setupFlarePool();clearStickies();clearStorms();clearMines();
+  clearZombies();zSpawnT=1;zFlowT=0;zQueue=0;zWave=-1;zWaveSeen=-1;setupFlarePool();clearStickies();clearStorms();clearMines();clearDomes();
   buildRoster(roster,myId);
   player.mutant=false;player.nvgUntil=0;player.chargeT=0;player.chargeReady=0;
-  $('mutv').classList.remove('on');$('mutWarn').classList.remove('show');$('zoomBtn').querySelector('b').textContent='⇢';canvas.style.filter='';
+  $('mutv').classList.remove('on');$('domv').classList.remove('on');$('mutWarn').classList.remove('show');$('zoomBtn').querySelector('b').textContent='⇢';canvas.style.filter='';
   for(const sp of scent.pool)sp.visible=false;scent.pts=null;
   now=0;over=false;shake=0;lastWeapon='';scoping=false;specTarget=null;
   resetZone(seed);
@@ -3312,7 +3381,7 @@ const PU_INFO={
   blackhole:()=>'Next attack opens a giant black hole at the crosshair that pulls everything in',
   nova:()=>'Explodes around you, hurting and burning every enemy within 50m',
   poison:()=>'Fires globs that leave a toxic cloud for 5s, 12s',
-  giant:()=>'Become a samurai as tall as a building for 6s. Giant slashes (half Mega slash range, every 1.5s), 80% less damage taken, and zooms stay low but slam the ground where they end. No power-ups while giant',
+  giant:()=>'A pillar of light comes down on you, then you become a samurai as tall as a building for 10s. Giant slashes (half Mega slash range, every 1.5s), 80% less damage taken, and zooms stay low but slam the ground where they end. No power-ups while giant',
   magma:()=>'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
   laser:()=>'Your next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches and cutting into buildings',
@@ -3333,8 +3402,8 @@ const PU_INFO={
   flare:()=>'+3 flares that light up where they land for 15s. 🎆 button, 4 or V',
   shield:()=>'Blocks all damage for 2s',
   heal:()=>'Restores 35 HP',
-  slow:()=>'Slows your enemies for 5s',
-  freeze:()=>'Freezes your enemies for 3s'
+  slow:()=>'Domain expansion: your next attack raises an 80m dome where you stand. For 10s nobody inside it but you can use skills or zoom',
+  freeze:()=>'Time freeze: your next attack stops time in a 100m-wide sphere where you aim (up to 80m away). Everything inside except you freezes for 2.5s'
 };
 // the same lists pickType() draws from, so this always matches what can spawn
 function puKeysFor(m,k){return m==='zombie'?Object.keys(ZM_W):k==='dm'?Object.keys(DM_W):m!=='super'?NORMAL_PU:SUPER_PU;}
@@ -3473,7 +3542,7 @@ function update(dt){
     }
   }
   for(const e of ents)if(owned(e))updateCharge(e,dt);
-  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updatePools(dt);updateHoles(dt);updateStorms(dt);updateStickies();updateChainBolts();updateScent(dt);updateMines();updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
+  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updatePools(dt);updateHoles(dt);updateStorms(dt);updateStickies();updateChainBolts();updateScent(dt);updateMines();updateTimeFreezes();updateDomains();updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
   // building physics is decided by the host; clients get the results
   if(authority()){structT-=dt;if(structT<=0&&(pendingCells.length||pendingBids.size)){checkStructure();structT=0.12;}}
   else{pendingCells.length=0;pendingBids.clear();}
@@ -3863,6 +3932,8 @@ function onNetEvent(d){
     case 'mineBoom':removeMine(d.i);break;
     case 'rune':if(src)runeCircle(src,new THREE.Vector3(...d.d),d.c,true);break;
     case 'pillar':if(src)pillarAura(src,true);break;
+    case 'tfreeze':timeFreeze(new THREE.Vector3(...d.p),src,true);break;
+    case 'domain':domainExpand(new THREE.Vector3(...d.p),src,true);break;
     case 'roar':if(src){SFX.groan(src.pos);noise(.5,.3*Math.max(.2,vol(src)),400,'lowpass',80);}break;
     case 'lchain':if(src)lightningChain(src,true,(d.p||[]).map(a=>new THREE.Vector3(...a)));break;
     case 'hit':{const t=entById(d.to);if(t&&owned(t))damage(t,d.a,entById(d.s));break;}
@@ -3926,7 +3997,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
