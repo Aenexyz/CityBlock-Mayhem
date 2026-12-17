@@ -122,6 +122,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🗡 Mega slash | 3 charges: each of your next 3 attacks is a 110m slash that cuts through buildings |
 | 🕳 Black hole | Next attack opens a giant black hole that pulls everything in (SuperHuman only) |
 | 🌕 Energy ball | 3 charges: each attack launches a big bright white ball with a yellow aura that flies to the crosshair and blasts on impact (SuperHuman only) |
+| 👺 Giant samurai | For 6s you become a samurai as tall as a building: giant slashes (half Mega slash range, one every 1.5s), 80% less damage taken, zooms stay on the ground (no flying over buildings) and slam the ground where they end. No power-ups while giant (SuperHuman only) |
 | 🌋 Magma | Weapon for 12s: throws blobs of magma that leave a pool on the ground or wall, burning anyone in it for 6s (SuperHuman only) |
 | 🔴 Laser beam | Next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches (30 damage per second) and cutting into buildings (SuperHuman only) |
 | 🛸 Drone | Shoots the nearest enemy every 1s at short range. 15s, or permanent in Normal |

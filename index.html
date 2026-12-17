@@ -1084,7 +1084,11 @@ const owned=e=>e===player||(e.isAI&&authority());
 const enemiesOf=e=>ents.filter(o=>o!==e&&o.alive);
 function nearestEnemy(e,visibleOnly){let b=null,bd=1e9;for(const o of enemiesOf(e)){if(visibleOnly&&hidden(o))continue;const d=o.pos.distanceTo(e.pos);if(d<bd){bd=d;b=o;}}return b;}
 const entById=id=>ents.find(e=>e.id===id);
-const eye=e=>new THREE.Vector3(e.pos.x,e.pos.y+0.9,e.pos.z);
+// Giant samurai (SuperHuman): as tall as a building for 6s
+const GIANT_T=6,GIANT_W=3.5;
+const giantH=()=>Math.min(36,mapCfg().ceil-4);
+const isGiant=e=>now<(e.giantUntil||0);
+const eye=e=>new THREE.Vector3(e.pos.x,e.pos.y+(isGiant(e)?giantH()-HY-1.5:0.9),e.pos.z);
 const fwd=(yaw,pitch)=>new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
 let now=0,running=false,over=false,shake=0;
 
@@ -1097,6 +1101,7 @@ function boxHits(x,y,z){
 const AX=['x','y','z'];
 function physics(e,dt){
   if(now<e.frozenUntil){e.vel.set(0,0,0);e.dashT=0;return;}
+  const dashing0=e.dashT>0;
   const slow=now<e.slowUntil?0.45:1;
   if(e.dashT>0){
     e.vel.copy(e.dashDir).multiplyScalar(DASH_SPEED*slow);
@@ -1134,7 +1139,7 @@ function physics(e,dt){
         if(a==='y'&&d.y<0){e.onGround=true;impact=Math.max(impact,-e.vel.y);}
         e.vel[a]=0;d[a]=0;
         if(e.dashT>0){
-          if(a!=='y'&&!atEdge&&mode==='super'&&Math.abs(e.dashDir[a])>0.15){
+          if(a!=='y'&&!atEdge&&mode==='super'&&!isGiant(e)&&Math.abs(e.dashDir[a])>0.15){
             // zoomed into a building: turn the rest of the zoom into a run up its side
             if(!e.wallRun){e.wallDir.set(a==='x'?Math.sign(e.dashDir.x):0,0,a==='z'?Math.sign(e.dashDir.z):0);e.wallRun=true;if(e===player){shake=Math.max(shake,0.35);SFX.land(.6);}}
             e.dashDir[a]=0;e.dashDir.y=Math.max(e.dashDir.y,0.92);e.dashDir.normalize();
@@ -1143,23 +1148,29 @@ function physics(e,dt){
       }
     }
   }
+  if(dashing0&&e.dashT<=0&&isGiant(e))giantStomp(e);
   if(impact>24&&!wasDash){
     if(e===player){shake=Math.max(shake,Math.min(1.2,impact/50));SFX.land(1);}
     if(impact>50)damage(e,(impact-50)*0.6,null);
   }
+}
+function giantStomp(e){
+  const p=new THREE.Vector3(e.pos.x,e.pos.y-HY+1,e.pos.z);
+  explode(p,e,{R:7,DR:18,DMG:30,KB:45,sc:13,noSelf:1});
+  if(e===player)shake=Math.max(shake,1.5);
 }
 function dashReady(e){return now>=e.cdReady&&now>=e.frozenUntil&&now>=e.stunUntil;}
 function tryDash(e,dir){
   if(!dashReady(e)||over)return false;
   if(dir.lengthSq()<1e-6)return false;
   const slow=now<e.slowUntil?0.45:1;
-  e.dashDir.copy(dir).normalize();e.dashT=mapCfg().dash/(DASH_SPEED*slow);
+  e.dashDir.copy(dir);if(isGiant(e)){e.dashDir.y=0;if(e.dashDir.lengthSq()<1e-4)return false;}e.dashDir.normalize();e.dashT=mapCfg().dash/(DASH_SPEED*slow);
   e.cdReady=now+(now<e.noCdUntil?0.15:COOLDOWN);
   SFX.dash(vol(e));
   return true;
 }
 function vol(e){return e===player?1:Math.max(0,1-e.pos.distanceTo(player.pos)/260);}
-function inBox(p,e,r){return Math.abs(p.x-e.pos.x)<HX+r&&Math.abs(p.y-e.pos.y)<HY+r&&Math.abs(p.z-e.pos.z)<HX+r;}
+function inBox(p,e,r){if(isGiant(e)){const b=e.pos.y-HY;return Math.abs(p.x-e.pos.x)<GIANT_W+r&&Math.abs(p.z-e.pos.z)<GIANT_W+r&&p.y>b-r&&p.y<b+giantH()+r;}return Math.abs(p.x-e.pos.x)<HX+r&&Math.abs(p.y-e.pos.y)<HY+r&&Math.abs(p.z-e.pos.z)<HX+r;}
 function clearLine(a,b){if(smokeBlocks(a,b))return false;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,n=Math.ceil(Math.hypot(dx,dy,dz)/2);for(let i=1;i<n;i++){const t=i/n;if(solidAt(a.x+dx*t,a.y+dy*t,a.z+dz*t))return false;}return true;}
 // a line of sight is blocked if it passes through any smoke cloud
 function smokeBlocks(a,b){
@@ -1179,6 +1190,7 @@ function damage(e,amt,src,quiet){
   if(over||amt<=0||!e.alive)return;
   if(!owned(e)){if(net&&(src?owned(src):authority()))net.send('hit',{to:e.id,a:+amt.toFixed(2),s:src?src.id:null});if(src===player&&!quiet)hitMarker();return;}
   if(now<e.shieldUntil){if(!quiet){burst(eye(e),0x4fd1ff,6);if(src===player)SFX.nope();}return;}
+  if(isGiant(e))amt*=0.2; // the samurai's armor takes 80% off every hit
   // armor soaks 60% of each hit until it's used up (vest first, then helmet)
   if(e.vest+e.helm>0){
     let soak=amt*0.6;const a1=Math.min(e.vest,soak);e.vest-=a1;soak-=a1;const a2=Math.min(e.helm,soak);e.helm-=a2;
@@ -1191,7 +1203,7 @@ function damage(e,amt,src,quiet){
 }
 function killEnt(e,src){
   if(!e.alive)return;
-  e.alive=false;e.hp=0;e.dashT=0;e.deaths=(e.deaths||0)+1;
+  e.alive=false;e.hp=0;e.dashT=0;e.giantUntil=0;e.deaths=(e.deaths||0)+1;
   if(rule==='time'&&owned(e))e.respawnAt=now+RESPAWN;
   if(src&&src!==e){src.kills++;if(rule==='zombie')src.pts=(src.pts||0)+50;}
   feed(e,src);
@@ -1261,9 +1273,16 @@ function makeAvatar(col,name){
   bg.renderOrder=20;fg.renderOrder=21;fg.position.z=0.01;hb.add(bg,fg);bg.visible=false;fg.visible=false;
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:nameTex(name,col),transparent:true,depthTest:false,depthWrite:false}));tag.scale.set(4.6,1,1);tag.position.y=0.75;tag.renderOrder=22;hb.add(tag);
   const sh=new THREE.Mesh(new THREE.SphereGeometry(2.6,20,14),new THREE.MeshBasicMaterial({color:0x4fd1ff,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false}));sh.visible=false;g.add(sh);
+  // samurai armour, shown only in Giant Samurai form
+  const sam=new THREE.Group();g.add(sam);sam.visible=false;
+  const lac=new THREE.MeshLambertMaterial({color:0x8c1018,emissive:0x2a0004}),gold=new THREE.MeshBasicMaterial({color:0xf2c14e}),steel=new THREE.MeshBasicMaterial({color:0xe8eef5});
+  const sb=(w,h,d,x,y,z,m,rx,rz)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);if(rx)b.rotation.x=rx;if(rz)b.rotation.z=rz;sam.add(b);return b;};
+  sb(1.0,0.35,1.0,0,1.45,0,lac);sb(1.3,0.08,1.2,0,1.3,0,lac);sb(0.7,0.12,0.06,-0.2,1.72,-0.45,gold,0,0.55);sb(0.7,0.12,0.06,0.2,1.72,-0.45,gold,0,-0.55);
+  sb(0.6,0.35,0.9,-0.95,0.62,0,lac);sb(0.6,0.35,0.9,0.95,0.62,0,lac);sb(1.5,0.7,0.86,0,-0.35,0,lac);
+  sb(0.1,0.1,2.6,0.9,-0.25,-1.55,steel);sb(0.14,0.14,0.5,0.9,-0.25,-0.2,gold);
   scene.add(hb);
   scene.add(g);
-  return{g,body,ice,glow,hb,fg,sh,tag};
+  return{g,body,ice,glow,hb,fg,sh,tag,sam};
 }
 function dropAvatar(e){if(!e.model)return;scene.remove(e.model.g);scene.remove(e.model.hb);e.model=null;}
 function dropSpot(e){if(!e.spot)return;scene.remove(e.spot);scene.remove(e.spot.target);if(e.lens)e.model?.g.remove(e.lens);e.spot=null;e.lens=null;}
@@ -1344,15 +1363,17 @@ const GUNS={
   bazooka:{name:'BAZOOKA',rate:()=>1.3,dmg:()=>45,speed:95,rocket:true,life:5,range:()=>150,band:[30,100]}
 };
 const WRANK={gun:0,sniper:1,bazooka:2,ak47:3,shotgun:4};
+const _rp=new THREE.Vector3();
 function rayMarch(o,d,maxD,ignore){
   for(let t=0;t<maxD;t+=0.8){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t;
     if(y<0||solidAt(x,y,z))return t;
-    for(const e of ents){if(e===ignore||!e.alive)continue;if(Math.abs(x-e.pos.x)<HX&&Math.abs(y-e.pos.y)<HY&&Math.abs(z-e.pos.z)<HX)return t;}
+    for(const e of ents){if(e===ignore||!e.alive)continue;_rp.set(x,y,z);if(inBox(_rp,e,0))return t;}
     for(const e of zombies){if(!e.alive)continue;if(Math.abs(x-e.pos.x)<HX&&Math.abs(y-e.pos.y)<HY&&Math.abs(z-e.pos.z)<HX)return t;}}
   return maxD;
 }
 function fire(e,dir,origin){
   if(over||now<e.frozenUntil||now<e.fireReady)return;
+  if(isGiant(e)){e.fireReady=now+1.5;megaSlash(e,dir,false,null,55);return;}
   if(e.special){
     const sp=e.special;e.specialN=(e.specialN||1)-1;if(e.specialN<=0){e.special=null;e.specialN=0;}e.fireReady=now+0.7;
     if(sp==='blackhole'){const ea=eye(e),t=rayMarch(ea,dir,130,e);spawnHole(ea.addScaledVector(dir,Math.max(8,t-2)),e);}
@@ -1507,6 +1528,7 @@ function explode(p,owner,o={},remote){
   for(const e of ents){
     if(!e.alive||!owned(e))continue;
     const d=e.pos.distanceTo(p);
+    if(o.noSelf&&e===owner)continue;
     if(d<DR){const f=1-d/DR;if(e!==owner)damage(e,DMG*(0.25+0.75*f),owner);
       const dir=e.pos.clone().sub(p).normalize();e.vel.addScaledVector(dir,KB*f);e.vel.y+=KB*0.37*f;e.dashT=0;}
   }
@@ -1629,14 +1651,15 @@ function updateHoles(dt){
 }
 
 // ---- Mega slash ----
-function megaSlash(e,dir,remote,from){
-  const ea=from||eye(e),R=110;
-  if(!remote&&net)net.send('slash',{o:e.id,p:v3a(ea),d:v3a(dir),m:1});
+function megaSlash(e,dir,remote,from,range){
+  const ea=from||eye(e),R=range||110;
+  if(!remote&&net)net.send('slash',{o:e.id,p:v3a(ea),d:v3a(dir),m:1,r:R});
   const up=new THREE.Vector3(0,1,0),upP=up.clone().addScaledVector(dir,-up.dot(dir));if(upP.lengthSq()<1e-4)upP.set(1,0,0);upP.normalize();
   for(const o of ents){
     if(o===e||!o.alive||!owned(o))continue;
     const to=eye(o).sub(ea),L0=to.length();
-    if(L0<R&&L0>0&&Math.abs(to.dot(upP))<8&&to.dot(dir)/L0>0.6){damage(o,45,e);o.vel.addScaledVector(dir,40);}
+    // a giant's slash is a wide sweep from up high, so it only needs the fighter to be in front within range
+    if(L0<R&&L0>0&&(range?to.dot(dir)/L0>0.5:Math.abs(to.dot(upP))<8&&to.dot(dir)/L0>0.6)){damage(o,45,e);o.vel.addScaledVector(dir,40);}
   }
   const r=Math.ceil(R/S),cx=Math.floor(ea.x/S),cy=Math.floor(ea.y/S),cz=Math.floor(ea.z/S);let removed=0;
   for(let y=Math.max(0,cy-r);y<=Math.min(NY-1,cy+r);y++)for(let z=Math.max(0,cz-r);z<=Math.min(NZ-1,cz+r);z++)for(let x=Math.max(0,cx-r);x<=Math.min(NX-1,cx+r);x++){
@@ -1644,7 +1667,7 @@ function megaSlash(e,dir,remote,from){
     const vx=(x+.5)*S-ea.x,vy=(y+.5)*S-ea.y,vz=(z+.5)*S-ea.z,L=Math.hypot(vx,vy,vz);
     if(L>R||L<1)continue;
     const along=(vx*dir.x+vy*dir.y+vz*dir.z)/L;if(along<0.6)continue;
-    if(Math.abs(vx*upP.x+vy*upP.y+vz*upP.z)<5.2&&removeVoxel(x,y,z,removed%6===0))removed++;
+    if(Math.abs(vx*upP.x+vy*upP.y+vz*upP.z)<(range?9:5.2)&&removeVoxel(x,y,z,removed%6===0))removed++;
   }
   const grp=new THREE.Group(),piv=new THREE.Group();grp.add(piv);
   const mat=new THREE.MeshBasicMaterial({color:0xff2b62,transparent:true,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false});mat.userData.own=true;
@@ -1729,7 +1752,8 @@ const PU={
   flare:{name:'FLARES',color:0xff3b2f,icon:'🎆'},
   eball:{name:'ENERGY BALL',color:0xffe45c,icon:'🌕'},
   laser:{name:'LASER BEAM',color:0xff2a4a,icon:'🔴'},
-  magma:{name:'MAGMA',color:0xff5a14,icon:'🌋'}
+  magma:{name:'MAGMA',color:0xff5a14,icon:'🌋'},
+  giant:{name:'GIANT SAMURAI',color:0xd4202c,icon:'👺'}
 };
 const PU_KEYS=Object.keys(PU);
 const GEAR=['vest','helmet','flash','smoke'];
@@ -1738,7 +1762,7 @@ const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.4,heal:1.7,stealth:.7,nvg:1,shot
 // SuperHuman: no plain sword (Mega slash takes its place)
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash'].includes(k));
 const DM_W={bomb:3,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,torch:1.6,shield:.35,slash:.3,slow:.3,freeze:.3,drone:.3,mega:.3,stealth:.4};
-const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9};
+const PU_W={nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
 function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',ks=zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU,Wt=zm?ZM_W:dm?DM_W:PU_W;let t=0;for(const k of ks)t+=Wt[k];let r=Math.random()*t;for(const k of ks){r-=Wt[k];if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
@@ -1779,6 +1803,7 @@ function applyPU(e,k){
   else if(k==='bomb'){e.weapon='bomb';e.weaponUntil=now+12;}
   else if(k==='poison'){e.weapon='poison';e.weaponUntil=now+12;}
   else if(k==='magma'){e.weapon='magma';e.weaponUntil=now+12;}
+  else if(k==='giant'){e.giantUntil=now+GIANT_T;e.dashT=0;e.wallRun=false;tone(70,35,1,'sawtooth',.25*vol(e));SFX.boom(.8,eye(e));if(e===player)shake=1;}
   else if(k==='slash'){e.weapon='slash';e.weaponUntil=Infinity;}
   else if(k==='slow'){foes.forEach(o=>affect(o,'slow',e));}
   else if(k==='freeze'){foes.forEach(o=>affect(o,'freeze',e));}
@@ -1801,7 +1826,7 @@ function applyPU(e,k){
   else if(k==='torch'){e.torch=true;e.torchOn=true;}
   if(!me)return;
   const nm=near?near.name:'';
-  const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',slash:'⚔ SWORD (until replaced)',slow:'🐌 ENEMIES SLOWED · 5s',freeze:'❄ ENEMIES FROZEN · 3s',
+  const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 6s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🐌 ENEMIES SLOWED · 5s',freeze:'❄ ENEMIES FROZEN · 3s',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🛸 DRONE ONLINE · 15s',shield:'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER ON '+nm,lightning:'🌩 LIGHTNING STRIKES '+nm,heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
     flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap 🧨 to throw':'press 3 or T'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press 4 or V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
@@ -1915,7 +1940,7 @@ function updatePUs(dt){
     pu.core.rotation.y+=dt*2;pu.shell.rotation.y-=dt*0.8;pu.shell.rotation.x+=dt*0.5;
     pu.g.position.x=pu.pos.x;pu.g.position.z=pu.pos.z;
     for(const e of ents){
-      if(!e.alive||!owned(e)||e.pos.distanceTo(pu.g.position)>=3.8)continue;
+      if(!e.alive||!owned(e)||isGiant(e)||e.pos.distanceTo(pu.g.position)>=3.8)continue;
       if(authority())takePU(pu,e);
       else if(e===player&&!(pu.claimT>now)){pu.claimT=now+1;net.send('claim',{i:pus.indexOf(pu),id:player.id,t:pu.type});}
       break;
@@ -2315,7 +2340,8 @@ function aiUpdate(a,dt){
   if(a.los){
     a.seenT+=dt;
     if(a.seenT>diff.react){
-      if(a.special){if(dist<(a.special==='mega'?50:110))fire(a,to.clone().normalize(),ea);}
+      if(isGiant(a)){if(dist<52)fire(a,to.clone().normalize(),ea);}
+      else if(a.special){if(dist<(a.special==='mega'?50:110))fire(a,to.clone().normalize(),ea);}
       else if(w==='slash'){if(dist<14)fire(a,to.clone().normalize(),ea);}
       else if(dist<((w==='bomb'||w==='poison'||w==='magma')?150:gs?gs.range():190)){
         const spd=w==='bomb'?115:(w==='poison'||w==='magma')?90:gs.speed,tt=dist/spd,d=to.clone().addScaledVector(p.vel,tt*0.55);
@@ -2488,6 +2514,7 @@ function chips(e){
   if(now<e.noCdUntil)a.push('⚡ '+s(e.noCdUntil));
   if(e.weapon==='bomb')a.push('💣 '+s(e.weaponUntil));
   if(e.weapon==='magma')a.push('🌋 '+s(e.weaponUntil));
+  if(isGiant(e))a.push('👺 '+s(e.giantUntil));
   if(e.weapon==='slash')a.push('⚔ SWORD');
   if(e.laser&&now<e.laser.until)a.push('🔴 '+Math.ceil(e.laser.until-now)+'s');
   if(e.special)a.push(e.special==='mega'?'🗡×'+e.specialN:e.special==='eball'?'🌕×'+e.specialN:e.special==='laser'?'🔴 READY':'🕳 READY');
@@ -2567,10 +2594,10 @@ function updateHUD(){
   $('speed').style.opacity=player.dashT>0?1:0;
   $('slowv').style.opacity=now<player.slowUntil?0.8:0;
   const fr=$('frost');fr.style.opacity=frozen?1:0;if(frozen)fr.textContent='FROZEN '+(player.frozenUntil-now).toFixed(1);
-  const wk=(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'');
-  if(wk!==lastWeapon){lastWeapon=wk;const wn=player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
-    $('fireIco').textContent={bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
-    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:{bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
+  const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'');
+  if(wk!==lastWeapon){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
+    $('fireIco').textContent={bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
+    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:{bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',sniper:'SCOPE',poison:'POISON'}[wn];}
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('cross').style.opacity=scoping?0:1;
   // swap prompt
@@ -2729,6 +2756,7 @@ const PU_INFO={
   blackhole:()=>'Next attack opens a giant black hole at the crosshair that pulls everything in',
   nova:()=>'Explodes around you, hurting and burning every enemy within 50m',
   poison:()=>'Fires globs that leave a toxic cloud for 5s, 12s',
+  giant:()=>'Become a samurai as tall as a building for 6s. Giant slashes (half Mega slash range, every 1.5s), 80% less damage taken, and zooms stay low but slam the ground where they end. No power-ups while giant',
   magma:()=>'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
   laser:()=>'Your next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches and cutting into buildings',
@@ -2943,7 +2971,8 @@ function audioTick(dt){
 function render(dt){
   // camera
   if(running&&player.alive){
-    camera.position.set(player.pos.x,player.pos.y+0.9,player.pos.z);
+    player.gk=(player.gk||0)+((isGiant(player)?1:0)-(player.gk||0))*(1-Math.exp(-5*dt));
+    camera.position.set(player.pos.x,player.pos.y+0.9+player.gk*(giantH()-HY-2.4),player.pos.z);
     if(shake>0.01){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake;camera.position.z+=(Math.random()-.5)*shake;}
     shake*=Math.exp(-7*dt);
     camera.rotation.set(player.pitch,player.yaw,0);
@@ -2963,8 +2992,9 @@ function render(dt){
   }
   if(Math.abs(camera.fov-fov)>0.01){camera.fov=fov;camera.updateProjectionMatrix();}
   // viewmodel
-  vmGun.visible=player.weapon==='gun';vmBomb.visible=player.weapon==='bomb';vmSword.visible=player.weapon==='slash';vm.visible=running&&player.alive&&!scoping;
-  for(const k in vmW)vmW[k].visible=player.weapon===k;
+  vmGun.visible=player.weapon==='gun';vmBomb.visible=player.weapon==='bomb';vmSword.visible=player.weapon==='slash'||isGiant(player);if(isGiant(player)){vmGun.visible=vmBomb.visible=false;}vm.visible=running&&player.alive&&!scoping;
+  for(const k in vmW)vmW[k].visible=player.weapon===k&&!isGiant(player);
+  vmSword.scale.setScalar(isGiant(player)?1.6:1);
   vmKick*=Math.exp(-14*dt);swing=Math.max(0,swing-dt*5);
   const bob=player.bob||0;vm.position.z=-0.85+vmKick;vm.rotation.x=vmKick*2;vm.position.y=-0.4+Math.abs(Math.sin(bob*0.55))*0.03;vm.position.x=0.42+Math.sin(bob*0.275)*0.02;
   vmSword.rotation.z=swing>0?(swing*2.4-1.2):0;vmSword.rotation.y=swing*0.6;
@@ -2988,11 +3018,14 @@ function render(dt){
     const m=e.model;if(!m)continue;
     m.body.emissive.setHex(nv?0x2bd96a:0);
     if(e.lens)e.lens.visible=e.alive&&e.torch&&e.torchOn&&!hidden(e);
-    m.g.position.copy(e.pos);m.g.rotation.y=e.yaw;
+    e.gk=(e.gk||0)+((isGiant(e)&&e.alive?1:0)-(e.gk||0))*(1-Math.exp(-5*dt));
+    const gs=1+e.gk*(giantH()/2.7-1);
+    m.g.position.copy(e.pos);m.g.position.y+=(gs-1)*1.3;m.g.scale.setScalar(gs);m.g.rotation.y=e.yaw;
+    if(m.sam){m.sam.visible=e.gk>0.05;m.glow.visible=e.gk<0.05;}
     const fz=now<e.frozenUntil;m.ice.visible=fz;m.sh.visible=now<e.shieldUntil;
     m.body.color.set(fz?0x9fdcf0:now<e.slowUntil?0x5b3a8a:now<e.burnUntil?0x6a2a10:0x2a2e36);
     m.glow.material.opacity=e.dashT>0?1:0.45;
-    m.hb.position.set(e.pos.x,e.pos.y+2.4,e.pos.z);m.hb.quaternion.copy(camera.quaternion);
+    m.hb.position.set(e.pos.x,e.pos.y-1.3+3.7*gs,e.pos.z);m.hb.quaternion.copy(camera.quaternion);
     const f=Math.max(0.001,e.hp/100);m.fg.scale.x=f;m.fg.position.x=-1.5*(1-f);
     const hid=hidden(e);
     m.g.visible=running&&e.alive&&(!hid||(e.pos.distanceTo(camera.position)<8&&Math.random()<.15));
@@ -3172,10 +3205,10 @@ function leaveRoom(silent){
     if(n.isHost)n.R.remove();else{n.R.child('players/'+n.me).remove();n.R.child('st/'+n.me).remove();}}catch(e){}
 }
 // ---- syncing fighters ----
-const FL={stealth:1,shield:2,frozen:4,slow:8,drone:16,burn:32,dash:64,blind:128,torch:256};
+const FL={stealth:1,shield:2,frozen:4,slow:8,drone:16,burn:32,dash:64,blind:128,torch:256,giant:512};
 function packState(e){
   let f=0;if(hidden(e))f|=FL.stealth;if(now<e.shieldUntil)f|=FL.shield;if(now<e.frozenUntil)f|=FL.frozen;if(now<e.slowUntil)f|=FL.slow;
-  if(now<e.droneUntil)f|=FL.drone;if(now<e.burnUntil)f|=FL.burn;if(e.dashT>0)f|=FL.dash;if(now<e.blindUntil)f|=FL.blind;if(e.torch&&e.torchOn)f|=FL.torch;
+  if(now<e.droneUntil)f|=FL.drone;if(now<e.burnUntil)f|=FL.burn;if(e.dashT>0)f|=FL.dash;if(now<e.blindUntil)f|=FL.blind;if(e.torch&&e.torchOn)f|=FL.torch;if(isGiant(e))f|=FL.giant;
   return{p:v3a(e.pos),v:v3a(e.vel),y:+e.yaw.toFixed(3),pt:+e.pitch.toFixed(3),h:+e.hp.toFixed(1),d:e.deaths||0,a:[Math.round(e.vest),Math.round(e.helm)],w:e.weapon,b:e.base,f,al:e.alive?1:0,k:e.kills};
 }
 function applyNetState(id,v){
@@ -3185,7 +3218,7 @@ function applyNetState(id,v){
   e.yawT=v.y;e.pitch=v.pt;e.hp=v.h;e.vest=v.a[0];e.helm=v.a[1];e.weapon=v.w;e.base=v.b;e.kills=v.k||0;
   const f=v.f,u=t=>t?now+0.6:0;
   e.stealthUntil=u(f&FL.stealth);e.revealUntil=0;e.shieldUntil=u(f&FL.shield);e.frozenUntil=u(f&FL.frozen);e.slowUntil=u(f&FL.slow);
-  e.netDrone=!!(f&FL.drone);e.torch=e.torchOn=!!(f&FL.torch);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);
+  e.netDrone=!!(f&FL.drone);e.torch=e.torchOn=!!(f&FL.torch);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);e.giantUntil=f&FL.giant?now+0.6:0;
   if(!v.al&&e.alive){e.alive=false;e.awaitDead=true;checkEnd();}
   else if(v.al&&!e.alive&&rule==='time'){e.awaitDead=false;e.alive=true;e.seen=false;e.pos.copy(e.net.p);}
   e.deaths=v.d||0;
@@ -3240,7 +3273,7 @@ function onNetEvent(d){
     case 'hole':spawnHole(new THREE.Vector3(...d.p),src,true);break;
     case 'magma':if(src)magmaPool(new THREE.Vector3(...d.p),src,true);break;
     case 'laser':if(src)startLaser(src,new THREE.Vector3(...d.d),true);break;
-    case 'slash':if(src){const p=new THREE.Vector3(...d.p),dir=new THREE.Vector3(...d.d);d.m?megaSlash(src,dir,true,p):doSlash(src,dir,true,p);}break;
+    case 'slash':if(src){const p=new THREE.Vector3(...d.p),dir=new THREE.Vector3(...d.d);d.m?megaSlash(src,dir,true,p,d.r):doSlash(src,dir,true,p);}break;
     case 'nova':if(src)supernova(new THREE.Vector3(...d.p),src,true);break;
     case 'cloud':if(src)poisonCloud(new THREE.Vector3(...d.p),src,true);break;
     case 'nade':ghostNade(d);break;
@@ -3251,7 +3284,7 @@ function onNetEvent(d){
     case 'fx':{const t=entById(d.to);if(t&&owned(t))affect(t,d.k,entById(d.s));break;}
     case 'dead':{const e=entById(d.id);if(e&&(e.alive||e.awaitDead)){e.awaitDead=false;e.alive=false;e.hp=0;const k=d.by?entById(d.by):null;if(k&&k!==e){k.kills++;if(rule==='zombie')k.pts=(k.pts||0)+50;}feed(e,k);burst(eye(e),0xff3355,30);checkEnd();}break;}
     case 'end':{for(const id of d.zb||[]){const e=entById(id);if(e)e.pts=(e.pts||0)+200;}const w=d.w?entById(d.w):null;endGame(w===player,w,!!d.draw);break;}
-    case 'claim':if(net.isHost){const pu=pus[d.i],e=entById(d.id);if(pu&&e&&pu.active&&pu.type===d.t)takePU(pu,e);}break;
+    case 'claim':if(net.isHost){const pu=pus[d.i],e=entById(d.id);if(pu&&e&&pu.active&&pu.type===d.t&&!isGiant(e))takePU(pu,e);}break;
     case 'grant':if(d.to===player.id)applyPU(player,d.k);else{const e=entById(d.to);if(e&&owned(e))applyPU(e,d.k);}break;
     case 'swapReq':if(net.isHost){const it=wpns[d.i];if(it&&it.type===d.t){const nt=it.type,na=it.ammo;
       if(d.old!=='gun'){setWpnType(it,d.old);it.ammo=d.old==='bazooka'?d.am:null;}else{scene.remove(it.g);wpns.splice(d.i,1);}
