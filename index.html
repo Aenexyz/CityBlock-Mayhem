@@ -461,7 +461,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 62</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 63</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1194,6 +1194,19 @@ class PS{
 }
 const debris=new PS(600,new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial(),32);
 const sparks=new PS(400,new THREE.BoxGeometry(0.35,0.35,0.35),new THREE.MeshBasicMaterial({blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),8);
+// death splash: a burst of blood-red pixel cubes that rain down and settle
+const blood=new PS(700,new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial(),26);
+const BLOOD_COLS=[0x8a0010,0xb3001b,0xd4142a,0x6a000c,0xff2a3a].map(c=>new THREE.Color(c));
+function bloodSplash(e){
+  const c=e.pos,sc=isGiant(e)?2.4:1;
+  for(let i=0;i<170;i++){
+    const a=Math.random()*Math.PI*2,sp=4+Math.random()*12;
+    blood.spawn(c.x+(Math.random()-.5)*1.4*sc,c.y+(Math.random()-.4)*2.4*sc,c.z+(Math.random()-.5)*1.4*sc,
+      Math.cos(a)*sp,4+Math.random()*12,Math.sin(a)*sp,1.6+Math.random()*1.4,BLOOD_COLS[(Math.random()*BLOOD_COLS.length)|0],(0.14+Math.random()*0.26)*sc);
+  }
+  noise(.35,.35*Math.max(.2,vol(e)),700,'lowpass',120);
+}
+const deathFx=e=>{if(mode==='super')bloodSplash(e);else burst(eye(e),0xff3355,30);};
 const fx=[];
 function addFx(obj,dur,fn,parent){(parent||scene).add(obj);fx.push({obj,t:0,dur,fn});}
 function updateFx(dt){
@@ -1541,7 +1554,7 @@ function killEnt(e,src){
   if(rule==='zombie'&&e.mutant&&e.model)e.model.g.visible=false;
   feed(e,src,e.lastHow);
   if(net&&owned(e))net.send('dead',{id:e.id,by:src?src.id:null,h:e.lastHow||undefined});
-  burst(eye(e),0xff3355,30);
+  deathFx(e);
   checkEnd();
 }
 // time-limit matches: bring a fighter back at the spawn point furthest from everyone else
@@ -1889,7 +1902,7 @@ const GUN_SVG={
   gatling:'<path d="M2 3h10v10H2z"/><path d="M12 4h22v2H12zm0 3h22v2H12zm0 3h22v2H12z"/>',
   bazooka:'<path d="M0 5h34v6H0z"/><path d="M12 11h4l-1 4h-4zM20 11h3v3h-3z"/>'
 };
-const HOW_ICON={frag:'🧨',mine:'🪤',molotov:'🍾',magma:'🌋',bazooka:null,boom:'💥',slash:'⚔',mega:'🗡',bomb:'💣',drone:'🛸',homing:'🚀',claw:'🩸',poison:'☣',laser:'🔴',eball:'🌕',blackhole:'🕳',meteor:'☄',firestorm:'🌪',lightning:'🌩',sticky:'🍯',giant:'⚔',fire:'🔥'};
+const HOW_ICON={frag:'🧨',mine:'🪤',molotov:'🍾',magma:'🌋',bazooka:null,boom:'💥',slash:'⚔',mega:'🗡',bomb:'💣',drone:'🛸',homing:'🚀',arrow:'🏹',claw:'🩸',poison:'☣',laser:'🔴',eball:'🌕',blackhole:'🕳',meteor:'☄',firestorm:'🌪',lightning:'🌩',sticky:'🍯',giant:'⚔',fire:'🔥'};
 function howIcon(how){
   if(!how)return '💀';const hs=how.startsWith('hs:'),k=hs?how.slice(3):how;
   const g=GUN_SVG[k]?'<svg class="kf-gun" viewBox="0 0 36 16" fill="currentColor">'+GUN_SVG[k]+'</svg>':(HOW_ICON[k]||'💥');
@@ -2104,11 +2117,13 @@ function fire(e,dir,origin){
   if(e.special&&sealed(e)&&e===player&&!(e.sealNagT>now)){e.sealNagT=now+1.5;toast('🔮 SEALED · no skills inside the domain','#d9b8ff');}
   if(e.special&&!sealed(e)){
     const sp=e.special;e.specialN=(e.specialN||1)-1;if(e.specialN<=0){e.special=null;e.specialN=0;}e.fireReady=now+0.7;
-    if(['blackhole','eball','laser','meteor','firestorm','timefreeze','domain','antigrav'].includes(sp))runeCircle(e,dir,{blackhole:0xb06aff,eball:0x5ff3ff,laser:0xff4a6a,meteor:0xff8a3a,firestorm:0xff5a1a,timefreeze:0x87cefa,domain:0xb57bff,antigrav:0x7dffc8}[sp]);
+    if(['blackhole','eball','laser','meteor','firestorm','timefreeze','domain','antigrav','poison','arrow'].includes(sp))runeCircle(e,dir,{poison:0x7dff4d,arrow:0x7dfcff,blackhole:0xb06aff,eball:0x5ff3ff,laser:0xff4a6a,meteor:0xff8a3a,firestorm:0xff5a1a,timefreeze:0x87cefa,domain:0xb57bff,antigrav:0x7dffc8}[sp]);
     if(sp==='antigrav'){const ea=eye(e),t=rayMarch(ea,dir,AG_RANGE,e);reverseGravity(ea.addScaledVector(dir,Math.min(AG_RANGE,Math.max(6,t-1))),e);return;}
     if(sp==='timefreeze'){const ea=eye(e),t=rayMarch(ea,dir,TF_RANGE,e);timeFreeze(ea.addScaledVector(dir,Math.min(TF_RANGE,Math.max(6,t-1))),e);return;}
     if(sp==='domain'){domainExpand(e.pos.clone(),e);return;}
     if(sp==='homing'){launchHoming(e,dir);return;}
+    if(sp==='poison'){const ea=eye(e),t=rayMarch(ea,dir,120,e);poisonCloud(ea.addScaledVector(dir,Math.min(120,Math.max(10,t-1))),e,false,true);return;}
+    if(sp==='arrow'){chargeArrow(e);return;}
     if(sp==='blackhole'){const ea=eye(e),t=rayMarch(ea,dir,130,e);spawnHole(ea.addScaledVector(dir,Math.max(8,t-2)),e);}
     else if(sp==='eball'){e.fireReady=now+0.9;const o=eye(e).addScaledVector(dir,2.5);const mesh=projMesh('eball');scene.add(mesh);addProj({bomb:true,kind:'eball',owner:e,pos:o,vel:dir.clone().multiplyScalar(70),life:4,mesh});SFX.gun('eball',e);if(e===player)vmKick=0.25;}
     else if(sp==='laser'){e.fireReady=now+LASER_T+0.2;startLaser(e,dir);}
@@ -2665,7 +2680,8 @@ const PU={
   flash:{name:'FLASHBANG',color:0xf4f4f4,icon:'💥'},
   smoke:{name:'TEAR GAS',color:0x9aa3ad,icon:'💨'},
   nova:{name:'SUPERNOVA',color:0xffb020,icon:'🌟'},
-  poison:{name:'POISON SHOOTER',color:0x5dff3a,icon:'☣'},
+  poison:{name:'POISON CLOUD',color:0x5dff3a,icon:'☣'},
+  arrow:{name:'WHIRLWIND ARROW',color:0x7dfcff,icon:'🏹'},
   nvg:{name:'NIGHT VISION',color:0x39ff88,icon:'🥽'},
   torch:{name:'FLASHLIGHT',color:0xfff1a8,icon:'🔦'},
   frag:{name:'GRENADES',color:0x5f7a3a,icon:'🧨'},
@@ -2690,7 +2706,7 @@ const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.6,molotov:1.4,mine:1.2,heal:1.7,
 // SuperHuman: no plain sword (Mega slash takes its place)
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash','compass','molotov','mine','homing'].includes(k));
 const DM_W={bomb:3,frag:2,molotov:1.5,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,drone:.3,stealth:.4};
-const PU_W={mine:1.3,frag:1.3,molotov:1.2,compass:1,nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
+const PU_W={arrow:.7,mine:1.3,frag:1.3,molotov:1.2,compass:1,nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
 function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')),Wt=zm?ZM_W:dm?DM_W:PU_W,w=k=>Wt[k]??1;let t=0;for(const k of ks)t+=w(k);let r=Math.random()*t;for(const k of ks){r-=w(k);if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
@@ -2703,7 +2719,7 @@ const artOf=k=>artFor(k,mode);
 const artTex={},texLoader=new THREE.TextureLoader();
 const puIconHtml=(k,cls)=>{const a=artOf(k);return a?`<img class="${cls||'pui'}" src="${a}" alt="">`:PU[k].icon;};
 // what's waiting on the fire button -> which power-up's art to show there
-const SPECIAL_ART={blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',homing:'drone',timefreeze:'freeze',domain:'slow',antigrav:'antigrav',bomb:'bomb',poison:'poison',magma:'magma'};
+const SPECIAL_ART={poison:'poison',blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',homing:'drone',timefreeze:'freeze',domain:'slow',antigrav:'antigrav',bomb:'bomb',poison:'poison',magma:'magma'};
 function getIcon(k){const a=artOf(k);if(a){if(!artTex[a]){artTex[a]=texLoader.load(a);}return artTex[a];}if(iconTex[k])return iconTex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(PU[k].icon,64,70);return iconTex[k]=new THREE.CanvasTexture(c);}
 const octGeo=new THREE.OctahedronGeometry(1.5,0),icoGeo=new THREE.IcosahedronGeometry(2.3,0),puGeo=new THREE.IcosahedronGeometry(2.6,0);
 const pus=[];
@@ -2788,6 +2804,8 @@ function applyPU(e,k,use){
   const me=e===player,foes=enemiesOf(e),near=nearestEnemy(e);
   if(k==='nocd'){e.noCdUntil=now+10;e.cdReady=Math.min(e.cdReady,now);}
   else if(k==='bomb'){e.weapon='bomb';e.weaponUntil=now+12;}
+  else if(k==='poison'&&mode==='super'){e.special='poison';e.specialN=1;}
+  else if(k==='arrow'){e.special='arrow';e.specialN=1;}
   else if(k==='poison'){e.weapon='poison';e.weaponUntil=now+12;}
   else if(k==='magma'){e.weapon='magma';e.weaponUntil=now+12;}
   else if(k==='giant'){e.giantPending=now+PILLAR_T;e.shieldUntil=Math.max(e.shieldUntil,now+PILLAR_T);pillarAura(e);}
@@ -2818,7 +2836,7 @@ function applyPU(e,k,use){
   else if(k==='compass'){e.compassUntil=now+15;}
   if(!me)return;
   const nm=near?near.name:'';
-  const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
+  const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:mode==='super'?'☣ POISON CLOUD · fire to cover a 60m square where you aim':'☣ POISON CLOUD SHOOTER · 12s',arrow:'🏹 WHIRLWIND ARROW · fire to charge for 5s, then it flies across the map',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode==='normal'?'🛸 DRONE '+(e.droneN||1)+'/'+DRONE_MAX+' ONLINE':mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 3 at an enemy you can see',shield:mode==='normal'?'🛡 SHIELD · 10s or 300 damage':'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ TACTICAL HELMET · +25 ARMOR',
     compass:'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 TEAR GAS',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
@@ -2857,8 +2875,9 @@ function supernova(p,src,remote){
 // ---- Poison cloud shooter ----
 const globMat=new THREE.MeshLambertMaterial({color:0x3d8a1f,emissive:0x2f7a10});
 const clouds=[];
-function poisonCloud(p,owner,remote){
-  if(!remote&&net)net.send('cloud',{p:v3a(p),o:owner.id});
+function poisonCloud(p,owner,remote,big){
+  if(!remote&&net)net.send('cloud',{p:v3a(p),o:owner.id,b:big?1:0});
+  if(big){bigCloud(p,owner);return;}
   const puffs=[];
   for(let k=0;k<12;k++){
     const m=new THREE.SpriteMaterial({map:SMOKE_TEX,color:0x7dff4d,transparent:true,depthWrite:false,opacity:0});
@@ -2868,8 +2887,90 @@ function poisonCloud(p,owner,remote){
   clouds.push({p:new THREE.Vector3(p.x,Math.max(p.y,0.5)+2,p.z),r:0,t0:now,owner,puffs});
   noise(.8,.3*Math.max(.15,vol2(p)),900,'bandpass',300);
 }
+// SuperHuman poison cloud: one cast fills a 60m x 60m square (8s), hurting everyone inside but the caster
+const PC_HALF=30,PC_T=8,PC_H=14,PC_DPS=12;
+const pcGround=new THREE.MeshBasicMaterial({color:0x5dff3a,transparent:true,opacity:0,depthWrite:false});
+function bigCloud(p,owner){
+  const y=Math.max(0,p.y-2);let gy=y;for(let k=0;k<40&&gy>0&&!solidAt(p.x,gy-0.5,p.z);k++)gy-=1; // settle onto the floor below
+  const c={p:new THREE.Vector3(p.x,gy,p.z),t0:now,owner,big:true,puffs:[],r:0};
+  for(let ix=0;ix<7;ix++)for(let iz=0;iz<7;iz++)for(let l=0;l<2;l++){
+    const m=new THREE.SpriteMaterial({map:SMOKE_TEX,color:l?0x9dff6a:0x5fd83a,transparent:true,depthWrite:false,opacity:0});
+    const sp=new THREE.Sprite(m);sp.userData.o=new THREE.Vector3(-PC_HALF+5+ix*8.3+(Math.random()-.5)*4,2+l*5+Math.random()*3,-PC_HALF+5+iz*8.3+(Math.random()-.5)*4);
+    sp.userData.s=9+Math.random()*5;sp.userData.d=Math.random()*6;scene.add(sp);c.puffs.push(sp);
+  }
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(PC_HALF*2,PC_HALF*2),pcGround.clone());g.rotation.x=-Math.PI/2;g.position.set(p.x,gy+0.15,p.z);scene.add(g);c.ground=g;
+  clouds.push(c);
+  noise(1.4,.5*Math.max(.2,vol2(p)),700,'bandpass',200);tone(160,70,1.2,'sawtooth',.06*Math.max(.2,vol2(p)));
+}
+function updateBigCloud(c,dt){
+  const age=now-c.t0,fade=Math.min(1,age*1.5)*(age>PC_T-1.2?Math.max(0,(PC_T-age)/1.2):1);
+  c.puffs.forEach((sp,k)=>{const o=sp.userData.o,dr=Math.sin(now*0.6+sp.userData.d)*1.5;
+    sp.position.set(c.p.x+o.x+dr,c.p.y+o.y+Math.sin(now+k)*0.4,c.p.z+o.z-dr);const sc=sp.userData.s*(0.6+0.4*Math.min(1,age*1.2));sp.scale.set(sc,sc,1);
+    sp.material.opacity=0.42*fade;sp.material.rotation+=dt*0.15*(k%2?1:-1);});
+  c.ground.material.opacity=0.22*fade;
+  for(let i=0;i<4;i++){tc.set(0x9dff6a);sparks.spawn(c.p.x+(Math.random()-.5)*PC_HALF*2,c.p.y+Math.random()*PC_H*0.6,c.p.z+(Math.random()-.5)*PC_HALF*2,0,2,0,.8,tc,.7);}
+  for(const e of ents){
+    if(e===c.owner||!e.alive||!owned(e)||sameSide(e,c.owner))continue;
+    if(Math.abs(e.pos.x-c.p.x)<PC_HALF&&Math.abs(e.pos.z-c.p.z)<PC_HALF&&e.pos.y>c.p.y-2&&e.pos.y<c.p.y+PC_H){curHow='poison';damage(e,PC_DPS*dt,c.owner,true);curHow=null;e.poisonT=now;}
+  }
+  if(age>PC_T){c.puffs.forEach(p=>{scene.remove(p);p.material.dispose();});scene.remove(c.ground);c.ground.material.dispose();return true;}
+  return false;
+}
+// ---- Whirlwind arrow (SuperHuman): 5s charge, then a spinning arrow flies straight across the whole map ----
+const WA_CHARGE=5,WA_SPEED=110,WA_R=4,WA_DMG=45,WA_PUSH=75;
+const wArrows=[],wCharges=[];
+const waMat=new THREE.MeshBasicMaterial({color:0xc8fbff}),waRing=new THREE.MeshBasicMaterial({color:0x7dfcff,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+function chargeArrow(e){
+  e.arrowT=now+WA_CHARGE;e.fireReady=now+WA_CHARGE+0.4;arrowChargeFx(e);if(net&&owned(e))net.send('wcharge',{o:e.id});
+  if(e===player)toast('🏹 CHARGING · keep aiming, it fires in 5s','#9ff6ff');
+}
+function arrowChargeFx(e){
+  const g=new THREE.Group();
+  for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(1.2+i*0.5,0.07,6,24),waRing);r.rotation.x=Math.PI/2;g.add(r);}
+  scene.add(g);wCharges.push({e,g,t0:now});
+  tone(180,720,WA_CHARGE,'sawtooth',.03*Math.max(.25,vol(e)));noise(WA_CHARGE,.05*Math.max(.2,vol(e)),1400,'bandpass',600);
+}
+function releaseArrow(e){
+  e.arrowT=0;if(!e.alive)return;
+  let dir;
+  if(e===player)dir=fwd(player.yaw,player.pitch);
+  else{const o=nearestEnemy(e,true);dir=o?eye(o).sub(eye(e)).normalize():fwd(e.yaw,0);}
+  const p=eye(e).addScaledVector(dir,2);spawnArrow(p,dir,e,false);
+}
+function spawnArrow(p,dir,owner,remote){
+  if(!remote&&net)net.send('warrow',{p:v3a(p),d:v3a(dir),o:owner.id});
+  const g=new THREE.Group();
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,6,8),waMat);shaft.rotation.x=Math.PI/2;g.add(shaft);
+  const head=new THREE.Mesh(new THREE.ConeGeometry(0.6,1.8,8),waMat);head.rotation.x=-Math.PI/2;head.position.z=-3.8;g.add(head);
+  const rings=[];for(let i=0;i<4;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(1.4+i*0.55,0.12,6,20),waRing);r.position.z=-1.5+i*1.6;g.add(r);rings.push(r);}
+  const light=new THREE.PointLight(0x7dfcff,0,0);g.position.copy(p);g.lookAt(p.clone().add(dir));scene.add(g);
+  wArrows.push({g,rings,p:p.clone(),dir:dir.clone().normalize(),owner,t0:now,hit:new Set()});
+  SFX.boom(.5,p);noise(.9,.45*Math.max(.2,vol2(p)),2600,'bandpass',500);
+}
+function updateArrows(dt){
+  for(let i=wCharges.length-1;i>=0;i--){const c=wCharges[i],e=c.e,k=Math.min(1,(now-c.t0)/WA_CHARGE);
+    if(!e.alive||now-c.t0>WA_CHARGE+0.2||(owned(e)&&!e.arrowT)){scene.remove(c.g);wCharges.splice(i,1);continue;}
+    c.g.position.copy(e.pos);c.g.rotation.y+=dt*(4+k*14);c.g.children.forEach((r,j)=>{r.position.y=-0.8+j*0.9+Math.sin(now*6+j)*0.2;r.scale.setScalar(1.2-k*0.5);});
+    if(Math.random()<0.7){tc.set(0x9ff6ff);const a=Math.random()*6.28;sparks.spawn(e.pos.x+Math.cos(a)*2.4,e.pos.y-1+Math.random()*2.5,e.pos.z+Math.sin(a)*2.4,-Math.cos(a)*4,2,-Math.sin(a)*4,.5,tc,.5);}}
+  for(const e of ents)if(owned(e)&&e.arrowT&&now>=e.arrowT)releaseArrow(e);
+  for(let i=wArrows.length-1;i>=0;i--){const a=wArrows[i];
+    a.p.addScaledVector(a.dir,WA_SPEED*dt);a.g.position.copy(a.p);a.rings.forEach((r,j)=>r.rotation.z+=dt*(10+j*3));
+    for(let k=0;k<3;k++){tc.set(k?0x7dfcff:0xffffff);sparks.spawn(a.p.x+(Math.random()-.5)*2,a.p.y+(Math.random()-.5)*2,a.p.z+(Math.random()-.5)*2,-a.dir.x*20,-a.dir.y*20,-a.dir.z*20,.4,tc,.6);}
+    // anyone it touches: damage once, and blown along in the arrow's direction
+    for(const e of ents){if(e===a.owner||!e.alive||a.hit.has(e)||sameSide(e,a.owner))continue;
+      const v=e.pos.clone().sub(a.p),along=v.dot(a.dir);if(along<-4-WA_SPEED*dt||along>3)continue; // swept over this frame's travel
+      if(v.addScaledVector(a.dir,-along).length()>WA_R+(isGiant(e)?2:0))continue;
+      a.hit.add(e);if(!owned(e))continue;
+      curHow='arrow';damage(e,WA_DMG,a.owner);curHow=null;
+      if(!isGiant(e)){e.vel.addScaledVector(a.dir,WA_PUSH);e.vel.y=Math.max(e.vel.y,14);e.dashT=0;}
+      if(e===player)shake=Math.max(shake,1);
+    }
+    if(a.p.x<-60||a.p.z<-60||a.p.x>W+60||a.p.z>W+60||a.p.y>W||a.p.y<-20||now-a.t0>8){scene.remove(a.g);wArrows.splice(i,1);}
+  }
+}
 function updateClouds(dt){
   for(let i=clouds.length-1;i>=0;i--){
+    if(clouds[i].big){if(updateBigCloud(clouds[i],dt))clouds.splice(i,1);continue;}
     const c=clouds[i],age=now-c.t0,life=5;
     c.r=Math.min(10,age*14)*(age>life-0.8?Math.max(0,(life-age)/0.8):1);
     c.puffs.forEach((p,k)=>{p.position.set(c.p.x+p.userData.o.x*c.r*0.7,c.p.y+p.userData.o.y*c.r*0.5,c.p.z+p.userData.o.z*c.r*0.7);
@@ -3707,6 +3808,8 @@ function drawMini(){
   ctx.font='900 18px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#000a';ctx.strokeText('N',nx,ny);ctx.fillStyle='#ffd166';ctx.fillText('N',nx,ny);
 }
 function updateHUD(){
+  if(player.arrowT){const t=Math.max(0,Math.ceil(player.arrowT-now));const l=$('fireLab');if(l._arT!==t){l._arT=t;l.textContent='CHARGING '+t;$('fireIco').textContent='🏹';}lastWeapon=null;}
+  else if($('fireLab')._arT!==undefined){$('fireLab')._arT=undefined;lastWeapon=null;}
   drawMini();
   $('pFill').style.width=player.hp+'%';
   const pa=player.vest+player.helm;
@@ -3768,10 +3871,10 @@ function updateHUD(){
     $('fireIco').innerHTML=artOf(sk)?'<img src="'+artOf(sk)+'" alt="">':PU[sk].icon;const nm=PU[sk].name.replace(/^(Homing |Reverse |Time |Domain )/,m=>m==='Domain '?'':m);$('fireLab').style.fontSize=nm.length>9?'9px':'';$('fireLab').textContent=nm+(isStack(sk)?' ×'+player[sk]:'');}}
   else if(fb.classList.contains('skill')){fb.classList.remove('skill');$('fireLab').style.fontSize='';}
   if(!sk){const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
-  if(wk!==lastWeapon){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
-    $('fireIco').textContent={homing:'🚀',antigrav:'🌀',timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',m4:'⌖',sniper:'⌖',bazooka:'🚀',poison:'☣'}[wn];
+  if(wk!==lastWeapon&&!player.arrowT){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
+    $('fireIco').textContent={homing:'🚀',antigrav:'🌀',timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',m4:'⌖',sniper:'⌖',bazooka:'🚀',poison:'☣',arrow:'🏹'}[wn];
     {const ak=mode==='super'&&!isGiant(player)?SPECIAL_ART[wn]:null;if(ak)$('fireIco').innerHTML='<img src="icons/pu-'+ak+'.png" alt="">';}
-    $('fireLab').textContent=wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{homing:'MISSILES',antigrav:'GRAVITY',timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',m4:'M4A1',sniper:'SCOPE',poison:'POISON'}[wn];}
+    $('fireLab').textContent=wn==='arrow'?'ARROW':wn==='poison'&&player.special?'POISON':wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{homing:'MISSILES',antigrav:'GRAVITY',timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',m4:'M4A1',sniper:'SCOPE',poison:'POISON'}[wn];}
   }
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('scope').classList.toggle('holo',player.weapon==='m4');$('cross').style.opacity=scoping?0:1;
@@ -3963,7 +4066,8 @@ const PU_INFO={
   mega:()=>'Your next 3 attacks are 110m slashes that cut through buildings',
   blackhole:()=>'Next attack opens a giant black hole at the crosshair that pulls everything in',
   nova:()=>'Explodes around you, hurting and burning every enemy within 50m',
-  poison:()=>'Fires globs that leave a toxic cloud for 5s, 12s',
+  poison:m=>m==='super'?'One cast: a poison cloud covers a 60m × 60m area where you aim for 8s, hurting everyone inside but you':'Fires globs that leave a toxic cloud for 5s, 12s',
+  arrow:()=>'Charge for 5s, then a whirlwind arrow flies straight across the map, through walls. Anyone it touches takes 45 damage and is blown along with it',
   giant:()=>'A pillar of light comes down on you, then you become a samurai as tall as a building for 10s. Giant slashes (half Mega slash range, every 1.5s), 80% less damage taken, and zooms stay low but slam the ground where they end. No power-ups while giant',
   magma:()=>'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
@@ -4211,7 +4315,7 @@ function update(dt){
     }
   }
   for(const e of ents)if(owned(e))updateCharge(e,dt);
-  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updatePools(dt);updateHoles(dt);updateStorms(dt);updateStickies();updateChainBolts();updateScent(dt);updateMines();updateTimeFreezes();updateDomains();updateAntigravs(dt);updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
+  updateZombies(dt);updateFlares(dt);updatePUs(dt);updateProjs(dt);updateLasers(dt);updateArrows(dt);updatePools(dt);updateHoles(dt);updateStorms(dt);updateStickies();updateChainBolts();updateScent(dt);updateMines();updateTimeFreezes();updateDomains();updateAntigravs(dt);updateWpns(dt);updateZone(dt);updateNades(dt);updateClouds(dt);
   // building physics is decided by the host; clients get the results
   if(authority()){structT-=dt;if(structT<=0&&(pendingCells.length||pendingBids.size)){checkStructure();structT=0.12;}}
   else{pendingCells.length=0;pendingBids.clear();}
@@ -4366,7 +4470,7 @@ function render(dt){
   }
   // world
   flash.intensity*=Math.exp(-9*dt);
-  debris.update(dt);sparks.update(dt);updateFx(dt);
+  debris.update(dt);sparks.update(dt);blood.update(dt);updateFx(dt);
   if(voxDirty&&vox){vox.count=count;vox.instanceMatrix.needsUpdate=true;vox.instanceColor.needsUpdate=true;voxDirty=false;}
   if(running)updateHUD();
   renderer.render(scene,camera);
@@ -4614,7 +4718,9 @@ function onNetEvent(d){
     case 'laser':if(src)startLaser(src,new THREE.Vector3(...d.d),true);break;
     case 'slash':if(src){const p=new THREE.Vector3(...d.p),dir=new THREE.Vector3(...d.d);d.m?megaSlash(src,dir,true,p,d.r):doSlash(src,dir,true,p);}break;
     case 'nova':if(src)supernova(new THREE.Vector3(...d.p),src,true);break;
-    case 'cloud':if(src)poisonCloud(new THREE.Vector3(...d.p),src,true);break;
+    case 'cloud':if(src)poisonCloud(new THREE.Vector3(...d.p),src,true,!!d.b);break;
+    case 'wcharge':if(src)arrowChargeFx(src);break;
+    case 'warrow':if(src)spawnArrow(new THREE.Vector3(...d.p),new THREE.Vector3(...d.d),src,true);break;
     case 'nade':ghostNade(d);break;
     case 'flash':case 'smk':{const p=new THREE.Vector3(...d.p);let bi=-1,bd=1e9;nades.forEach((n,i)=>{if(n.ghost){const dd=n.pos.distanceTo(p);if(dd<bd){bd=dd;bi=i;}}});
       if(bi>=0&&bd<30){scene.remove(nades[bi].mesh);nades.splice(bi,1);}d.y==='flash'?flashBang(p,true):popSmoke(p,true);break;}
@@ -4632,7 +4738,7 @@ function onNetEvent(d){
     case 'lchain':if(src)lightningChain(src,true,(d.p||[]).map(a=>new THREE.Vector3(...a)));break;
     case 'hit':{const t=entById(d.to);if(t&&owned(t)){curHow=d.h||null;damage(t,d.a,entById(d.s));curHow=null;}break;}
     case 'fx':{const t=entById(d.to);if(t&&owned(t))affect(t,d.k,entById(d.s));break;}
-    case 'dead':{const e=entById(d.id);if(e&&(e.alive||e.awaitDead)){e.awaitDead=false;e.alive=false;e.hp=0;const k=d.by?entById(d.by):null;if(k&&k!==e){k.kills++;if(rule==='zombie')k.pts=(k.pts||0)+MUT_PTS;}bumpStreak(e,k);feed(e,k,d.h);burst(eye(e),0xff3355,30);checkEnd();}break;}
+    case 'dead':{const e=entById(d.id);if(e&&(e.alive||e.awaitDead)){e.awaitDead=false;e.alive=false;e.hp=0;const k=d.by?entById(d.by):null;if(k&&k!==e){k.kills++;if(rule==='zombie')k.pts=(k.pts||0)+MUT_PTS;}bumpStreak(e,k);feed(e,k,d.h);deathFx(e);checkEnd();}break;}
     case 'end':{for(const id of d.zb||[]){const e=entById(id);if(e)e.pts=(e.pts||0)+200;}const w=d.w?entById(d.w):null;endGame(w===player,w,!!d.draw);break;}
     case 'claim':if(net.isHost){const pu=pus[d.i],e=entById(d.id);if(pu&&e&&pu.active&&pu.type===d.t&&!isGiant(e))takePU(pu,e);}break;
     case 'grant':if(d.to===player.id)applyPU(player,d.k);else{const e=entById(d.to);if(e&&owned(e))applyPU(e,d.k);}break;
@@ -4694,7 +4800,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>

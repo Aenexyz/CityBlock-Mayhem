@@ -147,6 +147,10 @@ All six are built from blocks in `characters.js` (Three.js): each is about a pla
 
 Every elimination shows a line under the top banner: **KILLER [weapon] killed VICTIM**, with a small gun silhouette (pistol, AK-47, sniper, shotgun, gatling, bazooka) or an icon for grenades 🧨, landmines 🪤, molotovs 🍾, explosions 💥 and the SuperHuman powers. A small skull with crosshairs after the weapon marks a headshot (it also shows on your HEADSHOT popup). Your own kills and deaths are outlined. The last 4 show, and each fades after a few seconds.
 
+## Deaths in SuperHuman
+
+A fighter who dies bursts into a splash of blood-red pixel cubes that rain down and settle on the ground.
+
 ## Kill streaks
 
 Kill fighters without dying in between and a banner pops up in the middle of your screen with a fanfare:
@@ -180,7 +184,8 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 |---|---|
 | ⚡ No cooldown | Zoom with no wait for 10s (SuperHuman only) |
 | 🌟 Supernova | Explodes around you: damages and burns every enemy within 50m (SuperHuman only) |
-| ☣ Poison cloud shooter | Weapon for 12s: globs that leave a toxic cloud dealing damage for 5s (SuperHuman only) |
+| ☣ Poison cloud | One cast: a green poison cloud covers a 60m × 60m square where you aim for 8s, hurting everyone inside except you (SuperHuman only) |
+| 🏹 Whirlwind arrow | Fire to charge for 5s (spinning wind rings around you, the FIRE button counts down), then a whirlwind arrow flies straight across the whole map in the direction you're aiming, through walls. Anyone it touches takes 45 damage and is blown along in its direction (SuperHuman only) |
 | 💣 Bombs | Explosives that break buildings, 12s |
 | ⚔ Sword | Slashes that carve buildings. Kept until another weapon replaces it (not in SuperHuman) |
 | 🗡 Mega slash | 3 charges: each of your next 3 attacks is a 110m slash that cuts through buildings |
