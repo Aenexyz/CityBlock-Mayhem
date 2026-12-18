@@ -454,7 +454,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 53</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 54</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1227,7 +1227,7 @@ function initAudio(){
     noiseB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   }catch(e){AC=null;}
   unlockAudio();
-  if(AC){warming=true;try{for(const k of ['gun','ak47','sniper','bazooka','bomb','poison','drone'])SFX.gun(k,player);SFX.boom(1,null);SFX.step(1);SFX.hit();SFX.hurt();SFX.pick();SFX.kill();SFX.jump();}catch(_){}warming=false;}
+  if(AC){warming=true;try{for(const k of ['gun','ak47','sniper','bazooka','bomb','poison','drone'])SFX.gun(k,player);SFX.boom(1,null);SFX.hit();SFX.hurt();SFX.pick();SFX.kill();SFX.jump();}catch(_){}warming=false;}
 }
 function route(n,o){
   if(o&&o.pan&&AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,o.pan));n.connect(p);n=p;}
@@ -4207,11 +4207,10 @@ function audioTick(dt){
     const grounded=owned(e)?e.onGround:Math.abs(e.vel.y)<1.5&&e.pos.y<HY+6;
     const sp=Math.hypot(e.vel.x,e.vel.z);if(!grounded||sp<3)continue;
     e.stepAcc=(e.stepAcc||0)+sp*dt;
-    if(e.stepAcc>3.6){e.stepAcc=0;if(e===player)SFX.step(1);else{const s2=at(e.pos);if(e.pos.distanceTo(camera.position)<45)SFX.step(s2.v*0.8,{pan:s2.pan});}}
+    if(e.stepAcc>3.6)e.stepAcc=0; // (footstep sounds removed)
   }
   if(!running||over)return;
   // low health heartbeat
-  if(player.alive&&player.hp<30){heartT-=dt;if(heartT<=0){SFX.heart();heartT=0.55+player.hp/30*0.5;}}
   // outside the zone
   if(player.alive&&zone&&Math.hypot(player.pos.x-zone.cx,player.pos.z-zone.cz)>zone.r){buzzT-=dt;if(buzzT<=0){SFX.buzz();buzzT=0.9;}}
   // running up a wall
