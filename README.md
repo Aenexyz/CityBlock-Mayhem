@@ -165,7 +165,7 @@ Dying resets your streak to 0. When someone else hits one, it shows in the kill 
 
 All sound effects are synthesized in the browser, with no audio files:
 - **Weapons:** each one has its own sound.
-- **Around you:** bullets whizzing past your head, bullet impacts, explosions and building collapses.
+- **Around you:** bullets whizzing past your head, bullet impacts (not in Normal Mode), explosions and building collapses.
 - **Alerts:** kill and elimination cues, a siren when the zone starts shrinking, a buzz while you're outside it.
 - **Background:** sound for each map (wind in the City, a low rumble in Tunnels, a humming, dripping warehouse in Deathmatch).
 - **Direction and echo:** other fighters' sounds come from their direction, and there's more echo indoors.

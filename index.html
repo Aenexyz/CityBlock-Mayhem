@@ -454,7 +454,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 55</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 56</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2269,7 +2269,7 @@ function updateProjs(dt){
       else if(tgt){
         if(pr.ghost){if(!pr.bomb&&tgt!==player)burst(p,0xffe08a,4);}
         else if(pr.bomb){pr.hitT=tgt;boom(p);}else{
-          // Normal Mode headshots: the top ~0.55m of a fighter (one per shotgun blast)
+          // Normal Mode headshots: the bullet's path crosses the head ball (one per shotgun blast)
           const o=pr.owner,head=mode==='normal'&&pr.st!=='drone'&&!easyBot(o)&&!tgt.mutant&&!isGiant(tgt)&&onHead(tgt,p,pr.vel)&&!(pr.st==='pellet'&&o&&o.hsT>now);
           curHow=head?'hs:'+(o?o.weapon:'gun'):pr.st==='drone'?'drone':(o?o.weapon:null);if(head&&o)o.hsT=now+0.15;
           damage(tgt,pr.dmg,pr.owner);curHow=null;
@@ -2277,7 +2277,7 @@ function updateProjs(dt){
           if(tgt!==player)burst(p,0xffe08a,6);}
         dead=true;
       }else if(p.y<0||solidAt(p.x,p.y,p.z)||p.x<0||p.z<0||p.x>W||p.z>W||p.y>W){
-        if(pr.bomb&&!pr.ghost){p.addScaledVector(pr.vel,-dt/n*0.5);boom(p);}else{burst(p,0xffe08a,4);if(pr.kind==='bullet')SFX.impact(p);}
+        if(pr.bomb&&!pr.ghost){p.addScaledVector(pr.vel,-dt/n*0.5);boom(p);}else{burst(p,0xffe08a,4);if(pr.kind==='bullet'&&mode!=='normal')SFX.impact(p);} // Normal Mode: bullets hit walls and crates silently
         dead=true;
       }
     }
