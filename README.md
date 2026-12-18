@@ -192,7 +192,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🕳 Black hole | Next attack opens a giant black hole that pulls everything in (SuperHuman only) |
 | 🌕 Energy ball | 3 charges: each attack launches a big bright white ball with a yellow aura that flies to the crosshair and blasts on impact (SuperHuman only) |
 | 👺 Giant samurai | For 10s you become a samurai as tall as a building: giant slashes (half Mega slash range, one every 1.5s), 80% less damage taken, zooms stay on the ground (no flying over buildings) and slam the ground where they end. No power-ups while giant (SuperHuman only) |
-| 🌋 Magma | Weapon for 12s: throws blobs of magma that leave a pool on the ground or wall, burning anyone in it for 6s (SuperHuman only) |
+| 🌋 Magma | One cast: the ground where you aim turns into flowing, pixel-y red lava over a 50m × 50m square for 5s. Anyone standing on it except you burns (about 26 damage a second) while embers rise off it (SuperHuman only) |
 | 🔴 Laser beam | Next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches (30 damage per second) and cutting into buildings (SuperHuman only) |
 | 🛸 Drone / 🚀 Homing missiles | Normal Mode: a drone that shoots the nearest enemy every 1s at short range, for the rest of the match. SuperHuman: your next attack launches 3 homing missiles that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each (with no one in view they fly straight) |
 | ☄ Meteor shower | Your next attack marks the spot at your crosshair, and 20 meteors rain down on it for 5s (SuperHuman only) |
