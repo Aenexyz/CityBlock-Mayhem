@@ -185,7 +185,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | ⚡ No cooldown | Zoom with no wait for 10s (SuperHuman only) |
 | 🌟 Supernova | Explodes around you: damages and burns every enemy within 50m (SuperHuman only) |
 | ☣ Poison cloud | One cast: a green poison cloud covers a 60m × 60m square where you aim (up to 30m away) for 8s, hurting everyone inside except you (SuperHuman only) |
-| 🏹 Whirlwind arrow | Fire to charge for 5s: a magic rune circle hangs in front of you, wind rings spin around you, and a CHANNELING gauge fills under the crosshair. Then a 5m × 5m whirlwind arrow flies straight across the whole map in the direction you are aiming, smashing every breakable block and building in its path. Anyone it touches takes 45 damage and is blown along with it (SuperHuman only) |
+| 🏹 Whirlwind arrow | Fire to charge for 5s: a magic rune circle hangs in front of you, wind rings spin around you, and a CHANNELING gauge fills under the crosshair. Then a round, 5m-wide whirlwind arrow wrapped in spiralling blue wind flies straight across the whole map in the direction you are aiming. It bores a ragged hole through breakable blocks and buildings: the core always goes, some blocks round the rim are left standing. Anyone it touches takes 45 damage and is blown along with it (SuperHuman only) |
 | 💣 Bombs | Explosives that break buildings, 12s |
 | ⚔ Sword | Slashes that carve buildings. Kept until another weapon replaces it (not in SuperHuman) |
 | 🗡 Mega slash | 3 charges: each of your next 3 attacks is a 110m slash that cuts through buildings |

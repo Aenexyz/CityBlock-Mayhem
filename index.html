@@ -466,7 +466,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 67</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 69</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2717,7 +2717,7 @@ function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
 // SuperHuman power-ups use painted icons (icons/pu-<key>.png); everything else keeps its emoji
-const PU_ART=new Set(['blackhole','eball','laser','meteor','firestorm','mega','sticky','drone','freeze','slow','antigrav','lightning','nova','giant','bomb','poison','magma','nocd','shield','heal','stealth']);
+const PU_ART=new Set(['arrow','blackhole','eball','laser','meteor','firestorm','mega','sticky','drone','freeze','slow','antigrav','lightning','nova','giant','bomb','poison','magma','nocd','shield','heal','stealth']);
 // Normal and Zombie Mode have their own illustrated tiles (icons/n-*.png)
 const N_ART=new Set(['bomb','slash','drone','mega','shield','heal','stealth','compass','mine','frag','molotov','vest','helmet','flash','smoke']);
 const artFor=(k,m)=>m==='super'?(PU_ART.has(k)?'icons/pu-'+k+'.png':null):N_ART.has(k)?'icons/n-'+k+'.png':null;
@@ -2725,7 +2725,7 @@ const artOf=k=>artFor(k,mode);
 const artTex={},texLoader=new THREE.TextureLoader();
 const puIconHtml=(k,cls)=>{const a=artOf(k);return a?`<img class="${cls||'pui'}" src="${a}" alt="">`:PU[k].icon;};
 // what's waiting on the fire button -> which power-up's art to show there
-const SPECIAL_ART={poison:'poison',magma:'magma',blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',homing:'drone',timefreeze:'freeze',domain:'slow',antigrav:'antigrav',bomb:'bomb',poison:'poison',magma:'magma'};
+const SPECIAL_ART={arrow:'arrow',poison:'poison',magma:'magma',blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',homing:'drone',timefreeze:'freeze',domain:'slow',antigrav:'antigrav',bomb:'bomb',poison:'poison',magma:'magma'};
 function getIcon(k){const a=artOf(k);if(a){if(!artTex[a]){artTex[a]=texLoader.load(a);}return artTex[a];}if(iconTex[k])return iconTex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(PU[k].icon,64,70);return iconTex[k]=new THREE.CanvasTexture(c);}
 const octGeo=new THREE.OctahedronGeometry(1.5,0),icoGeo=new THREE.IcosahedronGeometry(2.3,0),puGeo=new THREE.IcosahedronGeometry(2.6,0);
 const pus=[];
@@ -2973,9 +2973,28 @@ function updateMagmaFields(dt){
   }
 }
 // ---- Whirlwind arrow (SuperHuman): 5s charge, then a spinning arrow flies straight across the whole map ----
-const WA_CHARGE=5,WA_SPEED=110,WA_HALF=2.5,WA_DMG=45,WA_PUSH=75; // the whirlwind is 5m x 5m across
+const WA_CHARGE=5,WA_SPEED=110,WA_HALF=2.5,WA_CORE=3.6,WA_BORE=6.2,WA_DMG=45,WA_PUSH=75; // the whirlwind is 5m x 5m across
 const wArrows=[],wCharges=[];
-const waMat=new THREE.MeshBasicMaterial({color:0xc8fbff}),waTube=new THREE.MeshBasicMaterial({color:0x7dfcff,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}),waRing=new THREE.MeshBasicMaterial({color:0x7dfcff,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+// wind: spiralling ribbons with streaky dashes scrolling backwards, plus long gust lines rushing past the arrow
+const WIND_TEX=(()=>{const c=document.createElement('canvas');c.width=256;c.height=32;const x=c.getContext('2d');
+  {const g=x.createLinearGradient(0,0,0,32);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,256,32);}
+  for(let i=0;i<16;i++){const a=Math.random()*256,l=30+Math.random()*70,y=4+Math.random()*24,h=2+Math.random()*5;const gr=x.createLinearGradient(a,0,a+l,0);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(.7,'rgba(255,255,255,.95)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(a,y,l,h);if(a+l>256){x.fillRect(a-256,y,l,h);}}
+  const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.repeat.set(3,1);return t;})();
+const windMat=[0x2fe6ff,0x1a8cff,0x8ffcff].map(c=>new THREE.MeshBasicMaterial({map:WIND_TEX,alphaMap:WIND_TEX,color:c,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false})); // normal blending so the wind reads on bright sand and sky too
+const gustMat=new THREE.MeshBasicMaterial({color:0x5fe8ff,transparent:true,opacity:.75,depthWrite:false});
+function helixRibbon(phase,turns,r0,r1,z0,z1,w){
+  const N=90,pos=[],uv=[],idx=[];
+  for(let i=0;i<=N;i++){const t=i/N,a=phase+t*turns*Math.PI*2,r=r0+(r1-r0)*t,z=z0+(z1-z0)*t,c=Math.cos(a)*r,sn=Math.sin(a)*r,ww=w*(0.35+0.65*Math.sin(Math.PI*Math.min(1,t*1.15)));
+    pos.push(c,sn,z-ww/2,c,sn,z+ww/2);uv.push(t,0,t,1);if(i<N)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);return g;}
+const WIND_GEO=[0,1,2].map(k=>helixRibbon(k*2.09,2.6-k*0.3,WA_HALF*0.55,WA_HALF*(1.15-k*0.1),-7,16,2-k*0.4));
+const GUST_GEO=new THREE.BoxGeometry(0.07,0.07,1);
+function waWind(){const out=[];
+  WIND_GEO.forEach((g,k)=>{const m=new THREE.Mesh(g,windMat[k]);m.userData={wind:'rib',spin:(k%2?-1:1)*(7+k*2)};out.push(m);});
+  for(let i=0;i<22;i++){const m=new THREE.Mesh(GUST_GEO,gustMat),a=Math.random()*6.28,r=1+Math.random()*(WA_HALF+1.2);
+    m.position.set(Math.cos(a)*r,Math.sin(a)*r,-8+Math.random()*26);m.scale.z=3+Math.random()*6;m.userData={wind:'gust',sp:60+Math.random()*50};out.push(m);}
+  return out;}
+const waMat=new THREE.MeshBasicMaterial({color:0x22c8f0}),waTube=new THREE.MeshBasicMaterial({color:0x7dfcff,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}),waRing=new THREE.MeshBasicMaterial({color:0x3fdcff,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false});
 function chargeArrow(e){
   e.arrowT=now+WA_CHARGE;e.fireReady=now+WA_CHARGE+0.4;arrowChargeFx(e);if(net&&owned(e))net.send('wcharge',{o:e.id});
   if(e===player)toast('🏹 CHARGING · keep aiming, it fires in 5s','#9ff6ff');
@@ -2983,6 +3002,7 @@ function chargeArrow(e){
 function arrowChargeFx(e){
   const g=new THREE.Group();
   for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(1.2+i*0.5,0.07,6,24),waRing);r.rotation.x=Math.PI/2;g.add(r);}
+  g.visible=e!==player; // the caster sees the rune and gauge; the rings would only smear across their own screen
   scene.add(g);
   // magic rune circle held in front of the caster for the whole charge
   const me=e===player,rune=new THREE.Group(),rm=(size,op)=>{const m=new THREE.MeshBasicMaterial({map:RUNE_TEX,color:0x7dfcff,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});return new THREE.Mesh(new THREE.PlaneGeometry(size,size),m);};
@@ -3007,11 +3027,13 @@ function spawnArrow(p,dir,owner,remote){
   const tube=new THREE.Mesh(new THREE.CylinderGeometry(WA_HALF,WA_HALF*0.5,14,16,1,true),waTube);tube.rotation.x=Math.PI/2;tube.position.z=1;g.add(tube);
   const rings=[];for(let i=0;i<5;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(WA_HALF-i*0.3,0.2,6,22),waRing);r.position.z=-4+i*2.6;g.add(r);rings.push(r);}
   const ax=Math.abs(dir.y)>0.95?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0),u=new THREE.Vector3().crossVectors(dir,ax).normalize(),w=new THREE.Vector3().crossVectors(dir,u).normalize();
-  const light=new THREE.PointLight(0x7dfcff,0,0);g.position.copy(p);g.lookAt(p.clone().add(dir));scene.add(g);
-  wArrows.push({g,rings,tube,p:p.clone(),dir:dir.clone().normalize(),u,w,owner,t0:now,hit:new Set()});
+  g.add(...waWind());
+  g.position.copy(p);g.lookAt(p.clone().sub(dir));scene.add(g);
+  wArrows.push({g,rings,tube,wind:g.children.filter(o=>o.userData.wind),p:p.clone(),dir:dir.clone().normalize(),u,w,owner,t0:now,hit:new Set(),seed:(Math.round(p.x)*7+Math.round(p.z)*13)%997});
   SFX.boom(.5,p);noise(.9,.45*Math.max(.2,vol2(p)),2600,'bandpass',500);
 }
 function updateArrows(dt){
+  if(wArrows.length)WIND_TEX.offset.x-=dt*2.4;
   for(let i=wCharges.length-1;i>=0;i--){const c=wCharges[i],e=c.e,k=Math.min(1,(now-c.t0)/WA_CHARGE);
     if(!e.alive||now-c.t0>WA_CHARGE+0.2||(owned(e)&&!e.arrowT)){scene.remove(c.g);scene.remove(c.rune);[c.outer,c.inner].forEach(m=>{m.geometry.dispose();m.material.dispose();});c.halo.material.dispose();wCharges.splice(i,1);continue;}
     {const d=e===player?fwd(player.yaw,player.pitch):fwd(e.yaw,e.pitch||0),p=eye(e).addScaledVector(d,c.me?6:2.4);if(c.me)p.y-=0.9;else p.y-=0.3;
@@ -3023,18 +3045,22 @@ function updateArrows(dt){
   for(const e of ents)if(owned(e)&&e.arrowT&&now>=e.arrowT)releaseArrow(e);
   for(let i=wArrows.length-1;i>=0;i--){const a=wArrows[i];
     const p0=a.p.clone();a.p.addScaledVector(a.dir,WA_SPEED*dt);a.g.position.copy(a.p);a.rings.forEach((r,j)=>r.rotation.z+=dt*(10+j*3));a.tube.rotation.y+=dt*12;
+    for(const o of a.wind){if(o.userData.wind==='rib')o.rotation.z+=dt*o.userData.spin;else{o.position.z+=o.userData.sp*dt;if(o.position.z>18)o.position.z-=26;}}
     for(let k=0;k<6;k++){tc.set(k%3?0x7dfcff:0xffffff);const an=now*14+k*1.05,o=a.u.clone().multiplyScalar(Math.cos(an)*WA_HALF).addScaledVector(a.w,Math.sin(an)*WA_HALF);
       sparks.spawn(a.p.x+o.x,a.p.y+o.y,a.p.z+o.z,-a.dir.x*20+o.x*2,-a.dir.y*20+o.y*2,-a.dir.z*20+o.z*2,.45,tc,.7);}
-    // smashes every breakable block in its 5m x 5m path, buildings included
-    {const seg=p0.distanceTo(a.p)+4,base=p0.clone().addScaledVector(a.dir,-1);let removed=0;const seen=new Set();
-     for(let s2=0;s2<=seg;s2+=1.5)for(const ou of [-WA_HALF,0,WA_HALF])for(const ow of [-WA_HALF,0,WA_HALF]){
-       const q=base.clone().addScaledVector(a.dir,s2).addScaledVector(a.u,ou*0.9).addScaledVector(a.w,ow*0.9),x=Math.floor(q.x/S),y=Math.floor(q.y/S),z=Math.floor(q.z/S),key=x+','+y+','+z;
-       if(y<1||seen.has(key))continue;seen.add(key);if(removeVoxel(x,y,z,removed<10))removed++;}
+    // smashes breakable blocks along a round, ragged bore: the core always goes, the blocks round the rim only some of the time
+    {const seg=p0.distanceTo(a.p)+4,base=p0.clone().addScaledVector(a.dir,-1);let removed=0;const seen=new Set(),q=new THREE.Vector3(),vc=new THREE.Vector3();
+     for(let s2=0;s2<=seg;s2+=2.5){q.copy(base).addScaledVector(a.dir,s2);const cx=Math.floor(q.x/S),cy=Math.floor(q.y/S),cz=Math.floor(q.z/S);
+       for(let y=cy-1;y<=cy+1;y++)for(let z=cz-1;z<=cz+1;z++)for(let x=cx-1;x<=cx+1;x++){const key=x+','+y+','+z;if(y<1||seen.has(key))continue;seen.add(key);
+         vc.set((x+.5)*S-a.p.x,(y+.5)*S-a.p.y,(z+.5)*S-a.p.z);const along=vc.dot(a.dir),perp=vc.addScaledVector(a.dir,-along).length();
+         if(perp>WA_BORE)continue;
+         if(perp>WA_CORE){const h=Math.sin(x*127.1+y*311.7+z*74.7+a.seed)*43758.5453;if(h-Math.floor(h)>0.5)continue;} // same choice on every screen
+         if(removeVoxel(x,y,z,removed<10))removed++;}}
      if(removed){a.smash=(a.smash||0)+removed;if(now-(a.lastBoom||0)>0.12){a.lastBoom=now;burst(a.p,0xbff9ff,10);SFX.boom(.35,a.p);if(a.p.distanceTo(player.pos)<40)shake=Math.max(shake,.5);}}}
     // anyone it touches: damage once, and blown along in the arrow's direction
     for(const e of ents){if(e===a.owner||!e.alive||a.hit.has(e)||sameSide(e,a.owner))continue;
       const v=e.pos.clone().sub(a.p),along=v.dot(a.dir);if(along<-4-WA_SPEED*dt||along>3)continue; // swept over this frame's travel
-      const gx=isGiant(e)?2:0;if(Math.abs(v.dot(a.u))>WA_HALF+HX+gx||Math.abs(v.dot(a.w))>WA_HALF+HY+gx)continue; // 5m x 5m body plus your own size
+      if(v.addScaledVector(a.dir,-along).length()>WA_HALF+HX+(isGiant(e)?2:0))continue; // round 5m-wide body plus your own size
       a.hit.add(e);if(!owned(e))continue;
       curHow='arrow';damage(e,WA_DMG,a.owner);curHow=null;
       if(!isGiant(e)){e.vel.addScaledVector(a.dir,WA_PUSH);e.vel.y=Math.max(e.vel.y,14);e.dashT=0;}
@@ -3884,7 +3910,7 @@ function drawMini(){
 }
 function updateHUD(){
   {const cb=$('chanBar');if(player.arrowT&&player.alive){const k=Math.min(1,1-(player.arrowT-now)/WA_CHARGE);cb.style.display='block';$('chanFill').style.width=(k*100).toFixed(1)+'%';cb.classList.toggle('full',k>0.97);}else if(cb.style.display!=='none')cb.style.display='none';}
-  if(player.arrowT){const t=Math.max(0,Math.ceil(player.arrowT-now));const l=$('fireLab');if(l._arT!==t){l._arT=t;l.textContent='CHARGING '+t;$('fireIco').textContent='🏹';}lastWeapon=null;}
+  if(player.arrowT){const t=Math.max(0,Math.ceil(player.arrowT-now));const l=$('fireLab');if(l._arT!==t){l._arT=t;l.textContent='CHARGING '+t;$('fireIco').innerHTML='<img src="icons/pu-arrow.png" alt="">';}lastWeapon=null;}
   else if($('fireLab')._arT!==undefined){$('fireLab')._arT=undefined;lastWeapon=null;}
   drawMini();
   $('pFill').style.width=player.hp+'%';
@@ -4143,7 +4169,7 @@ const PU_INFO={
   blackhole:()=>'Next attack opens a giant black hole at the crosshair that pulls everything in',
   nova:()=>'Explodes around you, hurting and burning every enemy within 50m',
   poison:m=>m==='super'?'One cast: a poison cloud covers a 60m × 60m area where you aim (up to 30m away) for 8s, hurting everyone inside but you':'Fires globs that leave a toxic cloud for 5s, 12s',
-  arrow:()=>'Charge for 5s (a rune circle and a channeling gauge show the charge), then a 5m-wide whirlwind arrow flies straight across the map, smashing every breakable block and building in its path. Anyone it touches takes 45 damage and is blown along with it',
+  arrow:()=>'Charge for 5s (a rune circle and a channeling gauge show the charge), then a 5m-wide whirlwind arrow flies straight across the map, boring a ragged hole through breakable blocks and buildings. Anyone it touches takes 45 damage and is blown along with it',
   giant:()=>'A pillar of light comes down on you, then you become a samurai as tall as a building for 10s. Giant slashes (half Mega slash range, every 1.5s), 80% less damage taken, and zooms stay low but slam the ground where they end. No power-ups while giant',
   magma:m=>m==='super'?'One cast: the ground where you aim (up to 30m away) turns into burning lava over a 50m × 50m area for 10s, burning and slowing (20%) anyone standing on it except you':'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
@@ -4877,7 +4903,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={mfields,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
