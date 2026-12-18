@@ -466,7 +466,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 69</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 70</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2973,7 +2973,7 @@ function updateMagmaFields(dt){
   }
 }
 // ---- Whirlwind arrow (SuperHuman): 5s charge, then a spinning arrow flies straight across the whole map ----
-const WA_CHARGE=5,WA_SPEED=110,WA_HALF=2.5,WA_CORE=3.6,WA_BORE=6.2,WA_DMG=45,WA_PUSH=75; // the whirlwind is 5m x 5m across
+const WA_CHARGE=5,WA_SPEED=110,WA_HALF=2.5,WA_CORE=5.5,WA_BORE=12.5,WA_DMG=45,WA_PUSH=75; // the whirlwind is 5m x 5m across
 const wArrows=[],wCharges=[];
 // wind: spiralling ribbons with streaky dashes scrolling backwards, plus long gust lines rushing past the arrow
 const WIND_TEX=(()=>{const c=document.createElement('canvas');c.width=256;c.height=32;const x=c.getContext('2d');
@@ -3051,11 +3051,11 @@ function updateArrows(dt){
     // smashes breakable blocks along a round, ragged bore: the core always goes, the blocks round the rim only some of the time
     {const seg=p0.distanceTo(a.p)+4,base=p0.clone().addScaledVector(a.dir,-1);let removed=0;const seen=new Set(),q=new THREE.Vector3(),vc=new THREE.Vector3();
      for(let s2=0;s2<=seg;s2+=2.5){q.copy(base).addScaledVector(a.dir,s2);const cx=Math.floor(q.x/S),cy=Math.floor(q.y/S),cz=Math.floor(q.z/S);
-       for(let y=cy-1;y<=cy+1;y++)for(let z=cz-1;z<=cz+1;z++)for(let x=cx-1;x<=cx+1;x++){const key=x+','+y+','+z;if(y<1||seen.has(key))continue;seen.add(key);
+       for(let y=cy-3;y<=cy+3;y++)for(let z=cz-3;z<=cz+3;z++)for(let x=cx-3;x<=cx+3;x++){const key=x+','+y+','+z;if(y<1||seen.has(key))continue;seen.add(key);
          vc.set((x+.5)*S-a.p.x,(y+.5)*S-a.p.y,(z+.5)*S-a.p.z);const along=vc.dot(a.dir),perp=vc.addScaledVector(a.dir,-along).length();
          if(perp>WA_BORE)continue;
-         if(perp>WA_CORE){const h=Math.sin(x*127.1+y*311.7+z*74.7+a.seed)*43758.5453;if(h-Math.floor(h)>0.5)continue;} // same choice on every screen
-         if(removeVoxel(x,y,z,removed<10))removed++;}}
+         if(perp>WA_CORE){const h=Math.sin(x*127.1+y*311.7+z*74.7+a.seed)*43758.5453;if(h-Math.floor(h)>0.85*(1-(perp-WA_CORE)/(WA_BORE-WA_CORE)))continue;} // rim thins out the further it is from the arrow // same choice on every screen
+         if(removeVoxel(x,y,z,removed<16))removed++;}}
      if(removed){a.smash=(a.smash||0)+removed;if(now-(a.lastBoom||0)>0.12){a.lastBoom=now;burst(a.p,0xbff9ff,10);SFX.boom(.35,a.p);if(a.p.distanceTo(player.pos)<40)shake=Math.max(shake,.5);}}}
     // anyone it touches: damage once, and blown along in the arrow's direction
     for(const e of ents){if(e===a.owner||!e.alive||a.hit.has(e)||sameSide(e,a.owner))continue;
