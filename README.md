@@ -13,7 +13,7 @@ To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy
 ### Start screen
 
 1. **Solo or Online:** two big buttons.
-1. **Choose your character:** Soldier, Knight, Martial Artist, Panda or Iron Wanderer (hooded, with iron boots). The game remembers your pick on this device, other players see it online, and AI bots wear the other characters. Online then opens the room screen, where you can join with a code or create a room.
+1. **Choose your character:** Soldier, Knight, Martial Artist, Panda, Iron Wanderer (hooded, with iron boots) or The Suit (black suit, dark glasses, bulky chest). The game remembers your pick on this device, other players see it online, and AI bots wear the other characters. Online then opens the room screen, where you can join with a code or create a room.
 2. **Mode:** pick SuperHuman, Normal or Zombie from three illustrated cards.
 3. **Map:** pick from preview pictures of the maps that work in that mode (Zombie Mode has its own Zombie Facility).
 4. **Match rules:** win by time limit (3, 5 or 10 minutes) or by score goal (a slider from 10 to 100). Zombie Mode skips this step. When you're creating an online room this screen ends with **CREATE ROOM**, and you add AI bots in the room.
@@ -141,7 +141,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 
 ## Characters
 
-All five are built from blocks in `characters.js` (Three.js): each is about a player's height, with separately moving arms, legs, head and cape, so they walk, breathe and look around in game. Giant Samurai still uses its own armor.
+All six are built from blocks in `characters.js` (Three.js): each is about a player's height, with separately moving arms, legs, head and cape, so they walk, breathe and look around in game. Giant Samurai still uses its own armor.
 
 ## Kill feed
 

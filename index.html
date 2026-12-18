@@ -254,7 +254,7 @@ details.legend[open] summary::after{content:' ▴'}
 .bigbtns .go i{font-style:normal;font-size:38px;line-height:1}
 #onlineBtn{background:linear-gradient(180deg,#4aa8ff,#1b5fc7);border-color:#bfe2ff}
 .stepnav{margin-top:14px}.stepnav .go{margin:0}
-.chargrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.chargrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .chargrid button{font:inherit;color:#fff;background:#0b1730;border:3px solid #ffffff40;border-radius:16px;padding:0 0 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden}
 .chargrid button img{display:block;width:100%;height:min(300px,calc(var(--vh,100vh) - 240px));min-height:110px;object-fit:cover;object-position:center 40%;margin-bottom:4px}
 .chargrid button b{font-size:14px;font-weight:900}.chargrid button small{font-size:11px;color:#b9cbe8;padding:0 4px;text-align:center}
@@ -454,7 +454,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 56</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 57</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -4057,7 +4057,7 @@ function mapFits(k,m=mode){const c=MAPS[k];return m==='zombie'?!!c.zombieOnly:!c
 let flow='solo';
 function stepList(){return flow==='online'?['mode','map','set']:mode==='zombie'?['char','mode','map','ai']:['char','mode','map','set','ai'];}
 // ---- characters: chosen on the start screen, remembered on this device, shown to everyone online
-const CHAR_INFO={soldier:'Tactical gear, night vision',knight:'Full plate armor',fighter:'Quick martial artist',panda:'Big bamboo brawler',hooded:'Cloak and iron boots'};
+const CHAR_INFO={soldier:'Tactical gear, night vision',knight:'Full plate armor',fighter:'Quick martial artist',panda:'Big bamboo brawler',hooded:'Cloak and iron boots',agent:'Black suit, dark glasses, huge chest'};
 let myChar='soldier';try{const c=localStorage.getItem('cbm_char');if(c&&window.CBMChars&&CBMChars.LIST.some(x=>x.key===c))myChar=c;}catch(_){}
 const charKeys=()=>window.CBMChars?CBMChars.LIST.map(c=>c.key):['soldier'];
 function renderChars(){$('chars').innerHTML=(window.CBMChars?CBMChars.LIST:[]).map(c=>'<button data-c="'+c.key+'"'+(c.key===myChar?' class="sel"':'')+'><img src="art/char-'+c.key+'.jpg" alt=""><b>'+c.name+'</b><small>'+CHAR_INFO[c.key]+'</small></button>').join('');}

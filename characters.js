@@ -381,6 +381,63 @@
     return g;
   }
 
+
+  // ───────────────────────────── MAN IN A SUIT (bulky chest, black glasses) ─────────────────────────────
+  function makeAgent(){
+    const P={suit:0x16171b,suitL:0x23252b,suitK:0x0d0e10,shirt:0xf1f1ee,tie:0x0b0b0d,skin:0xc99272,skinD:0xa87556,hair:0x1c1612,glass:0x050608,frame:0x2a2c30,shoe:0x0a0a0b,sole:0x2a2a2a,cuff:0xd8d8d4,link:0xc9b26a,wire:0xd6d6d6};
+    const g=new THREE.Group();g.name='agent';
+    const hips=pivot(g,0,1.12,0);const legs=[];
+    for(const sx of [-1,1]){
+      const L=pivot(hips,0.16*sx,0,0);legs.push(L);
+      B(L,0.27,0.52,0.3,0,-0.27,0,P.suit);B(L,0.02,0.5,0.01,0,-0.27,-0.152,P.suitL);   // trouser crease
+      B(L,0.25,0.48,0.28,0,-0.78,0,P.suit);B(L,0.02,0.46,0.01,0,-0.78,-0.142,P.suitL);
+      B(L,0.24,0.12,0.36,0,-1.04,-0.05,P.shoe);B(L,0.25,0.03,0.38,0,-1.105,-0.05,P.sole);  // polished shoes
+      B(L,0.18,0.03,0.08,0,-0.985,-0.19,0x2b2d31);                                            // shine
+    }
+    const torso=pivot(hips,0,0.02,0);
+    B(torso,0.62,0.14,0.34,0,0.05,0,P.suit);
+    B(torso,0.64,0.05,0.35,0,0.13,0,P.suitK);B(torso,0.07,0.04,0.02,0,0.13,-0.18,0x8a8a8a,{metal:.8}); // belt + buckle
+    // jacket: a big barrel chest that widens toward the shoulders
+    B(torso,0.66,0.3,0.38,0,0.3,0,P.suit);
+    B(torso,0.8,0.36,0.46,0,0.6,-0.01,P.suit);
+    B(torso,0.7,0.2,0.1,0,0.6,-0.26,P.suit);                                                // pecs pushing the jacket out
+    B(torso,0.86,0.12,0.44,0,0.8,0,P.suit);                                                  // shoulder line
+    // shirt, tie and lapels
+    B(torso,0.2,0.44,0.02,0,0.6,-0.315,P.shirt);
+    B(torso,0.07,0.36,0.025,0,0.6,-0.325,P.tie);B(torso,0.09,0.07,0.03,0,0.79,-0.325,P.tie);  // tie + knot
+    B(torso,0.09,0.12,0.03,0,0.41,-0.322,P.tie,{rz:Math.PI/4});                               // tie point
+    B(torso,0.1,0.5,0.03,-0.14,0.6,-0.322,P.suitL,{rz:-0.22});B(torso,0.1,0.5,0.03,0.14,0.6,-0.322,P.suitL,{rz:0.22}); // lapels
+    for(let i=0;i<2;i++)B(torso,0.035,0.035,0.02,0,0.34+i*0.09,-0.2,0x3a3a3e);                // jacket buttons
+    B(torso,0.12,0.06,0.03,-0.22,0.7,-0.31,P.shirt);                                          // pocket square
+    B(torso,0.2,0.08,0.03,0.2,0.3,-0.2,P.suitK);B(torso,0.2,0.08,0.03,-0.2,0.3,-0.2,P.suitK); // pocket flaps
+    B(torso,0.6,0.5,0.03,0,0.25,0.2,P.suitK);                                                  // back vent shadow
+    const head=pivot(torso,0,0.86,0);
+    B(head,0.2,0.1,0.2,0,0.03,0,P.skinD);                                                      // thick neck
+    B(head,0.22,0.05,0.22,0,0.06,0,P.shirt);                                                    // collar
+    B(head,0.36,0.38,0.36,0,0.27,0,P.skin);
+    B(head,0.38,0.08,0.38,0,0.47,0,P.hair);B(head,0.38,0.2,0.06,0,0.37,0.16,P.hair);           // short hair
+    for(const sx of [-1,1])B(head,0.03,0.1,0.3,0.185*sx,0.38,0.02,P.hair);
+    // black glasses
+    B(head,0.36,0.03,0.03,0,0.33,-0.19,P.frame);
+    for(const sx of [-1,1]){B(head,0.14,0.08,0.03,0.085*sx,0.3,-0.19,P.glass,{metal:.6,rough:.15});B(head,0.02,0.02,0.2,0.185*sx,0.33,-0.08,P.frame);}
+    B(head,0.06,0.07,0.05,0,0.23,-0.2,P.skinD);                                                // nose
+    B(head,0.12,0.02,0.02,0,0.15,-0.182,0x6e3b30);                                             // mouth
+    B(head,0.3,0.06,0.04,0,0.1,-0.16,P.skinD);                                                 // square jaw
+    // earpiece with a curly wire
+    B(head,0.03,0.05,0.04,0.19,0.27,0.01,P.wire);C(head,0.006,0.006,0.22,0.19,0.13,0.05,P.wire,null,6);
+    const arms=[];
+    for(const sx of [-1,1]){
+      const A=pivot(torso,0.48*sx,0.74,0);arms.push(A);
+      B(A,0.26,0.4,0.28,0,-0.2,0,P.suit);B(A,0.22,0.34,0.24,0,-0.54,0,P.suit);              // big sleeves
+      B(A,0.2,0.04,0.22,0,-0.7,0,P.cuff);B(A,0.04,0.03,0.03,0.07*sx,-0.7,-0.08,P.link,{metal:.8});
+      B(A,0.17,0.14,0.18,0,-0.79,-0.01,P.skin);                                               // hands
+    }
+    arms[0].rotation.z=-0.2;arms[1].rotation.z=0.2;
+    g.userData.parts={hips,torso,head,armL:arms[0],armR:arms[1],legL:legs[0],legR:legs[1]};
+    g.userData.rest={armL:arms[0].rotation.clone(),armR:arms[1].rotation.clone()};
+    return g;
+  }
+
   // idle breathing and a walk cycle; walk 0..1 blends between them
   function animateCharacter(g,t,walk){
     const p=g.userData.parts,r=g.userData.rest,w=walk||0,s=Math.sin(t*7);
@@ -396,6 +453,6 @@
   }
   const LIST=[
     {key:'soldier',name:'Soldier',make:makeSoldier},{key:'knight',name:'Knight',make:makeKnight},
-    {key:'fighter',name:'Martial Artist',make:makeFighter},{key:'panda',name:'Panda',make:makePanda},{key:'hooded',name:'Iron Wanderer',make:makeHooded}];
-  window.CBMChars={setEmissive:hex=>{for(const k in matCache){const m=matCache[k];if(m.emissive)m.emissive.setHex(hex);}},makeSoldier,makeKnight,makeFighter,makePanda,makeHooded,animateCharacter,LIST,make:k=>(LIST.find(c=>c.key===k)||LIST[0]).make()};
+    {key:'fighter',name:'Martial Artist',make:makeFighter},{key:'panda',name:'Panda',make:makePanda},{key:'hooded',name:'Iron Wanderer',make:makeHooded},{key:'agent',name:'The Suit',make:makeAgent}];
+  window.CBMChars={setEmissive:hex=>{for(const k in matCache){const m=matCache[k];if(m.emissive)m.emissive.setHex(hex);}},makeSoldier,makeKnight,makeFighter,makePanda,makeHooded,makeAgent,animateCharacter,LIST,make:k=>(LIST.find(c=>c.key===k)||LIST[0]).make()};
 })();
