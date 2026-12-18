@@ -466,7 +466,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 73</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 74</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -588,13 +588,55 @@ function floorTex(dark){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(40,40);t.anisotropy=4;return t;
 }
 const tunnelFloorTex=floorTex(false),dmFloorTex=floorTex(true);
-let colGroundTex=null;
+let colGroundTex=null,outerGround=null;
+// City map surroundings, outside the cage: a ring of woods, then a beach, then sea that fades away into the haze
+const cityScenery=new THREE.Group();cityScenery.visible=false;
+const SHORE_GLSL=`float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){float v=0.,a=.5;for(int k=0;k<4;k++){v+=a*n2(p);p*=2.07;a*=.5;}return v;}`;
+const shoreMat=new THREE.ShaderMaterial({uniforms:{uT:{value:0},fogC:{value:new THREE.Color(HORIZON)},fogN:{value:160},fogF:{value:700}},
+  vertexShader:'varying vec3 vW;varying float vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 m=viewMatrix*w;vD=-m.z;gl_Position=projectionMatrix*m;}',
+  fragmentShader:`uniform float uT,fogN,fogF;uniform vec3 fogC;varying vec3 vW;varying float vD;${SHORE_GLSL}
+  void main(){
+    vec2 p=vW.xz;vec2 q=max(max(-p,p-vec2(${W}.)),0.);float d=length(q);
+    float shore=SHORE_BASE+fb(p*.008)*55.+fb(p*.03)*14.;   // ragged coastline
+    float grassEnd=shore-SAND_W+fb(p*.05+7.)*10.;
+    vec2 c=floor(p/2.);float r=h2(c);                     // 2m "pixels", in step with the blocky city
+    vec3 col;
+    if(d<grassEnd){col=mix(vec3(.30,.55,.24),vec3(.40,.66,.28),r)*(.85+.3*fb(p*.02));}
+    else if(d<shore){float k=(d-grassEnd)/max(1.,shore-grassEnd);col=mix(vec3(.93,.86,.64),vec3(.82,.72,.50),smoothstep(.55,1.,k));col*=.94+.08*r;}
+    else{float dp=d-shore;
+      vec3 sh=vec3(.33,.80,.82),dpc=vec3(.10,.42,.68);col=mix(sh,dpc,smoothstep(0.,160.,dp));
+      float rip=fb(p*.05+vec2(uT*.08,uT*.05))+fb(p*.11-vec2(uT*.06,0.));col+=vec3(.06,.08,.08)*smoothstep(.9,1.25,rip);
+      float wave=sin(dp*.35-uT*1.6+fb(p*.02)*6.);float foam=(1.-smoothstep(0.,7.,dp))*(.55+.45*wave)+smoothstep(.75,1.,wave)*(1.-smoothstep(4.,26.,dp))*.5;
+      col=mix(col,vec3(.96,.99,1.),clamp(foam,0.,1.));}
+    gl_FragColor=vec4(mix(col,fogC,smoothstep(fogN,fogF,vD)),1.);
+  }`.replace('SHORE_BASE','105.').replace('SAND_W','42.')});
+{
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),shoreMat);pl.rotation.x=-Math.PI/2;pl.position.set(W/2,-0.06,W/2);cityScenery.add(pl);
+  // blocky trees on the grass ring: trunk + two leafy blocks, a few kinds of green
+  const N=520,trunk=new THREE.InstancedMesh(new THREE.BoxGeometry(1.2,6,1.2),new THREE.MeshLambertMaterial({color:0x6b4a2e}),N),
+    leafA=new THREE.InstancedMesh(new THREE.BoxGeometry(6,4.5,6),new THREE.MeshLambertMaterial({color:0xffffff}),N),
+    leafB=new THREE.InstancedMesh(new THREE.BoxGeometry(3.6,3,3.6),new THREE.MeshLambertMaterial({color:0xffffff}),N);
+  const m=new THREE.Matrix4(),qq=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),cl=new THREE.Color();
+  const greens=[0x3f7a34,0x4f8f3a,0x2f6a2e,0x5c9a3f,0x3a6f3d];
+  for(let i=0;i<N;i++){
+    let x,z;for(;;){x=-60+Math.random()*(W+120);z=-60+Math.random()*(W+120);const dx=Math.max(-x,x-W,0),dz=Math.max(-z,z-W,0),d=Math.hypot(dx,dz);if(d>6&&d<48&&Math.random()<1.2-d/48)break;}
+    const k=0.75+Math.random()*0.8;qq.setFromAxisAngle(up,Math.random()*6.28);sc.set(k,k,k);
+    m.compose(ps.set(x,3*k,z),qq,sc);trunk.setMatrixAt(i,m);
+    m.compose(ps.set(x,(6+2)*k,z),qq,sc);leafA.setMatrixAt(i,m);
+    m.compose(ps.set(x,(6+4.5+1)*k,z),qq,sc);leafB.setMatrixAt(i,m);
+    cl.set(greens[(Math.random()*greens.length)|0]);leafA.setColorAt(i,cl);cl.offsetHSL(0,0,0.06);leafB.setColorAt(i,cl);
+  }
+  cityScenery.add(trunk,leafA,leafB);
+}
+scene.add(cityScenery);
 {
   // subdivided so lamps light the floor in the dark Deathmatch map
   groundMesh=new THREE.Mesh(new THREE.PlaneGeometry(W,W,80,80),new THREE.MeshLambertMaterial({map:cityGroundTex}));
   groundMesh.rotation.x=-Math.PI/2;groundMesh.position.set(W/2,0,W/2);scene.add(groundMesh);
-  const outer=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshLambertMaterial({color:0x3b3f45}));
-  outer.rotation.x=-Math.PI/2;outer.position.set(W/2,-0.05,W/2);scene.add(outer);
+  outerGround=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshLambertMaterial({color:0x3b3f45}));
+  outerGround.rotation.x=-Math.PI/2;outerGround.position.set(W/2,-0.05,W/2);scene.add(outerGround);
   // the arena cube
   const mk=()=>{const gh=new THREE.GridHelper(W,20,0x7fd3ff,0x7fd3ff);gh.material.transparent=true;gh.material.opacity=0.22;gh.material.depthWrite=false;return gh;};
   let g=mk();g.rotation.z=Math.PI/2;g.position.set(0,W/2,W/2);scene.add(g);
@@ -932,6 +974,7 @@ function applyEnv(){
   const dark=!!mapCfg().dark;
   scene.background.set(dark?NIGHT:HORIZON);scene.fog.color.set(dark?NIGHT:HORIZON);scene.fog.near=dark?25:160;scene.fog.far=dark?170:700;
   hemi.intensity=dark?0.05:0.85;sun.intensity=dark?0:0.8;sky.visible=!dark;
+  cityScenery.visible=mapKey==='city'&&!dark;outerGround.visible=!cityScenery.visible;shoreMat.uniforms.fogC.value.set(dark?NIGHT:HORIZON);
   groundMesh.material.map=mapKey==='city'?cityGroundTex:mapKey==='col'?colGroundTex:dark?dmFloorTex:tunnelFloorTex;groundMesh.material.needsUpdate=true;
 }
 function winTex(){
@@ -1319,7 +1362,7 @@ const SFX={
   // weapons: e is the fighter firing (you hear your own at full volume, centered)
   gun(kind,e){
     const s=e===player?{v:1,pan:0}:at(e.pos),v=s.v,o={pan:s.pan};if(v<0.01)return;
-    if(kind==='fireball'){noise(.45,.3*v,900,'bandpass',260,o);tone(260,80,.35,'sawtooth',.06*v,o);noise(.25,.12*v,3000,'highpass',0,o);}
+    if(kind==='fireball'){noise(.42,.4*v,320,'bandpass',1500,o);noise(.36,.22*v,1700,'bandpass',420,{...o,delay:.07});} // whoosh
     else if(kind==='gatling'){noise(.05,.32*v,2600,'bandpass',700,o);tone(260,120,.04,'square',.05*v,o);}
     else if(kind==='ak47'){noise(.07,.42*v,3200,'bandpass',900,o);tone(340,110,.05,'square',.06*v,o);noise(.03,.14*v,6500,'highpass',0,o);}
     else if(kind==='m4'){noise(.06,.38*v,3800,'bandpass',1100,o);tone(420,140,.045,'square',.05*v,o);noise(.03,.16*v,7500,'highpass',0,o);}
@@ -2056,7 +2099,7 @@ for(const k in vmW)vm.add(vmW[k]);
 const vmFire=new THREE.Group();vm.add(vmFire);vmFire.visible=false;
 {vmFire.position.set(-0.08,0.1,0);const skin=new THREE.MeshBasicMaterial({color:0xd99a72}),skin2=new THREE.MeshBasicMaterial({color:0xb87a56}),palm=new THREE.Mesh(new THREE.BoxGeometry(.22,.06,.26),skin);palm.position.set(0,-0.12,-0.1);vmFire.add(palm);
  for(let i=0;i<4;i++){const f=new THREE.Mesh(new THREE.BoxGeometry(.045,.05,.13),i%2?skin:skin2);f.position.set(-0.075+i*0.05,-0.08,-0.28);f.rotation.x=-0.5;vmFire.add(f);}
- const th=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.12),skin);th.position.set(-0.13,-0.08,-0.08);th.rotation.y=0.6;vmFire.add(th);
+ const th=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.12),skin);th.position.set(0.13,-0.08,-0.08);th.rotation.y=-0.6; // thumb on the outside: a right hand, palm upvmFire.add(th);
  const ball=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),new THREE.MeshBasicMaterial({color:0xffd060}));ball.name='ball';ball.position.set(0,0.02,-0.12);vmFire.add(ball);
  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xff6a10,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));gl.name='glow';gl.scale.set(.6,.6,1);gl.position.copy(ball.position);vmFire.add(gl);}
 vmW.bazooka.position.set(0.12,-0.05,0.15);vmW.bazooka.scale.setScalar(0.72);
@@ -3054,6 +3097,7 @@ function spawnArrow(p,dir,owner,remote){
   SFX.boom(.5,p);noise(.9,.45*Math.max(.2,vol2(p)),2600,'bandpass',500);
 }
 function updateArrows(dt){
+  if(cityScenery.visible){shoreMat.uniforms.uT.value=now;shoreMat.uniforms.fogF.value=scene.fog.far;shoreMat.uniforms.fogN.value=scene.fog.near;}
   if(wArrows.length)WIND_TEX.offset.x-=dt*2.4;
   for(let i=wCharges.length-1;i>=0;i--){const c=wCharges[i],e=c.e,k=Math.min(1,(now-c.t0)/WA_CHARGE);
     if(!e.alive||now-c.t0>WA_CHARGE+0.2||(owned(e)&&!e.arrowT)){scene.remove(c.g);scene.remove(c.rune);[c.outer,c.inner].forEach(m=>{m.geometry.dispose();m.material.dispose();});c.halo.material.dispose();wCharges.splice(i,1);continue;}

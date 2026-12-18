@@ -100,7 +100,8 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **SWAP button:** when you stand by a gun on the ground, the SWAP button shows in the middle of the screen, just above the item slots.
 - **Minimap:** the round map under your health bar (same as SuperHuman) shows where you are and any enemy you can currently see.
 - **🪤 Landmines** (Normal Mode, Deathmatch and Zombie Mode pickup): +3 mines (carry up to 6). Drop one at your feet with B or from its item slot. It arms after 1.5 seconds and explodes when an enemy, a mutant or a zombie steps near it; never on you or your teammates. Only 5 of your mines can be out at once.
-- **🔥 SuperHuman fireballs:** in SuperHuman the pistol is replaced by a flame in your open hand. Each attack throws a small fireball (24 damage) with a 1-second cast: the hand thrusts forward, then a new flame grows back in your palm.
+- **🔥 SuperHuman fireballs:** in SuperHuman the pistol is replaced by a flame in your open hand. Each attack throws a small fireball (24 damage) with a whoosh and a 1-second cast: the right hand thrusts forward, then a new flame grows back in your palm.
+- **City surroundings:** outside the see-through cage the City map is ringed by blocky woods, then a ragged sandy beach with waves and foam rolling in, then open sea that fades away into the haze.
 - **More power-ups in the city:** every mode puts 5 extra power-ups around the City map.
 - **🧭 Compass** (Normal Mode, Deathmatch and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. 
 - In Deathmatch everyone starts with a 🔦 flashlight and keeps it after respawning.
