@@ -454,7 +454,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 52</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 53</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1501,7 +1501,13 @@ function damage(e,amt,src,quiet){
   let hs=!!(how&&how.startsWith('hs:'));
   if(hs&&e.helm>0){e.helm=0;hs=false;how=how.slice(3);if(e===player)toast('⛑ YOUR TACTICAL HELMET STOPPED A HEADSHOT','#b7d48a');}
   else if(hs)amt=HS_MIN+Math.random()*(HS_MAX-HS_MIN);
-  if(now<e.shieldUntil){if(!quiet){burst(eye(e),0x4fd1ff,6);if(src===player)SFX.nope();}return;}
+  if(now<e.shieldUntil){
+    if(mode==='normal'&&e.shieldHP>0){ // Normal Mode shield: soaks up to 300 damage, then breaks
+      const take=Math.min(amt,e.shieldHP);e.shieldHP-=take;amt-=take;if(!quiet)burst(eye(e),0x4fd1ff,6);
+      if(e.shieldHP<=0){e.shieldUntil=0;e.shieldHP=0;burst(eye(e),0x4fd1ff,24);if(e===player)toast('🛡 YOUR SHIELD BROKE','#9fe9ff');}
+      if(amt<=0){if(src===player&&!quiet)SFX.nope();return;}
+    }else{if(!quiet){burst(eye(e),0x4fd1ff,6);if(src===player)SFX.nope();}return;}
+  }
   if(isGiant(e))amt*=0.2; // the samurai's armor takes 80% off every hit
   if(e.mutant)amt*=0.4; // mutants are tough: about 250 HP
   // armor soaks 60% of each hit until it's used up (vest first, then helmet)
@@ -1952,9 +1958,10 @@ function makeAvatar(col,name,ck){
   return{g,body,ice,glow,hb,fg,sh,tag,sam,blk,chr};
 }
 function dropAvatar(e){if(!e.model)return;scene.remove(e.model.g);scene.remove(e.model.hb);e.model=null;}
-function dropSpot(e){if(!e.spot)return;scene.remove(e.spot);scene.remove(e.spot.target);if(e.lens)e.model?.g.remove(e.lens);e.spot=null;e.lens=null;}
+function dropSpot(e){if(!e.spot)return;scene.remove(e.spot);scene.remove(e.spot.target);if(e.dlight){scene.remove(e.dlight);e.dlight=null;}if(e.lens)e.model?.g.remove(e.lens);e.spot=null;e.lens=null;}
 function addSpot(e){
   const L=new THREE.SpotLight(0xfff2d0,0,95,0.42,0.5,1.3);scene.add(L);scene.add(L.target);e.spot=L;
+  const DL=new THREE.PointLight(0xd8ffe0,0,34,1.4);scene.add(DL);e.dlight=DL; // drones light up the area around you
   if(e.model){const ln=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xfff2c0,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));ln.scale.set(2.6,2.6,1);ln.position.set(0,1.05,-0.6);ln.visible=false;e.model.g.add(ln);e.lens=ln;}
 }
 function toggleTorch(){if(!running||!player.alive||!player.torch)return;player.torchOn=!player.torchOn;tone(player.torchOn?1400:900,player.torchOn?1400:900,.04,'square',.06);}
@@ -1968,6 +1975,7 @@ function makeDrone(col){
   g.visible=false;scene.add(g);return g;
 }
 const drones=new Map();
+const DRONE_MAX=3,DRONE_R=30,DRONE_DMG=20,DRONE_CD=10,SHIELD_T=10,SHIELD_HP=300;
 
 // first-person viewmodel
 const vm=new THREE.Group();vm.position.set(0.42,-0.4,-0.85);camera.add(vm);
@@ -2259,8 +2267,8 @@ function updateProjs(dt){
         if(pr.ghost){if(!pr.bomb&&tgt!==player)burst(p,0xffe08a,4);}
         else if(pr.bomb){pr.hitT=tgt;boom(p);}else{
           // Normal Mode headshots: the top ~0.55m of a fighter (one per shotgun blast)
-          const o=pr.owner,head=mode==='normal'&&!easyBot(o)&&!tgt.mutant&&!isGiant(tgt)&&p.y>tgt.pos.y+HY-0.55&&!(pr.st==='pellet'&&o&&o.hsT>now);
-          curHow=head?'hs:'+(o?o.weapon:'gun'):(o?o.weapon:null);if(head&&o)o.hsT=now+0.15;
+          const o=pr.owner,head=mode==='normal'&&pr.st!=='drone'&&!easyBot(o)&&!tgt.mutant&&!isGiant(tgt)&&p.y>tgt.pos.y+HY-0.55&&!(pr.st==='pellet'&&o&&o.hsT>now);
+          curHow=head?'hs:'+(o?o.weapon:'gun'):pr.st==='drone'?'drone':(o?o.weapon:null);if(head&&o)o.hsT=now+0.15;
           damage(tgt,pr.dmg,pr.owner);curHow=null;
           if(head){burst(p,0xff3355,10);if(o===player)toast('<img src="icons/headshot.png" alt="" style="width:20px;height:20px;vertical-align:-4px"> HEADSHOT','#ff6b81',true);}
           if(tgt!==player)burst(p,0xffe08a,6);}
@@ -2776,13 +2784,14 @@ function applyPU(e,k,use){
   else if(k==='antigrav'){e.special='antigrav';e.specialN=1;}
   else if(k==='blackhole'||k==='mega'||k==='eball'||k==='laser'||k==='meteor'||k==='firestorm'||k==='sticky'){e.special=k;e.specialN=k==='mega'||k==='eball'||k==='sticky'?3:1;}
   else if(k==='drone'&&mode==='super'){e.special='homing';e.specialN=1;}
+  else if(k==='drone'&&mode==='normal'){e.droneN=Math.min(DRONE_MAX,(e.droneN||0)+1);e.droneUntil=Infinity;(e.droneCD||(e.droneCD=[0,0,0]))[e.droneN-1]=now+1;}
   else if(k==='drone'){e.droneUntil=Infinity;e.droneFire=now+1;}
   else if(k==='stealth'){e.stealthUntil=now+10;e.revealUntil=0;}
   else if(k==='vest'){e.vest=50;}
   else if(k==='helmet'){e.helm=25;}
   else if(k==='flash'){e.flash=Math.min(3,e.flash+1);}
   else if(k==='smoke'){e.smoke=Math.min(3,e.smoke+1);}
-  else if(k==='shield'){e.shieldUntil=now+2;}
+  else if(k==='shield'){if(mode==='normal'){e.shieldUntil=now+SHIELD_T;e.shieldHP=SHIELD_HP;}else e.shieldUntil=now+2;}
   else if(k==='lightning'){runeCircle(e,fwd(e.yaw,e.pitch||0),0x9fd8ff);lightningChain(e);}
   else if(k==='heal'){e.hp=Math.min(100,e.hp+35);burst(eye(e),0x4dff88,20);}
   else if(k==='nova'){runeCircle(e,fwd(e.yaw,e.pitch||0),0xffd166);supernova(e.pos.clone(),e);}
@@ -2797,7 +2806,7 @@ function applyPU(e,k,use){
   if(!me)return;
   const nm=near?near.name:'';
   const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
-    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 3 at an enemy you can see',shield:'🛡 SHIELD · 2s',
+    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode==='normal'?'🛸 DRONE '+(e.droneN||1)+'/'+DRONE_MAX+' ONLINE':mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 3 at an enemy you can see',shield:mode==='normal'?'🛡 SHIELD · 10s or 300 damage':'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ TACTICAL HELMET · +25 ARMOR',
     compass:'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 TEAR GAS',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
   toast(msg,'#7dffb0');SFX.pick();
@@ -2938,6 +2947,7 @@ const SPECIAL_OF={blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'mete
 function usePU(i){
   if(!running||over||paused||!player.alive||player.mutant||i>=player.inv.length)return;
   if(sealed(player)){toast('🔮 SEALED · no skills inside the domain','#d9b8ff');return;}
+  if(mode==='normal'&&player.inv[i]==='drone'&&(player.droneN||0)>=DRONE_MAX){toast('🛸 YOU ALREADY HAVE '+DRONE_MAX+' DRONES','#ffd0c0');return;}
   if(isStack(player.inv[i])){if(player.inv[i]==='mine')placeMine(player);else playerThrow(player.inv[i]);return;}
   const k=player.inv.splice(i,1)[0];applyPU(player,k,true);
 }
@@ -3582,7 +3592,7 @@ function chips(e){
   if(e.laser&&now<e.laser.until)a.push('🔴 '+Math.ceil(e.laser.until-now)+'s');
   if(e.special)a.push(e.special==='homing'?'🚀 READY':e.special==='antigrav'?'🌀 READY':e.special==='timefreeze'?'⏸ READY':e.special==='domain'?'🔮 READY':e.special==='sticky'?'🍯×'+e.specialN:e.special==='meteor'?'☄ READY':e.special==='firestorm'?'🌪 READY':e.special==='mega'?'🗡×'+e.specialN:e.special==='eball'?'🌕×'+e.specialN:e.special==='laser'?'🔴 READY':'🕳 READY');
   if(now<e.droneUntil)a.push('🛸 '+s(e.droneUntil));
-  if(now<e.shieldUntil)a.push('🛡 '+s(e.shieldUntil));
+  if(now<e.shieldUntil)a.push('🛡 '+s(e.shieldUntil)+(mode==='normal'&&e.shieldHP>0?' · '+Math.ceil(e.shieldHP):''));
   if(e.meteor)a.push('☄ '+e.meteor.left);
   if(now<e.slowUntil)a.push('🐌 '+s(e.slowUntil));
   if(now<e.frozenUntil)a.push('❄ '+s(e.frozenUntil));
@@ -3812,7 +3822,7 @@ let soloBots=1,specTarget=null,matchSeed=0;
 // roster: [{id,name,isAI}] in slot order; myId is which one is you
 function buildRoster(roster,myId){
   for(const e of ents){dropSpot(e);if(e!==player)dropAvatar(e);}
-  for(const [e,d] of drones)scene.remove(d);drones.clear();
+  for(const [e,D] of drones)for(const d of D)scene.remove(d);drones.clear();
   ents=[];bots=[];
   roster.forEach((r,i)=>{
     const e=r.id===myId?player:makeEnt(!!r.isAI);
@@ -3945,7 +3955,7 @@ const PU_INFO={
   magma:()=>'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
   laser:()=>'Your next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches and cutting into buildings',
-  drone:m=>m==='super'?'Homing missiles: your next attack launches 3 missiles that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each':'Auto-shoots the nearest enemy every 1s at short range. Yours for the rest of the match',
+  drone:m=>m==='super'?'Homing missiles: your next attack launches 3 missiles that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each':(m==='normal'?'Up to 3 drones circle you. Each one shoots an enemy within 30m for 20 damage, every 10s, and lights up the dark. They stay until you die':'Auto-shoots the nearest enemy every 1s at short range. Yours for the rest of the match'),
   meteor:()=>'Your next attack marks the spot at your crosshair, and 20 meteors rain down on it for 5s',
   firestorm:()=>'Your next attack casts a wide fire blast at your crosshair, then the flames are sucked into a fire tornado that pulls in, lifts and burns enemies for 4s',
   sticky:()=>'Your next 3 attacks throw sticky bombs that cling to whoever or whatever they hit and explode 5s later',
@@ -3960,7 +3970,7 @@ const PU_INFO={
   frag:()=>'+2 frag grenades that explode after 1.8s. '+(mode==='normal'||mode==='zombie'?'They stack in one item slot: tap it, pick it with ⟳ and press FIRE, or press T':'🧨 button, 3 or T'),
   molotov:()=>mode==='normal'?'+2 molotovs (carry up to 6). The bottle smashes on whatever it hits and leaves a fire for 8s that burns anyone in it but you. They stack in one item slot: tap it, pick it with ⟳ and press FIRE, or press X':'+2 molotovs (carry up to 6). The bottle smashes on whatever it hits and leaves a fire for 8s that burns zombies and mutants (never teammates) and lights up the area. Throw with the 🍾 button or X',
   flare:()=>'+3 flares that light up where they land for 15s. 🎆 button, 4 or V',
-  shield:()=>'Blocks all damage for 2s',
+  shield:m=>m==='normal'?'Blocks up to 300 damage over 10s, then breaks':'Blocks all damage for 2s',
   heal:()=>'Restores 35 HP',
   slow:()=>'Domain expansion: your next attack raises an 80m dome where you stand. For 10s nobody inside it but you can use skills or zoom, and they move 40% slower',
   antigrav:()=>'Reverse gravity: your next attack raises a 100m-wide pillar where you aim (up to 80m away). Everyone inside but you floats upwards for 2s, then drops. A Giant Samurai is too heavy to lift',
@@ -4142,12 +4152,28 @@ function update(dt){
   updateChunks(dt);
   for(const e of ents){
     // drone
-    let d=drones.get(e);if(!d){d=makeDrone(e===player?0x9cff57:e.color);drones.set(e,d);}
-    const on=e.alive&&!over&&(owned(e)?now<e.droneUntil:e.netDrone);d.visible=on&&!(e!==player&&hidden(e));
-    if(on){
-      const a=now*2.2+(e.slot||0);
-      d.position.set(e.pos.x+Math.cos(a)*2.8,e.pos.y+2.6+Math.sin(now*3)*0.3,e.pos.z+Math.sin(a)*2.8);d.rotation.y=-a;
-      if(owned(e)&&now>=e.droneFire){
+    let D=drones.get(e);if(!D){D=[];drones.set(e,D);}
+    const on=e.alive&&!over&&(owned(e)?now<e.droneUntil:e.netDrone);
+    const nd=!on?0:mode==='normal'?Math.max(1,owned(e)?(e.droneN||1):(e.netDroneN||1)):1;
+    while(D.length<nd)D.push(makeDrone(e===player?0x9cff57:e.color));
+    D.forEach((d,i)=>{d.visible=i<nd&&!(e!==player&&hidden(e));});
+    if(e.dlight){e.dlight.intensity=nd?0.9+0.45*nd:0;if(nd)e.dlight.position.set(e.pos.x,e.pos.y+3.4,e.pos.z);}
+    for(let i=0;i<nd;i++){
+      const d=D[i],a=now*2.2+(e.slot||0)+i*Math.PI*2/nd;
+      d.position.set(e.pos.x+Math.cos(a)*2.8,e.pos.y+2.6+Math.sin(now*3+i)*0.3,e.pos.z+Math.sin(a)*2.8);d.rotation.y=-a;
+      if(!owned(e))continue;
+      if(mode==='normal'){
+        // each drone fires on its own 10s cooldown at an enemy within 30m of its owner
+        const cd=e.droneCD||(e.droneCD=[0,0,0]);if(now<cd[i])continue;
+        let o=null,best=DRONE_R;
+        for(const t of ents){if(t===e||!t.alive||hidden(t)||sameSide(e,t))continue;const dd=t.pos.distanceTo(e.pos);if(dd<best&&clearLine(d.position,t.pos)){best=dd;o=t;}}
+        if(rule==='zombie')for(const z of zombies){if(!z.alive)continue;const dd=z.pos.distanceTo(e.pos);if(dd<best&&clearLine(d.position,z.pos)){best=dd;o=z;}}
+        if(o){const tp=o.pos.clone(),dir=tp.addScaledVector(o.vel,tp.distanceTo(d.position)/200*0.5).sub(d.position).normalize();
+          shootBullet(e,d.position,dir,DRONE_DMG,1);SFX.gun('drone',e);cd[i]=now+DRONE_CD;}
+        else cd[i]=now+0.3;
+        continue;
+      }
+      if(i===0&&now>=e.droneFire){
         const o=nearestEnemy(e,true),te=o&&eye(o),dist=o?te.distanceTo(d.position):1e9;
         if(o&&dist<55&&clearLine(d.position,te)){
           const dir=te.addScaledVector(o.vel,dist/200*0.5).sub(d.position).normalize();
@@ -4449,10 +4475,10 @@ function leaveRoom(silent){
     if(n.isHost)n.R.remove();else{n.R.child('players/'+n.me).remove();n.R.child('st/'+n.me).remove();}}catch(e){}
 }
 // ---- syncing fighters ----
-const FL={stealth:1,shield:2,frozen:4,slow:8,drone:16,burn:32,dash:64,blind:128,torch:256,giant:512,mut:1024};
+const FL={stealth:1,shield:2,frozen:4,slow:8,drone:16,burn:32,dash:64,blind:128,torch:256,giant:512,mut:1024,d2:2048,d3:4096};
 function packState(e){
   let f=0;if(hidden(e))f|=FL.stealth;if(now<e.shieldUntil)f|=FL.shield;if(now<e.frozenUntil)f|=FL.frozen;if(now<e.slowUntil)f|=FL.slow;
-  if(now<e.droneUntil)f|=FL.drone;if(now<e.burnUntil)f|=FL.burn;if(e.dashT>0)f|=FL.dash;if(now<e.blindUntil)f|=FL.blind;if(e.torch&&e.torchOn)f|=FL.torch;if(isGiant(e))f|=FL.giant;if(e.mutant)f|=FL.mut;
+  if(now<e.droneUntil){f|=FL.drone;if((e.droneN||0)>=2)f|=FL.d2;if((e.droneN||0)>=3)f|=FL.d3;}if(now<e.burnUntil)f|=FL.burn;if(e.dashT>0)f|=FL.dash;if(now<e.blindUntil)f|=FL.blind;if(e.torch&&e.torchOn)f|=FL.torch;if(isGiant(e))f|=FL.giant;if(e.mutant)f|=FL.mut;
   return{p:v3a(e.pos),v:v3a(e.vel),y:+e.yaw.toFixed(3),pt:+e.pitch.toFixed(3),h:+e.hp.toFixed(1),d:e.deaths||0,a:[Math.round(e.vest),Math.round(e.helm)],w:e.weapon,b:e.base,f,al:e.alive?1:0,k:e.kills};
 }
 function applyNetState(id,v){
@@ -4462,7 +4488,7 @@ function applyNetState(id,v){
   e.yawT=v.y;e.pitch=v.pt;e.hp=v.h;e.vest=v.a[0];e.helm=v.a[1];e.weapon=v.w;e.base=v.b;e.kills=v.k||0;
   const f=v.f,u=t=>t?now+0.6:0;
   e.stealthUntil=u(f&FL.stealth);e.revealUntil=0;e.shieldUntil=u(f&FL.shield);e.frozenUntil=u(f&FL.frozen);e.slowUntil=u(f&FL.slow);
-  e.netDrone=!!(f&FL.drone);e.torch=e.torchOn=!!(f&FL.torch);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);e.giantUntil=f&FL.giant?now+0.6:0;
+  e.netDrone=!!(f&FL.drone);e.netDroneN=f&FL.d3?3:f&FL.d2?2:1;e.torch=e.torchOn=!!(f&FL.torch);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);e.giantUntil=f&FL.giant?now+0.6:0;
   if(f&FL.mut&&!e.mutant)mutate(e,null,true);
   if(!v.al&&e.alive){e.alive=false;e.awaitDead=true;checkEnd();}
   else if(v.al&&!e.alive&&respawning()){e.awaitDead=false;e.alive=true;e.seen=false;e.pos.copy(e.net.p);}
