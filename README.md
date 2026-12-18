@@ -87,6 +87,9 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - Power-ups lie on the streets. Lightning, Black hole, No cooldown and Meteor shower are left out.
 - **Colosseum crates can't be broken in Normal Mode**: bullets and explosions leave them standing, so they always work as cover. City buildings and the crates on the other maps still break.
 - **Illustrated icons** (Normal and Zombie): bombs, sword, drone, mega slash, shield, heal, stealth, compass, landmines, grenades, molotovs, kevlar vest, helmet, flashbang and tear gas use painted tiles (`icons/n-*.png`) on the floating pickups, the item slots, the FIRE button and the power-up list. Zombie-only pickups without a tile (night vision, shotgun, flares, sticky bombs) keep their emoji.
+- **No Mega Slash** in Normal Mode (the plain sword stays).
+- **Easy AI** (Normal Mode): bots only use the sword, the pistol, tear gas, flashbangs, kevlar and helmets; they never pick up other power-ups or ground guns, and they aim at your body, so they never land headshots.
+- **Grenades hurt everyone in the blast**, including whoever threw them (and teammates in Zombie Mode). Rockets, mines and other explosions still spare their owner.
 - **Item slots:** 🧨 frag grenades, 💥 flashbangs, 💨 tear gas, 🪤 landmines and 🍾 molotovs (a fire that burns anyone in it but you for 8s) go into the 4 slots at the bottom as stacks (×2, ×3…). Tap a slot or press 1–4 to throw one, or tap the gold ⟳ button (Q) to pick a slot: FIRE then throws that grenade until the stack runs out. Every other power-up (heal, bomb, sword, compass, drone, shield, stealth, 🦺 kevlar, ⛑ tactical helmet…) also waits in a slot until you use it: nothing triggers on pickup.
 - **Headshots:** a bullet that hits the top of a fighter's body (the head) deals 90–100 damage straight through a vest. A ⛑ tactical helmet stops one headshot and breaks. A shotgun blast counts one headshot at most.
 - **M4A1** (Normal and Zombie ground weapon): an assault rifle with a 20-round magazine (1.9s reload). Hold FIRE to aim through a square red-dot sight (a framed window with the rest of the screen darkened) while it keeps firing: a closer zoom than the sniper, no spread while aimed, and the rest of the screen stays visible. Let go to lower it.
@@ -135,7 +138,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 
 ## Kill feed
 
-Every elimination shows a line under the top banner: **KILLER [weapon] killed VICTIM**, with a small gun silhouette (pistol, AK-47, sniper, shotgun, gatling, bazooka) or an icon for grenades 🧨, landmines 🪤, molotovs 🍾, explosions 💥 and the SuperHuman powers. A 🎯 after the weapon marks a headshot. Your own kills and deaths are outlined. The last 4 show, and each fades after a few seconds.
+Every elimination shows a line under the top banner: **KILLER [weapon] killed VICTIM**, with a small gun silhouette (pistol, AK-47, sniper, shotgun, gatling, bazooka) or an icon for grenades 🧨, landmines 🪤, molotovs 🍾, explosions 💥 and the SuperHuman powers. A small skull with crosshairs after the weapon marks a headshot (it also shows on your HEADSHOT popup). Your own kills and deaths are outlined. The last 4 show, and each fades after a few seconds.
 
 ## Kill streaks
 

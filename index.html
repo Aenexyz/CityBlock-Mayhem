@@ -77,7 +77,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 #kfeed{top:calc(94px + var(--st));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;z-index:4}
 .kf{background:#000b;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:6px;transition:opacity .4s;color:#e8eefc}
 .kf.me{box-shadow:inset 0 0 0 1px #ffd16688}.kf.out{opacity:0}.kf b{font-weight:900}.kf b.you{color:#7dffb0}
-.kf-gun{width:34px;height:15px;display:inline-block;color:#fff}.kf-hs{font-size:12px;margin-left:-3px}
+.kf-gun{width:34px;height:15px;display:inline-block;color:#fff}.kf-hs{width:18px;height:18px;margin-left:-2px;display:inline-block}
 #streak{top:32%;left:50%;transform:translate(-50%,-50%) scale(.6);font-size:38px;font-weight:900;letter-spacing:.04em;white-space:nowrap;opacity:0;pointer-events:none;color:#ffd166;text-shadow:0 0 18px #ff8a00,0 3px 0 #7a3b00,0 6px 14px #000;z-index:6}
 #streak.on{opacity:1}#streak.go{animation:streakIn 2.6s ease-out forwards}
 #streak.s5{color:#ff9a3c}#streak.s7{color:#ff5a5a;text-shadow:0 0 20px #ff1a1a,0 3px 0 #6a0000,0 6px 14px #000}#streak.s9{color:#d6a2ff;text-shadow:0 0 22px #a13cff,0 3px 0 #3a0a6a,0 6px 14px #000}#streak.s10{color:#fff6c8;font-size:44px;text-shadow:0 0 26px #ffd166,0 0 46px #ff8a00,0 3px 0 #7a3b00,0 6px 14px #000}
@@ -442,7 +442,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 49</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 50</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -468,6 +468,9 @@ const S=5,NX=80,NY=48,NZ=80,W=NX*S,HX=0.8,HY=1.3,G=24,TERM=62,WALK=12.8,DASH_SPE
 const FALL_G=2.2; // falling pulls harder than rising: no floaty glide on the way down
 const NCELL=NX*NY*NZ;
 const $=id=>document.getElementById(id);
+// Normal Mode, Easy: bots only use the sword, the pistol, tear gas, flashbangs and armor, and aim at the body
+const EASY_OK=new Set(['slash','smoke','flash','helmet','vest']);
+const easyBot=e=>!!e&&e.isAI&&mode==='normal'&&diffKey==='easy';
 const DIFF={easy:{spread:.09,rate:.36,think:.95,react:.7,dmg:4},normal:{spread:.05,rate:.24,think:.6,react:.4,dmg:5},hard:{spread:.025,rate:.17,think:.35,react:.2,dmg:6}};
 let diffKey='normal',diff=DIFF.normal,mode='super';
 // match rules: 'time' = time limit, respawns, most eliminations wins; 'score' = respawns, first to scoreGoal eliminations wins
@@ -1475,10 +1478,10 @@ function smokeBlocks(a,b){
 function hitMarker(){const h=$('hitm');h.style.opacity=1;clearTimeout(h._t);h._t=setTimeout(()=>h.style.opacity=0,140);SFX.hit();}
 // damage is always applied by whoever controls the target; hits on other players' fighters are sent to them
 // what's hurting someone right now (weapon key, 'frag', 'mine'…; 'hs:<gun>' for a headshot), for the kill feed
-let curHow=null;
+let curHow=null,ffNow=false; // ffNow: a frag grenade is going off, so it hurts everyone (thrower and teammates too)
 const HS_MIN=90,HS_MAX=100;
 function damage(e,amt,src,quiet){
-  if(over||amt<=0||!e.alive||sameSide(e,src))return;
+  if(over||amt<=0||!e.alive||(sameSide(e,src)&&!ffNow))return;
   let how=curHow;
   if(!owned(e)){if(net&&(src?owned(src):authority()))net.send('hit',{to:e.id,a:+amt.toFixed(2),s:src?src.id:null,h:how||undefined});if(src===player&&!quiet)hitMarker();return;}
   // headshot: 90–100 damage straight through body armor, unless a helmet takes it (and breaks)
@@ -1860,7 +1863,7 @@ const HOW_ICON={frag:'🧨',mine:'🪤',molotov:'🍾',magma:'🌋',bazooka:null
 function howIcon(how){
   if(!how)return '💀';const hs=how.startsWith('hs:'),k=hs?how.slice(3):how;
   const g=GUN_SVG[k]?'<svg class="kf-gun" viewBox="0 0 36 16" fill="currentColor">'+GUN_SVG[k]+'</svg>':(HOW_ICON[k]||'💥');
-  return g+(hs?'<span class="kf-hs" title="Headshot">🎯</span>':'');
+  return g+(hs?'<img class="kf-hs" src="icons/headshot.png" alt="Headshot" title="Headshot">':'');
 }
 // kill streaks: kills in a row without dying
 const STREAKS={3:'THREE IN A ROW!',5:'ON A RAMPAGE!',7:'HEPTAKILL!',9:'UNSTOPPABLE!',10:'SHARP SHOOTER GOD!'};
@@ -2241,10 +2244,10 @@ function updateProjs(dt){
         if(pr.ghost){if(!pr.bomb&&tgt!==player)burst(p,0xffe08a,4);}
         else if(pr.bomb){pr.hitT=tgt;boom(p);}else{
           // Normal Mode headshots: the top ~0.55m of a fighter (one per shotgun blast)
-          const o=pr.owner,head=mode==='normal'&&!tgt.mutant&&!isGiant(tgt)&&p.y>tgt.pos.y+HY-0.55&&!(pr.st==='pellet'&&o&&o.hsT>now);
+          const o=pr.owner,head=mode==='normal'&&!easyBot(o)&&!tgt.mutant&&!isGiant(tgt)&&p.y>tgt.pos.y+HY-0.55&&!(pr.st==='pellet'&&o&&o.hsT>now);
           curHow=head?'hs:'+(o?o.weapon:'gun'):(o?o.weapon:null);if(head&&o)o.hsT=now+0.15;
           damage(tgt,pr.dmg,pr.owner);curHow=null;
-          if(head){burst(p,0xff3355,10);if(o===player)toast('🎯 HEADSHOT','#ff6b81');}
+          if(head){burst(p,0xff3355,10);if(o===player)toast('<img src="icons/headshot.png" alt="" style="width:20px;height:20px;vertical-align:-4px"> HEADSHOT','#ff6b81',true);}
           if(tgt!==player)burst(p,0xffe08a,6);}
         dead=true;
       }else if(p.y<0||solidAt(p.x,p.y,p.z)||p.x<0||p.z<0||p.x>W||p.z>W||p.y>W){
@@ -2276,7 +2279,7 @@ function explode(p,owner,o={},remote){
     if(!e.alive||!owned(e))continue;
     const d=e.pos.distanceTo(p);
     if(o.noSelf&&e===owner)continue;
-    if(d<DR){const f=1-d/DR;if(e!==owner)damage(e,DMG*(0.25+0.75*f),owner);
+    if(d<DR){const f=1-d/DR;if(e!==owner||o.how==='frag'){ffNow=o.how==='frag';damage(e,DMG*(0.25+0.75*f),owner);ffNow=false;}
       const dir=e.pos.clone().sub(p).normalize();e.vel.addScaledVector(dir,KB*f);e.vel.y+=KB*0.37*f;e.dashT=0;}
   }
   curHow=pH;
@@ -2643,14 +2646,14 @@ const PU={
 };
 const PU_KEYS=Object.keys(PU);
 const GEAR=['vest','helmet','flash','smoke'];
-const NORMAL_PU=['bomb','slash','drone','mega','shield','heal','stealth','compass','mine','frag','molotov',...GEAR];
+const NORMAL_PU=['bomb','slash','drone','shield','heal','stealth','compass','mine','frag','molotov',...GEAR];
 // grenade-type items that sit in a slot as a stack (throw/place straight from the slot)
 const STACKS={zombie:['frag','flare','mine'],normal:['frag','flash','smoke','mine','molotov']},STACK_ADD={frag:2,flare:3,mine:3,flash:1,smoke:1,molotov:2},STACK_MAX={flash:3,smoke:3};
 const isStack=k=>(STACKS[mode]||[]).includes(k);
 const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.6,molotov:1.4,mine:1.2,heal:1.7,stealth:.7,nvg:1,shotgun:1,flare:1.3,sticky:1};
 // SuperHuman: no plain sword (Mega slash takes its place)
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash','compass','molotov','mine','homing'].includes(k));
-const DM_W={bomb:3,frag:2,molotov:1.5,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,drone:.3,mega:.3,stealth:.4};
+const DM_W={bomb:3,frag:2,molotov:1.5,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,drone:.3,stealth:.4};
 const PU_W={mine:1.3,frag:1.3,molotov:1.2,compass:1,nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
 function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')),Wt=zm?ZM_W:dm?DM_W:PU_W,w=k=>Wt[k]??1;let t=0;for(const k of ks)t+=w(k);let r=Math.random()*t;for(const k of ks){r-=w(k);if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
@@ -2932,6 +2935,7 @@ function updatePUs(dt){
     pu.g.position.x=pu.pos.x;pu.g.position.z=pu.pos.z;
     for(const e of ents){
       if(!e.alive||!owned(e)||isGiant(e)||e.mutant||e.pos.distanceTo(pu.g.position)>=3.8)continue;
+      if(easyBot(e)&&!EASY_OK.has(pu.type))continue;
       if(e===player&&player.inv.length>=INV_MAX&&(mode==='super'||(mode==='zombie'&&pu.type!=='molotov'&&!(isStack(pu.type)&&player.inv.includes(pu.type)))||(mode==='normal'&&!(isStack(pu.type)&&player.inv.includes(pu.type))))){if(!(invFullT>now)){invFullT=now+3;toast('📦 SLOTS FULL · use a power-up to make room','#ffb84d');}continue;}
       if(authority())takePU(pu,e);
       else if(e===player&&!(pu.claimT>now)){pu.claimT=now+1;net.send('claim',{i:pus.indexOf(pu),id:player.id,t:pu.type});}
@@ -3006,7 +3010,7 @@ function updateWpns(dt){
   // the AI swaps automatically when it walks over something better
   if(authority())for(const b of bots){if(!b.alive||b.mutant)continue;
     for(const it of wpns){
-      if(b.pos.distanceTo(it.pos)<3.5&&!(it.lockE===b&&now<it.lockUntil)&&WRANK[it.type]>WRANK[b.base]&&now>=b.frozenUntil){swapWeapon(b,it);break;}
+      if(b.pos.distanceTo(it.pos)<3.5&&!(it.lockE===b&&now<it.lockUntil)&&WRANK[it.type]>WRANK[b.base]&&now>=b.frozenUntil&&!easyBot(b)){swapWeapon(b,it);break;}
     }}
 }
 
@@ -3356,7 +3360,7 @@ function aiUpdate(a,dt){
     a.target=cur&&n&&n.pos.distanceTo(a.pos)>cur.pos.distanceTo(a.pos)*0.7?cur:n;
     if(rule==='zombie'&&!a.mutant){let zb=null,zd=1e9;for(const z of zombies){if(!z.alive)continue;const d=z.pos.distanceTo(a.pos)*0.6;if(d<zd){zd=d;zb=z;}}if(zb&&(!a.target||zd<a.target.pos.distanceTo(a.pos)))a.target=zb;}}
   const p=a.target;if(!p){a.walk.set(0,0,0);return;}
-  const ea=eye(a),ep=eye(p),to=ep.clone().sub(ea),dist=to.length();
+  const ea=eye(a),ep=easyBot(a)?p.pos.clone().setY(p.pos.y-0.2):eye(p),to=ep.clone().sub(ea),dist=to.length();
   a.losT-=dt;if(a.losT<=0){a.los=now>=a.blindUntil&&clearLine(ea,ep)&&(!hidden(p)||dist<14);a.losT=0.15;}
   if(now<a.blindUntil){a.los=false;a.seenT=0;}
   const k=1-Math.exp(-8*dt);
@@ -3536,7 +3540,7 @@ const finePtr=matchMedia('(pointer:fine)').matches;
 
 // ================= HUD =================
 let toastT=null,lastTick=-1;
-function toast(msg,col){const t=$('toast');t.textContent=msg;t.style.color=col||'#fff';t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,1800);}
+function toast(msg,col,html){const t=$('toast');if(html)t.innerHTML=msg;else t.textContent=msg;t.style.color=col||'#fff';t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,1800);}
 const chipCache={p:'',a:''};
 function chips(e){
   const a=[],s=t=>isFinite(t)?Math.ceil(t-now)+'s':'∞';
