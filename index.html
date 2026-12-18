@@ -466,7 +466,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 77</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 78</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1980,6 +1980,7 @@ function feed(e,src,how){
   const nm=x=>x===player?'YOU':x.name,killer=src&&src!==e?src:null;
   const row=document.createElement('div');row.className='kf'+(e===player||src===player?' me':'');
   row.innerHTML=killer?'<b'+(killer===player?' class="you"':'')+'>'+esc(nm(killer))+'</b> '+howIcon(how)+' killed <b'+(e===player?' class="you"':'')+'>'+esc(nm(e))+'</b>'
+    :src===e?'<b'+(e===player?' class="you"':'')+'>'+esc(nm(e))+'</b> '+howIcon(how)+' killed '+(e===player?'yourself':'himself')
     :'<b'+(e===player?' class="you"':'')+'>'+esc(nm(e))+'</b> '+howIcon(how)+' died';
   const box=$('kfeed');box.prepend(row);while(box.children.length>4)box.lastChild.remove();
   setTimeout(()=>{row.classList.add('out');setTimeout(()=>row.remove(),400);},4500);
@@ -2363,7 +2364,7 @@ function updateProjs(dt){
     if(pr.kind==='eball'){for(let q=0;q<2;q++){tc.set(Math.random()<.5?0xfff6c8:0xffcc2a);sparks.spawn(pr.pos.x+(Math.random()-.5)*2,pr.pos.y+(Math.random()-.5)*2,pr.pos.z+(Math.random()-.5)*2,(Math.random()-.5)*4,(Math.random()-.5)*4,(Math.random()-.5)*4,.35,tc,1.6);}pr.mesh.scale.setScalar(1.6+Math.sin(now*30)*0.12);}
     if((pr.kind==='meteor'||pr.kind==='rocket')&&Math.random()<.7){tc.set(pr.kind==='rocket'?0xffb070:0xff7a2a);sparks.spawn(pr.pos.x,pr.pos.y,pr.pos.z,(Math.random()-.5)*3,(Math.random()-.5)*3,(Math.random()-.5)*3,.4,tc,1.3);}
     const n=Math.max(1,Math.ceil(pr.vel.length()*dt/0.7));let dead=pr.life<=0;
-    const boom=p=>pr.kind==='missile'?(pr.hitT?(damage(pr.hitT,20,pr.owner),explode(p,pr.owner,{R:1.2,DR:0.5,DMG:0.01,KB:0,sc:4,vol:.45,gid:pr.id})):explode(p,pr.owner,{R:1.2,DR:3.5,DMG:20/0.85,KB:14,sc:4,vol:.45,gid:pr.id})):pr.kind==='sticky'?stickBomb(pr.owner,p.clone(),pr.hitT||null,pr.id):pr.kind==='magma'?magmaPool(p,pr.owner):pr.kind==='glob'?poisonCloud(p,pr.owner):pr.kind==='meteor'?explode(p,pr.owner,{R:6,DR:10,DMG:16,KB:22,sc:6,vol:.5,gid:pr.id}):pr.kind==='eball'?(burst(p,0xfff3a0,30),explode(p,pr.owner,{R:8,DR:13,DMG:40*(pr.owner.isAI?diff.dmg/6:1),KB:36,sc:12,gid:pr.id})):pr.kind==='rocket'?explode(p,pr.owner,{R:9,DR:14,DMG:45*(pr.owner.isAI?diff.dmg/6:1),KB:40,sc:10,gid:pr.id,how:'bazooka'}):explode(p,pr.owner,{gid:pr.id});
+    const boom=p=>pr.kind==='missile'?(pr.hitT?(damage(pr.hitT,20,pr.owner),explode(p,pr.owner,{R:1.2,DR:0.5,DMG:0.01,KB:0,sc:4,vol:.45,gid:pr.id})):explode(p,pr.owner,{R:1.2,DR:3.5,DMG:20/0.85,KB:14,sc:4,vol:.45,gid:pr.id})):pr.kind==='sticky'?stickBomb(pr.owner,p.clone(),pr.hitT||null,pr.id):pr.kind==='magma'?magmaPool(p,pr.owner):pr.kind==='glob'?poisonCloud(p,pr.owner):pr.kind==='meteor'?explode(p,pr.owner,{R:6,DR:10,DMG:16,KB:22,sc:6,vol:.5,gid:pr.id}):pr.kind==='eball'?(burst(p,0xfff3a0,30),explode(p,pr.owner,{R:8,DR:13,DMG:40*(pr.owner.isAI?diff.dmg/6:1),KB:36,sc:12,gid:pr.id})):pr.kind==='rocket'?explode(p,pr.owner,{R:9,DR:14,DMG:45*(pr.owner.isAI?diff.dmg/6:1),KB:40,sc:10,gid:pr.id,how:'bazooka',self:1}):explode(p,pr.owner,{gid:pr.id,self:1});
     for(let s=0;s<n&&!dead;s++){
       pr.pos.addScaledVector(pr.vel,dt/n);
       const p=pr.pos;
@@ -2409,7 +2410,7 @@ function explode(p,owner,o={},remote){
     if(!e.alive||!owned(e))continue;
     const d=e.pos.distanceTo(p);
     if(o.noSelf&&e===owner)continue;
-    if(d<DR){const f=1-d/DR;if(e!==owner||o.how==='frag'){ffNow=o.how==='frag';damage(e,DMG*(0.25+0.75*f),owner);ffNow=false;}
+    if(d<DR){const f=1-d/DR;if(e!==owner||o.how==='frag'||(o.self&&mode!=='super')){ffNow=o.how==='frag';damage(e,DMG*(0.25+0.75*f),owner);ffNow=false;}
       const dir=e.pos.clone().sub(p).normalize();e.vel.addScaledVector(dir,KB*f);e.vel.y+=KB*0.37*f;e.dashT=0;}
   }
   curHow=pH;
@@ -3363,7 +3364,8 @@ function makeWpn(type,pos){
   const it={type,g,label,ring,model:null,pos:g.position,lockE:null,lockUntil:0,ph:Math.random()*6,ammo:type==='bazooka'?5:null};
   setWpnType(it,type);return it;
 }
-const randGun=()=>mode==='zombie'?['ak47','shotgun','shotgun','sniper','bazooka','gatling','ak47','m4','m4'][(Math.random()*9)|0]:(mode==='normal'?['ak47','sniper','bazooka','m4','mg']:['ak47','sniper','bazooka','m4'])[(Math.random()*(mode==='normal'?5:4))|0];
+const needMg=()=>mode==='normal'&&mapKey==='col'&&!wpns.some(w=>w.type==='mg')&&!ents.some(e=>e.alive&&e.base==='mg');
+const randGun=()=>needMg()?'mg':mode==='zombie'?['ak47','shotgun','shotgun','sniper','bazooka','gatling','ak47','m4','m4'][(Math.random()*9)|0]:(mode==='normal'?['ak47','sniper','bazooka','m4','mg']:['ak47','sniper','bazooka','m4'])[(Math.random()*(mode==='normal'?5:4))|0];
 function swapWeapon(e,it){
   const old=e.base,oldAmmo=e.ammo;
   e.base=it.type;e.weapon=it.type;e.weaponUntil=0;e.fireReady=now+0.25;e.magW=null;e.reloadUntil=0;if(e.mags)delete e.mags[it.type];if(e===player){selSlot=-1;ads=false;}
@@ -3379,7 +3381,7 @@ let nearWpn=null;
 function updateWpns(dt){
   if(mode==='super')return;
   const wMax=mode==='zombie'?24:mapKey==='dm'?16:8;
-  wpnT-=dt;if(wpnT<=0){wpnT=mode==='zombie'?4:mapKey==='dm'?5:12;if(wpns.length<wMax)wpns.push(makeWpn(randGun(),mapKey==='col'&&mode==='normal'?colEdgeSpot(1):streetSpot(1)));}
+  wpnT-=dt;if(wpnT<=0){wpnT=mode==='zombie'?4:mapKey==='dm'?5:12;if(wpns.length<wMax||needMg())wpns.push(makeWpn(randGun(),mapKey==='col'&&mode==='normal'?colEdgeSpot(1):streetSpot(1)));}
   nearWpn=null;let nd=4.2;
   for(const it of wpns){
     it.ph+=dt;it.model.rotation.y+=dt*1.2;it.model.position.y=Math.sin(it.ph*2)*0.15;it.ring.material.opacity=.5+.3*Math.sin(it.ph*4);
