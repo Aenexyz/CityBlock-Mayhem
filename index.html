@@ -119,6 +119,10 @@ html.w820 #zone{top:auto;bottom:calc(60px + var(--sb));font-size:12px}
 #zone.out #zoneArr{display:inline-block}
 #zonev{box-shadow:inset 0 0 160px 50px #8a2be2;opacity:0;transition:opacity .3s}
 #stealthv{background:radial-gradient(transparent 50%,#16202ecc);opacity:0;transition:opacity .3s;display:flex;align-items:flex-end;justify-content:center;padding-bottom:120px;font-weight:900;letter-spacing:.2em;color:#cfe0f5;font-size:13px}
+#chanBar{left:50%;top:calc(50% + 42px);transform:translateX(-50%);width:200px;display:none;text-align:center;color:#bff9ff;font:900 11px/1 system-ui,sans-serif;letter-spacing:3px;text-shadow:0 0 6px #00e5ff,0 1px 2px #000}
+#chanBar div{margin-top:5px;height:9px;border:2px solid #bff9ff;border-radius:6px;background:#0008;overflow:hidden;box-shadow:0 0 10px #00e5ff88}
+#chanBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fd8ff,#e8ffff);box-shadow:0 0 8px #7dfcff}
+#chanBar.full i{background:#fff}
 #scope{opacity:0;background:radial-gradient(circle at 50% 50%,transparent 0,transparent min(36vw,36vh),#000 calc(min(36vw,36vh) + 2px))}
 #scope i{position:absolute;background:#000d}
 /* M4A1 sight: a wider, see-through ring with a red dot instead of the sniper's black scope */
@@ -210,6 +214,7 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 <div id="smokev" class="hud fs"></div>
 <div id="flashv" class="hud fs"></div>
 <div id="scope" class="hud fs"><i></i><i></i></div>
+<div id="chanBar" class="hud"><b>CHANNELING</b><div><i id="chanFill"></i></div></div>
 <div id="zone" class="hud"><span id="zoneArr">▲</span><span id="zoneTxt"></span></div>
 <svg id="cross" class="hud" viewBox="0 0 30 30" style="display:none"><g stroke="#fff" stroke-width="2" stroke-linecap="round" style="filter:drop-shadow(0 0 1.5px #000)"><path d="M15 2v8M15 20v8M2 15h8M20 15h8"/></g><circle cx="15" cy="15" r="1.6" fill="#fff"/></svg>
 <div id="hitm" class="hud"><i></i><i></i><s></s><s></s></div>
@@ -461,7 +466,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 66</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 67</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2117,7 +2122,7 @@ function fire(e,dir,origin){
   if(e.special&&sealed(e)&&e===player&&!(e.sealNagT>now)){e.sealNagT=now+1.5;toast('🔮 SEALED · no skills inside the domain','#d9b8ff');}
   if(e.special&&!sealed(e)){
     const sp=e.special;e.specialN=(e.specialN||1)-1;if(e.specialN<=0){e.special=null;e.specialN=0;}e.fireReady=now+0.7;
-    if(['blackhole','eball','laser','meteor','firestorm','timefreeze','domain','antigrav','poison','arrow','magma'].includes(sp))runeCircle(e,dir,{magma:0xff5a14,poison:0x7dff4d,arrow:0x7dfcff,blackhole:0xb06aff,eball:0x5ff3ff,laser:0xff4a6a,meteor:0xff8a3a,firestorm:0xff5a1a,timefreeze:0x87cefa,domain:0xb57bff,antigrav:0x7dffc8}[sp]);
+    if(['blackhole','eball','laser','meteor','firestorm','timefreeze','domain','antigrav','poison','magma'].includes(sp))runeCircle(e,dir,{magma:0xff5a14,poison:0x7dff4d,arrow:0x7dfcff,blackhole:0xb06aff,eball:0x5ff3ff,laser:0xff4a6a,meteor:0xff8a3a,firestorm:0xff5a1a,timefreeze:0x87cefa,domain:0xb57bff,antigrav:0x7dffc8}[sp]);
     if(sp==='antigrav'){const ea=eye(e),t=rayMarch(ea,dir,AG_RANGE,e);reverseGravity(ea.addScaledVector(dir,Math.min(AG_RANGE,Math.max(6,t-1))),e);return;}
     if(sp==='timefreeze'){const ea=eye(e),t=rayMarch(ea,dir,TF_RANGE,e);timeFreeze(ea.addScaledVector(dir,Math.min(TF_RANGE,Math.max(6,t-1))),e);return;}
     if(sp==='domain'){domainExpand(e.pos.clone(),e);return;}
@@ -2968,9 +2973,9 @@ function updateMagmaFields(dt){
   }
 }
 // ---- Whirlwind arrow (SuperHuman): 5s charge, then a spinning arrow flies straight across the whole map ----
-const WA_CHARGE=5,WA_SPEED=110,WA_R=4,WA_DMG=45,WA_PUSH=75;
+const WA_CHARGE=5,WA_SPEED=110,WA_HALF=2.5,WA_DMG=45,WA_PUSH=75; // the whirlwind is 5m x 5m across
 const wArrows=[],wCharges=[];
-const waMat=new THREE.MeshBasicMaterial({color:0xc8fbff}),waRing=new THREE.MeshBasicMaterial({color:0x7dfcff,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+const waMat=new THREE.MeshBasicMaterial({color:0xc8fbff}),waTube=new THREE.MeshBasicMaterial({color:0x7dfcff,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}),waRing=new THREE.MeshBasicMaterial({color:0x7dfcff,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
 function chargeArrow(e){
   e.arrowT=now+WA_CHARGE;e.fireReady=now+WA_CHARGE+0.4;arrowChargeFx(e);if(net&&owned(e))net.send('wcharge',{o:e.id});
   if(e===player)toast('🏹 CHARGING · keep aiming, it fires in 5s','#9ff6ff');
@@ -2978,7 +2983,13 @@ function chargeArrow(e){
 function arrowChargeFx(e){
   const g=new THREE.Group();
   for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(1.2+i*0.5,0.07,6,24),waRing);r.rotation.x=Math.PI/2;g.add(r);}
-  scene.add(g);wCharges.push({e,g,t0:now});
+  scene.add(g);
+  // magic rune circle held in front of the caster for the whole charge
+  const me=e===player,rune=new THREE.Group(),rm=(size,op)=>{const m=new THREE.MeshBasicMaterial({map:RUNE_TEX,color:0x7dfcff,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});return new THREE.Mesh(new THREE.PlaneGeometry(size,size),m);};
+  const outer=rm(5.6,me?.55:1),inner=rm(3.4,me?.5:.9);inner.position.z=0.05;rune.add(outer,inner);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x7dfcff,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:me?.3:.5}));halo.scale.set(7,7,1);rune.add(halo);
+  scene.add(rune);
+  wCharges.push({e,g,t0:now,rune,outer,inner,halo,me});
   tone(180,720,WA_CHARGE,'sawtooth',.03*Math.max(.25,vol(e)));noise(WA_CHARGE,.05*Math.max(.2,vol(e)),1400,'bandpass',600);
 }
 function releaseArrow(e){
@@ -2991,26 +3002,39 @@ function releaseArrow(e){
 function spawnArrow(p,dir,owner,remote){
   if(!remote&&net)net.send('warrow',{p:v3a(p),d:v3a(dir),o:owner.id});
   const g=new THREE.Group();
-  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,6,8),waMat);shaft.rotation.x=Math.PI/2;g.add(shaft);
-  const head=new THREE.Mesh(new THREE.ConeGeometry(0.6,1.8,8),waMat);head.rotation.x=-Math.PI/2;head.position.z=-3.8;g.add(head);
-  const rings=[];for(let i=0;i<4;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(1.4+i*0.55,0.12,6,20),waRing);r.position.z=-1.5+i*1.6;g.add(r);rings.push(r);}
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,12,8),waMat);shaft.rotation.x=Math.PI/2;shaft.position.z=1;g.add(shaft);
+  const head=new THREE.Mesh(new THREE.ConeGeometry(WA_HALF,5,10),waMat);head.rotation.x=-Math.PI/2;head.position.z=-7.5;g.add(head);
+  const tube=new THREE.Mesh(new THREE.CylinderGeometry(WA_HALF,WA_HALF*0.5,14,16,1,true),waTube);tube.rotation.x=Math.PI/2;tube.position.z=1;g.add(tube);
+  const rings=[];for(let i=0;i<5;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(WA_HALF-i*0.3,0.2,6,22),waRing);r.position.z=-4+i*2.6;g.add(r);rings.push(r);}
+  const ax=Math.abs(dir.y)>0.95?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0),u=new THREE.Vector3().crossVectors(dir,ax).normalize(),w=new THREE.Vector3().crossVectors(dir,u).normalize();
   const light=new THREE.PointLight(0x7dfcff,0,0);g.position.copy(p);g.lookAt(p.clone().add(dir));scene.add(g);
-  wArrows.push({g,rings,p:p.clone(),dir:dir.clone().normalize(),owner,t0:now,hit:new Set()});
+  wArrows.push({g,rings,tube,p:p.clone(),dir:dir.clone().normalize(),u,w,owner,t0:now,hit:new Set()});
   SFX.boom(.5,p);noise(.9,.45*Math.max(.2,vol2(p)),2600,'bandpass',500);
 }
 function updateArrows(dt){
   for(let i=wCharges.length-1;i>=0;i--){const c=wCharges[i],e=c.e,k=Math.min(1,(now-c.t0)/WA_CHARGE);
-    if(!e.alive||now-c.t0>WA_CHARGE+0.2||(owned(e)&&!e.arrowT)){scene.remove(c.g);wCharges.splice(i,1);continue;}
+    if(!e.alive||now-c.t0>WA_CHARGE+0.2||(owned(e)&&!e.arrowT)){scene.remove(c.g);scene.remove(c.rune);[c.outer,c.inner].forEach(m=>{m.geometry.dispose();m.material.dispose();});c.halo.material.dispose();wCharges.splice(i,1);continue;}
+    {const d=e===player?fwd(player.yaw,player.pitch):fwd(e.yaw,e.pitch||0),p=eye(e).addScaledVector(d,c.me?6:2.4);if(c.me)p.y-=0.9;else p.y-=0.3;
+     c.rune.position.copy(p);c.rune.lookAt(p.clone().add(d));const pop=Math.min(1,(now-c.t0)/0.2);c.rune.scale.setScalar(pop*(0.85+0.25*k));
+     c.outer.rotation.z+=dt*(1.5+k*6);c.inner.rotation.z-=dt*(2.5+k*9);const pulse=0.8+0.2*Math.sin(now*(8+k*20));
+     c.outer.material.opacity=(c.me?.55:1)*pulse;c.inner.material.opacity=(c.me?.5:.9)*pulse;c.halo.material.opacity=(c.me?.25:.45)*(0.6+0.8*k)*pulse;}
     c.g.position.copy(e.pos);c.g.rotation.y+=dt*(4+k*14);c.g.children.forEach((r,j)=>{r.position.y=-0.8+j*0.9+Math.sin(now*6+j)*0.2;r.scale.setScalar(1.2-k*0.5);});
     if(Math.random()<0.7){tc.set(0x9ff6ff);const a=Math.random()*6.28;sparks.spawn(e.pos.x+Math.cos(a)*2.4,e.pos.y-1+Math.random()*2.5,e.pos.z+Math.sin(a)*2.4,-Math.cos(a)*4,2,-Math.sin(a)*4,.5,tc,.5);}}
   for(const e of ents)if(owned(e)&&e.arrowT&&now>=e.arrowT)releaseArrow(e);
   for(let i=wArrows.length-1;i>=0;i--){const a=wArrows[i];
-    a.p.addScaledVector(a.dir,WA_SPEED*dt);a.g.position.copy(a.p);a.rings.forEach((r,j)=>r.rotation.z+=dt*(10+j*3));
-    for(let k=0;k<3;k++){tc.set(k?0x7dfcff:0xffffff);sparks.spawn(a.p.x+(Math.random()-.5)*2,a.p.y+(Math.random()-.5)*2,a.p.z+(Math.random()-.5)*2,-a.dir.x*20,-a.dir.y*20,-a.dir.z*20,.4,tc,.6);}
+    const p0=a.p.clone();a.p.addScaledVector(a.dir,WA_SPEED*dt);a.g.position.copy(a.p);a.rings.forEach((r,j)=>r.rotation.z+=dt*(10+j*3));a.tube.rotation.y+=dt*12;
+    for(let k=0;k<6;k++){tc.set(k%3?0x7dfcff:0xffffff);const an=now*14+k*1.05,o=a.u.clone().multiplyScalar(Math.cos(an)*WA_HALF).addScaledVector(a.w,Math.sin(an)*WA_HALF);
+      sparks.spawn(a.p.x+o.x,a.p.y+o.y,a.p.z+o.z,-a.dir.x*20+o.x*2,-a.dir.y*20+o.y*2,-a.dir.z*20+o.z*2,.45,tc,.7);}
+    // smashes every breakable block in its 5m x 5m path, buildings included
+    {const seg=p0.distanceTo(a.p)+4,base=p0.clone().addScaledVector(a.dir,-1);let removed=0;const seen=new Set();
+     for(let s2=0;s2<=seg;s2+=1.5)for(const ou of [-WA_HALF,0,WA_HALF])for(const ow of [-WA_HALF,0,WA_HALF]){
+       const q=base.clone().addScaledVector(a.dir,s2).addScaledVector(a.u,ou*0.9).addScaledVector(a.w,ow*0.9),x=Math.floor(q.x/S),y=Math.floor(q.y/S),z=Math.floor(q.z/S),key=x+','+y+','+z;
+       if(y<1||seen.has(key))continue;seen.add(key);if(removeVoxel(x,y,z,removed<10))removed++;}
+     if(removed){a.smash=(a.smash||0)+removed;if(now-(a.lastBoom||0)>0.12){a.lastBoom=now;burst(a.p,0xbff9ff,10);SFX.boom(.35,a.p);if(a.p.distanceTo(player.pos)<40)shake=Math.max(shake,.5);}}}
     // anyone it touches: damage once, and blown along in the arrow's direction
     for(const e of ents){if(e===a.owner||!e.alive||a.hit.has(e)||sameSide(e,a.owner))continue;
       const v=e.pos.clone().sub(a.p),along=v.dot(a.dir);if(along<-4-WA_SPEED*dt||along>3)continue; // swept over this frame's travel
-      if(v.addScaledVector(a.dir,-along).length()>WA_R+(isGiant(e)?2:0))continue;
+      const gx=isGiant(e)?2:0;if(Math.abs(v.dot(a.u))>WA_HALF+HX+gx||Math.abs(v.dot(a.w))>WA_HALF+HY+gx)continue; // 5m x 5m body plus your own size
       a.hit.add(e);if(!owned(e))continue;
       curHow='arrow';damage(e,WA_DMG,a.owner);curHow=null;
       if(!isGiant(e)){e.vel.addScaledVector(a.dir,WA_PUSH);e.vel.y=Math.max(e.vel.y,14);e.dashT=0;}
@@ -3859,6 +3883,7 @@ function drawMini(){
   ctx.font='900 18px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#000a';ctx.strokeText('N',nx,ny);ctx.fillStyle='#ffd166';ctx.fillText('N',nx,ny);
 }
 function updateHUD(){
+  {const cb=$('chanBar');if(player.arrowT&&player.alive){const k=Math.min(1,1-(player.arrowT-now)/WA_CHARGE);cb.style.display='block';$('chanFill').style.width=(k*100).toFixed(1)+'%';cb.classList.toggle('full',k>0.97);}else if(cb.style.display!=='none')cb.style.display='none';}
   if(player.arrowT){const t=Math.max(0,Math.ceil(player.arrowT-now));const l=$('fireLab');if(l._arT!==t){l._arT=t;l.textContent='CHARGING '+t;$('fireIco').textContent='🏹';}lastWeapon=null;}
   else if($('fireLab')._arT!==undefined){$('fireLab')._arT=undefined;lastWeapon=null;}
   drawMini();
@@ -4118,7 +4143,7 @@ const PU_INFO={
   blackhole:()=>'Next attack opens a giant black hole at the crosshair that pulls everything in',
   nova:()=>'Explodes around you, hurting and burning every enemy within 50m',
   poison:m=>m==='super'?'One cast: a poison cloud covers a 60m × 60m area where you aim (up to 30m away) for 8s, hurting everyone inside but you':'Fires globs that leave a toxic cloud for 5s, 12s',
-  arrow:()=>'Charge for 5s, then a whirlwind arrow flies straight across the map, through walls. Anyone it touches takes 45 damage and is blown along with it',
+  arrow:()=>'Charge for 5s (a rune circle and a channeling gauge show the charge), then a 5m-wide whirlwind arrow flies straight across the map, smashing every breakable block and building in its path. Anyone it touches takes 45 damage and is blown along with it',
   giant:()=>'A pillar of light comes down on you, then you become a samurai as tall as a building for 10s. Giant slashes (half Mega slash range, every 1.5s), 80% less damage taken, and zooms stay low but slam the ground where they end. No power-ups while giant',
   magma:m=>m==='super'?'One cast: the ground where you aim (up to 30m away) turns into burning lava over a 50m × 50m area for 10s, burning and slowing (20%) anyone standing on it except you':'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
