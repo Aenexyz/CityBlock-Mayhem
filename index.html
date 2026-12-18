@@ -442,7 +442,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 48</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 49</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1483,7 +1483,7 @@ function damage(e,amt,src,quiet){
   if(!owned(e)){if(net&&(src?owned(src):authority()))net.send('hit',{to:e.id,a:+amt.toFixed(2),s:src?src.id:null,h:how||undefined});if(src===player&&!quiet)hitMarker();return;}
   // headshot: 90–100 damage straight through body armor, unless a helmet takes it (and breaks)
   let hs=!!(how&&how.startsWith('hs:'));
-  if(hs&&e.helm>0){e.helm=0;hs=false;how=how.slice(3);if(e===player)toast('⛑ YOUR HELMET STOPPED A HEADSHOT','#b7d48a');}
+  if(hs&&e.helm>0){e.helm=0;hs=false;how=how.slice(3);if(e===player)toast('⛑ YOUR TACTICAL HELMET STOPPED A HEADSHOT','#b7d48a');}
   else if(hs)amt=HS_MIN+Math.random()*(HS_MAX-HS_MIN);
   if(now<e.shieldUntil){if(!quiet){burst(eye(e),0x4fd1ff,6);if(src===player)SFX.nope();}return;}
   if(isGiant(e))amt*=0.2; // the samurai's armor takes 80% off every hit
@@ -2622,9 +2622,9 @@ const PU={
   heal:{name:'HEAL',color:0x4dff88,icon:'💚'},
   stealth:{name:'STEALTH',color:0x9fb3c8,icon:'👻'},
   vest:{name:'KEVLAR VEST',color:0x3d6bd8,icon:'🦺'},
-  helmet:{name:'HELMET',color:0x6b8a52,icon:'⛑'},
+  helmet:{name:'TACTICAL HELMET',color:0x6b8a52,icon:'⛑'},
   flash:{name:'FLASHBANG',color:0xf4f4f4,icon:'💥'},
-  smoke:{name:'SMOKE',color:0x9aa3ad,icon:'💨'},
+  smoke:{name:'TEAR GAS',color:0x9aa3ad,icon:'💨'},
   nova:{name:'SUPERNOVA',color:0xffb020,icon:'🌟'},
   poison:{name:'POISON SHOOTER',color:0x5dff3a,icon:'☣'},
   nvg:{name:'NIGHT VISION',color:0x39ff88,icon:'🥽'},
@@ -2780,8 +2780,8 @@ function applyPU(e,k,use){
   const nm=near?near.name:'';
   const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:'☣ POISON CLOUD SHOOTER · 12s',magma:'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 3 at an enemy you can see',shield:'🛡 SHIELD · 2s',
-    meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ HELMET · +25 ARMOR',
-    compass:'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 SMOKE GRENADE',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
+    meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ TACTICAL HELMET · +25 ARMOR',
+    compass:'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 TEAR GAS',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
   toast(msg,'#7dffb0');SFX.pick();
 }
 // an effect on another fighter: applied directly if you control it, otherwise sent to whoever does
