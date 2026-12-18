@@ -100,7 +100,9 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **SWAP button:** when you stand by a gun on the ground, the SWAP button shows in the middle of the screen, just above the item slots.
 - **Minimap:** the round map under your health bar (same as SuperHuman) shows where you are and any enemy you can currently see.
 - **🪤 Landmines** (Normal Mode, Deathmatch and Zombie Mode pickup): +3 mines (carry up to 6). Drop one at your feet with B or from its item slot. It arms after 1.5 seconds and explodes when an enemy, a mutant or a zombie steps near it; never on you or your teammates. Only 5 of your mines can be out at once.
-- **🧭 Compass** (Normal Mode and Deathmatch pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. 
+- **🔥 SuperHuman fireballs:** in SuperHuman the pistol is replaced by a flame in your open hand. Each attack throws a small fireball (24 damage) with a 1-second cast: the hand thrusts forward, then a new flame grows back in your palm.
+- **More power-ups in the city:** every mode puts 5 extra power-ups around the City map.
+- **🧭 Compass** (Normal Mode, Deathmatch and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. 
 - In Deathmatch everyone starts with a 🔦 flashlight and keeps it after respawning.
 - Player names aren't shown over fighters in any mode.
 - Guns lie on the streets and can be swapped for the one you're holding. In Normal and Zombie Mode guns have magazines: pistol 8 rounds, AK-47 30, shotgun 6, sniper 5 (spare ammo is unlimited). When a magazine runs dry you reload automatically (with an animation: the gun tips down, the magazine drops out and slides back in, then the slide or pump is worked); reload early with R or the ⟳ button.
@@ -194,7 +196,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 👺 Giant samurai | For 10s you become a samurai as tall as a building: giant slashes (half Mega slash range, one every 1.5s), 80% less damage taken, zooms stay on the ground (no flying over buildings) and slam the ground where they end. No power-ups while giant (SuperHuman only) |
 | 🌋 Magma | One cast: the ground where you aim (up to 30m away) turns into flowing, pixel-y red lava with an uneven, oozing rim over about 50m × 50m for 10s. Anyone standing on it except you burns (about 26 damage a second) and moves 20% slower, while embers rise off it (SuperHuman only) |
 | 🔴 Laser beam | Next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches (30 damage per second) and cutting into buildings (SuperHuman only) |
-| 🛸 Drone / 🚀 Homing missiles | Normal Mode: a drone that shoots the nearest enemy every 1s at short range, for the rest of the match. SuperHuman: your next attack launches 3 homing missiles that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each (with no one in view they fly straight) |
+| 🛸 Drone / 🚀 Homing missiles | Normal Mode: a drone that shoots the nearest enemy every 1s at short range, for the rest of the match. SuperHuman: your next attack launches 10 homing missiles (fanned out, all locking on to the same target) that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each (with no one in view they fly straight) |
 | ☄ Meteor shower | Your next attack marks the spot at your crosshair, and 20 meteors rain down on it for 5s (SuperHuman only) |
 | 🌪 Firestorm | Your next attack casts a wide fire blast at your crosshair; the flames are then sucked into a fire tornado that lifts, pulls in and burns enemies for 4s (SuperHuman only) |
 | 🍯 Sticky bombs | Your next 3 attacks throw sticky bombs that cling to whoever or whatever they hit and explode 5s later (SuperHuman only) |
