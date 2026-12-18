@@ -102,7 +102,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **🪤 Landmines** (Normal Mode, Deathmatch and Zombie Mode pickup): +3 mines (carry up to 6). Drop one at your feet with B or from its item slot. It arms after 1.5 seconds and explodes when an enemy, a mutant or a zombie steps near it; never on you or your teammates. Only 5 of your mines can be out at once.
 - **🔥 SuperHuman fireballs:** in SuperHuman the pistol is replaced by a flame in your open hand. Each attack throws a small fireball (24 damage) with a whoosh and a 1-second cast: the right hand thrusts forward, then a new flame grows back in your palm.
 - **City surroundings:** outside the see-through cage the City map is ringed by blocky woods, then a ragged sandy beach with waves and foam rolling in, then open sea that fades away into the haze.
-- **More power-ups in the city:** every mode puts 5 extra power-ups around the City map.
+- **More power-ups in the city:** every mode puts 5 extra power-ups around the City map. Every power-up sits on the ground or one jump above it.
 - **SuperHuman stealth icon:** the Stealth power-up uses the same illustrated icon as in Normal Mode.
 - **🧭 Compass** (Normal Mode, Deathmatch and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance.  In SuperHuman it instead locks on to one random enemy, shows their name and distance, and keeps pointing at them until they are killed or you die.
 - In Deathmatch everyone starts with a 🔦 flashlight and keeps it after respawning.
@@ -189,7 +189,8 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | ⚡ No cooldown | Zoom with no wait for 10s (SuperHuman only) |
 | 🌟 Supernova | Explodes around you: damages and burns every enemy within 50m (SuperHuman only) |
 | ☣ Poison cloud | One cast: a green poison cloud covers a 60m × 60m square where you aim (up to 30m away) for 8s, hurting everyone inside except you (SuperHuman only) |
-| 🏹 Whirlwind arrow | Fire to charge for 5s: a magic rune circle hangs in front of you, wind rings spin around you, and a CHANNELING gauge fills under the crosshair. Then a round, 10m-wide whirlwind arrow wrapped in spiralling blue wind flies straight across the whole map in the direction you are aiming. The first breakable block or building it hits is blown away completely (everything within about 18m of its path). After that the hole shrinks and gets more ragged the further it flies, down to roughly the arrow's own width. Anyone it touches takes 45 damage and is blown along with it (SuperHuman only) |
+| ⚡ Electric balls | One cast: hurls 30 small sparking balls up to 30m ahead. They bounce around for 4s, then settle on the ground for 5s more. Each ball that touches an enemy pops for 5 damage and a 0.5s stun (can't move or attack) (SuperHuman only) |
+| 🏹 Whirlwind arrow | Fire to charge for 2s: a magic rune circle hangs in front of you, wind rings spin around you, and a CHANNELING gauge fills under the crosshair. Then a round, 10m-wide whirlwind arrow wrapped in spiralling blue wind flies straight across the whole map in the direction you are aiming. The first breakable block or building it hits is blown away completely (everything within about 18m of its path). After that the hole shrinks and gets more ragged the further it flies, down to roughly the arrow's own width. Anyone it touches takes 45 damage and is blown along with it (SuperHuman only) |
 | 💣 Bombs | Explosives that break buildings, 12s |
 | ⚔ Sword | Slashes that carve buildings. Kept until another weapon replaces it (not in SuperHuman) |
 | 🗡 Mega slash | 3 charges: each of your next 3 attacks is a 110m slash that cuts through buildings |
