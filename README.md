@@ -104,6 +104,8 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **City surroundings:** outside the see-through cage the City map is ringed by blocky woods, then a ragged sandy beach with waves and foam rolling in, then open sea that fades away into the haze.
 - **More power-ups in the city:** every mode puts 5 extra power-ups around the City map. Every power-up sits on the ground or one jump above it.
 - **SuperHuman stealth icon:** the Stealth power-up uses the same illustrated icon as in Normal Mode.
+- **Machine gun (Normal Mode):** a belt-fed light machine gun that turns up among the ground weapons. 100-round box, 10 damage a bullet, 4.5s reload. It's heavy: you move 20% slower while it's in your hands and 60% slower while you're firing it.
+- **Colosseum weapons (Normal Mode):** ground weapons appear around the inside edge of the ring, just in from the columns (the starting ones behind each player's spawn), and the Compass power-up doesn't appear on this map.
 - **🧭 Compass** (Normal Mode, Deathmatch and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance.  In SuperHuman it instead locks on to one random enemy, shows their name and distance, and keeps pointing at them until they are killed or you die.
 - In Deathmatch everyone starts with a 🔦 flashlight and keeps it after respawning.
 - Player names aren't shown over fighters in any mode.
