@@ -103,7 +103,8 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **🔥 SuperHuman fireballs:** in SuperHuman the pistol is replaced by a flame in your open hand. Each attack throws a small fireball (24 damage) with a whoosh and a 1-second cast: the right hand thrusts forward, then a new flame grows back in your palm.
 - **City surroundings:** outside the see-through cage the City map is ringed by blocky woods, then a ragged sandy beach with waves and foam rolling in, then open sea that fades away into the haze.
 - **More power-ups in the city:** every mode puts 5 extra power-ups around the City map.
-- **🧭 Compass** (Normal Mode, Deathmatch and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance. 
+- **SuperHuman stealth icon:** the Stealth power-up uses the same illustrated icon as in Normal Mode.
+- **🧭 Compass** (Normal Mode, Deathmatch and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance.  In SuperHuman it instead locks on to one random enemy, shows their name and distance, and keeps pointing at them until they are killed or you die.
 - In Deathmatch everyone starts with a 🔦 flashlight and keeps it after respawning.
 - Player names aren't shown over fighters in any mode.
 - Guns lie on the streets and can be swapped for the one you're holding. In Normal and Zombie Mode guns have magazines: pistol 8 rounds, AK-47 30, shotgun 6, sniper 5 (spare ammo is unlimited). When a magazine runs dry you reload automatically (with an animation: the gun tips down, the magazine drops out and slides back in, then the slide or pump is worked); reload early with R or the ⟳ button.

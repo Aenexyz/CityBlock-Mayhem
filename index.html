@@ -466,7 +466,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 74</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 75</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2783,7 +2783,7 @@ const iconTex={};
 const PU_ART=new Set(['arrow','blackhole','eball','laser','meteor','firestorm','mega','sticky','drone','freeze','slow','antigrav','lightning','nova','giant','bomb','poison','magma','nocd','shield','heal','stealth']);
 // Normal and Zombie Mode have their own illustrated tiles (icons/n-*.png)
 const N_ART=new Set(['bomb','slash','drone','mega','shield','heal','stealth','compass','mine','frag','molotov','vest','helmet','flash','smoke']);
-const artFor=(k,m)=>m==='super'?(PU_ART.has(k)?'icons/pu-'+k+'.png':k==='compass'?'icons/n-compass.png':null):N_ART.has(k)?'icons/n-'+k+'.png':null;
+const artFor=(k,m)=>m==='super'?((k==='compass'||k==='stealth')?'icons/n-'+k+'.png':PU_ART.has(k)?'icons/pu-'+k+'.png':null):N_ART.has(k)?'icons/n-'+k+'.png':null;
 const artOf=k=>artFor(k,mode);
 const artTex={},texLoader=new THREE.TextureLoader();
 const puIconHtml=(k,cls)=>{const a=artOf(k);return a?`<img class="${cls||'pui'}" src="${a}" alt="">`:PU[k].icon;};
@@ -2904,13 +2904,14 @@ function applyPU(e,k,use){
   else if(k==='mine'){e.mine=Math.min(6,(e.mine||0)+3);}
   else if(k==='shotgun'){e.base='shotgun';e.weapon='shotgun';e.weaponUntil=0;e.ammo=null;e.fireReady=now+0.25;e.magW=null;e.reloadUntil=0;}
   else if(k==='torch'){e.torch=true;e.torchOn=true;}
-  else if(k==='compass'){e.compassUntil=now+15;}
+  else if(k==='compass'&&mode==='super'){const es=enemiesOf(e);const t=es[(Math.random()*es.length)|0];e.compassTgt=t?t.id:null;e.compassUntil=t?1e9:0;}
+  else if(k==='compass'){e.compassUntil=now+15;e.compassTgt=null;}
   if(!me)return;
   const nm=near?near.name:'';
   const msg={nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:mode==='super'?'☣ POISON CLOUD · fire to cover a 60m square where you aim':'☣ POISON CLOUD SHOOTER · 12s',arrow:'🏹 WHIRLWIND ARROW · fire to charge for 5s, then it flies across the map',magma:mode==='super'?'🌋 MAGMA · fire to turn a 50m square of ground into lava':'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode==='normal'?'🛸 DRONE '+(e.droneN||1)+'/'+DRONE_MAX+' ONLINE':mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 10 at an enemy you can see',shield:mode==='normal'?'🛡 SHIELD · 10s or 300 damage':'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ TACTICAL HELMET · +25 ARMOR',
-    compass:'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 TEAR GAS',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
+    compass:mode==='super'?'🧭 COMPASS · tracking '+((entById(e.compassTgt)||{}).name||'no one')+' until they fall':'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 TEAR GAS',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
   toast(msg,'#7dffb0');SFX.pick();
 }
 // an effect on another fighter: applied directly if you control it, otherwise sent to whoever does
@@ -4077,11 +4078,13 @@ function updateHUD(){
     $('zonev').style.opacity=out?0.55:0;
   }
   // Normal Mode compass: the needle swings towards the nearest player (straight up = dead ahead)
+  // SuperHuman compass: tracks one random enemy until they die or you do
+  if(player.compassTgt){const t=entById(player.compassTgt);if(!player.alive||!t||!t.alive){if(player.alive&&t)toast('🧭 TARGET '+t.name.toUpperCase()+' IS DOWN · compass gone','#ffd166');player.compassTgt=null;player.compassUntil=0;}}
   const cmp=$('compass'),cOn=mode!=='zombie'&&player.alive&&now<(player.compassUntil||0);
-  if(cOn){const t=nearestEnemy(player,false);
+  if(cOn){const t=player.compassTgt?entById(player.compassTgt):nearestEnemy(player,false);
     if(t){const dx=t.pos.x-player.pos.x,dz=t.pos.z-player.pos.z,rel=Math.atan2(-dx,-dz)-player.yaw;
       cmp.querySelector('.needle').style.transform=`rotate(${(-rel*180/Math.PI).toFixed(1)}deg)`;
-      $('compTxt').textContent=Math.round(Math.hypot(dx,dz))+'m · '+Math.ceil(player.compassUntil-now)+'s';}
+      $('compTxt').textContent=player.compassTgt?t.name+' · '+Math.round(Math.hypot(dx,dz))+'m':Math.round(Math.hypot(dx,dz))+'m · '+Math.ceil(player.compassUntil-now)+'s';}
     else $('compTxt').textContent='no one left';}
   if(cmp.style.display!==(cOn?'flex':'none'))cmp.style.display=cOn?'flex':'none';
   // off-screen enemy indicator (in Normal Mode, finding people is the compass's job)
@@ -4230,7 +4233,7 @@ const MODE_DESC={super:'Press ZOOM to rocket-zoom across the city, and zoom into
 const PU_INFO={
   nocd:()=>'Zoom with no wait for 10s',
   mine:()=>'+3 landmines (carry up to 6). Drop one at your feet; it arms after 1.5s and blows up when an enemy (or a zombie) steps near it. Only 5 of yours can be out at once. '+(mode==='zombie'||mode==='normal'?'They sit in an item slot: tap it, pick it with ⟳, or press B':'Place with the 🪤 button or B'),
-  compass:()=>'A compass at the top of your screen points to the nearest player for 15s',
+  compass:m=>m==='super'?'A compass at the top of your screen locks on to one random enemy and points to them until they are killed or you die':'A compass at the top of your screen points to the nearest player for 15s',
   stealth:()=>'Turn nearly invisible for 10s. Firing briefly gives you away',
   bomb:()=>'Explosives that blow holes in buildings, 12s',
   slash:()=>'Slashes that carve buildings. Kept until another weapon replaces it',
