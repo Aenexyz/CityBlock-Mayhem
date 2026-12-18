@@ -254,11 +254,20 @@ details.legend[open] summary::after{content:' ▴'}
 .bigbtns .go i{font-style:normal;font-size:38px;line-height:1}
 #onlineBtn{background:linear-gradient(180deg,#4aa8ff,#1b5fc7);border-color:#bfe2ff}
 .stepnav{margin-top:14px}.stepnav .go{margin:0}
-.chargrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.chargrid button{font:inherit;color:#fff;background:#0b1730;border:3px solid #ffffff40;border-radius:16px;padding:0 0 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden}
-.chargrid button img{display:block;width:100%;height:min(300px,calc(var(--vh,100vh) - 240px));min-height:110px;object-fit:cover;object-position:center 40%;margin-bottom:4px}
-.chargrid button b{font-size:14px;font-weight:900}.chargrid button small{font-size:11px;color:#b9cbe8;padding:0 4px;text-align:center}
-.chargrid button.sel{border-color:#ffd166;box-shadow:0 0 0 3px #ffd16655}.chargrid button:hover{border-color:#fff}
+.carousel{position:relative;height:clamp(180px,calc(var(--vh,100vh) - 236px),380px);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.cwin{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.ctrack{position:absolute;top:0;bottom:0;left:50%;display:flex;align-items:center;will-change:transform}
+.ctrack.anim{transition:transform .38s cubic-bezier(.2,.85,.25,1)}
+.ccard{flex:none;position:relative;border-radius:16px;overflow:hidden;background:#0b1730;border:2px solid #ffffff30;padding:0;cursor:pointer;opacity:.45;transform:scale(.8);transition:transform .3s,opacity .3s}
+.ccard img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 40%;pointer-events:none}
+.ccard b{position:absolute;left:0;right:0;bottom:0;padding:16px 6px 7px;font-size:13px;font-weight:900;color:#fff;background:linear-gradient(transparent,#000c)}
+.ccard.focus{opacity:1;transform:scale(1.08)}.ccard.mine::after{content:'✓';position:absolute;top:6px;right:8px;font-weight:900;color:#ffd166;font-size:16px}
+/* the selector: a big rectangle that stays in the middle */
+.cframe{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:4px solid #ffd166;border-radius:22px;pointer-events:none;box-shadow:0 0 0 3px #ffd16633,0 0 30px #ffd16666,inset 0 0 24px #ffd16633}
+.carr{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:2px solid #ffffff55;background:#0b1730cc;color:#fff;font:900 26px/1 system-ui;cursor:pointer;z-index:2}
+.carr.l{left:4px}.carr.r{right:4px}
+.cinfo{text-align:center;margin-top:4px;min-height:38px}.cinfo b{display:block;font-size:20px;font-weight:900;letter-spacing:.04em}.cinfo small{color:#b9cbe8;font-size:13px}
+#start .stepnav.cnav{display:flex;gap:10px;justify-content:center}
 .stn:empty{display:none}
 .mapgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .mapgrid button{font:inherit;color:#fff;background:#0b1730;border:3px solid #ffffff40;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left}
@@ -369,8 +378,9 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <!-- 1b · character -->
   <section class="step" data-s="char">
     <h2 class="stp"><span class="stn"></span> Choose your character</h2>
-    <div class="chargrid" id="chars"></div>
-    <div class="stepnav"><button class="go alt" data-back="char">BACK</button></div>
+    <div class="carousel" id="carousel"><div class="cwin"><div class="ctrack" id="chars"></div></div><div class="cframe" id="cframe"></div><button class="carr l" id="cPrev" aria-label="Previous character">‹</button><button class="carr r" id="cNext" aria-label="Next character">›</button></div>
+    <div class="cinfo"><b id="cName"></b><small id="cDesc"></small></div>
+    <div class="stepnav cnav"><button class="go alt" data-back="char">BACK</button><button class="go" id="cPick">SELECT</button></div>
   </section>
   <!-- 2 · game mode -->
   <section class="step" data-s="mode">
@@ -454,7 +464,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 57</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 58</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -4060,12 +4070,29 @@ function stepList(){return flow==='online'?['mode','map','set']:mode==='zombie'?
 const CHAR_INFO={soldier:'Tactical gear, night vision',knight:'Full plate armor',fighter:'Quick martial artist',panda:'Big bamboo brawler',hooded:'Cloak and iron boots',agent:'Black suit, dark glasses, huge chest'};
 let myChar='soldier';try{const c=localStorage.getItem('cbm_char');if(c&&window.CBMChars&&CBMChars.LIST.some(x=>x.key===c))myChar=c;}catch(_){}
 const charKeys=()=>window.CBMChars?CBMChars.LIST.map(c=>c.key):['soldier'];
-function renderChars(){$('chars').innerHTML=(window.CBMChars?CBMChars.LIST:[]).map(c=>'<button data-c="'+c.key+'"'+(c.key===myChar?' class="sel"':'')+'><img src="art/char-'+c.key+'.jpg" alt=""><b>'+c.name+'</b><small>'+CHAR_INFO[c.key]+'</small></button>').join('');}
+// side-scrolling character select: drag, swipe, arrows or ←/→; the card inside the big middle rectangle is the one you get
+let cIdx=0,cDx=0,cW=150,cGap=24;
+const cList=()=>window.CBMChars?CBMChars.LIST:[];
+function renderChars(){
+  $('chars').innerHTML=cList().map((c,i)=>'<button class="ccard'+(c.key===myChar?' mine':'')+'" data-i="'+i+'"><img src="art/char-'+c.key+'.jpg" alt="" draggable="false"><b>'+c.name+'</b></button>').join('');
+  cIdx=Math.max(0,cList().findIndex(c=>c.key===myChar));layoutChars(false);
+}
+function layoutChars(anim){
+  const car=$('carousel'),H=car.clientHeight||300,ch=Math.round(H*0.78);cW=Math.round(ch*0.72);cGap=Math.round(cW*0.16);
+  for(const b of $('chars').children){b.style.width=cW+'px';b.style.height=ch+'px';b.style.marginRight=cGap+'px';b.classList.toggle('focus',+b.dataset.i===cIdx);}
+  const fr=$('cframe');fr.style.width=Math.round(cW*1.08+18)+'px';fr.style.height=Math.round(ch*1.08+18)+'px';
+  const tr=$('chars');tr.classList.toggle('anim',anim!==false);tr.style.transform='translateX('+(-(cIdx*(cW+cGap)+cW/2)+cDx)+'px)';
+  const c=cList()[cIdx];if(c){$('cName').textContent=c.name;$('cDesc').textContent=CHAR_INFO[c.key]||'';}
+}
+function moveChar(d){const n=cList().length;if(!n)return;cIdx=Math.max(0,Math.min(n-1,cIdx+d));cDx=0;layoutChars(true);SFX.ui&&SFX.ui();}
+function pickChar(){const c=cList()[cIdx];if(!c)return;initAudio();myChar=c.key;try{localStorage.setItem('cbm_char',myChar);}catch(_){}renderChars();
+  if(flow==='online')openOnline();else showStep('mode');}
 renderChars();
 function showStep(st){
   const S=$('start');for(const x of S.querySelectorAll('.step'))x.classList.toggle('on',x.dataset.s===st);
   for(const k of ['play','char','mode','map','set','ai'])S.classList.toggle('s-'+k,k===st);
   S.classList.toggle('flow-online',flow==='online');S.scrollTop=0;$('setStatus').textContent='';syncPickers();
+  if(st==='char')requestAnimationFrame(()=>layoutChars(false));
   const list=stepList(),n=list.indexOf(st);for(const x of S.querySelectorAll('.step[data-s="'+st+'"] .stn'))x.textContent=(n+1)+'/'+list.length;
 }
 function setMode(m){
@@ -4091,8 +4118,21 @@ function setMap(k){if(mode==='zombie')return;mapKey=k;if(MAPS[k].normalOnly)mode
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;initAudio();setMode(b.dataset.m);if(!mapFits(mapKey))mapKey=Object.keys(MAPS).find(k=>mapFits(k));showStep('map');});
 $('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!mapFits(b.dataset.k))return;if(mode!=='zombie')setMap(b.dataset.k);{const L=stepList();showStep(L[L.indexOf('map')+1]);}});
 $('soloBtn').addEventListener('click',()=>{initAudio();flow='solo';showStep('char');});
-$('chars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;initAudio();myChar=b.dataset.c;try{localStorage.setItem('cbm_char',myChar);}catch(_){}renderChars();
-  if(flow==='online')openOnline();else showStep('mode');});
+{ // drag/swipe in game coordinates, so it also works when the phone view is turned sideways
+  const car=$('carousel');let x0=null,moved=0;
+  car.addEventListener('pointerdown',e=>{if(e.target.closest('.carr'))return;x0=gX(e);moved=0;cDx=0;try{car.setPointerCapture(e.pointerId);}catch(_){}});
+  car.addEventListener('pointermove',e=>{if(x0===null)return;cDx=gX(e)-x0;moved=Math.max(moved,Math.abs(cDx));layoutChars(false);});
+  const up=e=>{if(x0===null)return;const dx=cDx;x0=null;
+    if(moved<8){cDx=0;const b=e.target.closest&&e.target.closest('.ccard');const i=b?+b.dataset.i:cIdx;if(i===cIdx)pickChar();else{cIdx=i;layoutChars(true);SFX.ui&&SFX.ui();}return;}
+    const steps=Math.round(-dx/(cW+cGap));cDx=0;const n=cList().length;cIdx=Math.max(0,Math.min(n-1,cIdx+(steps||(Math.abs(dx)>cW*0.25?-Math.sign(dx):0))));layoutChars(true);SFX.ui&&SFX.ui();};
+  car.addEventListener('pointerup',up);car.addEventListener('pointercancel',up);
+  car.addEventListener('wheel',e=>{const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(Math.abs(d)<8)return;e.preventDefault();if(!car._w){car._w=1;moveChar(d>0?1:-1);setTimeout(()=>car._w=0,250);}},{passive:false});
+  $('cPrev').addEventListener('click',e=>{e.stopPropagation();moveChar(-1);});$('cNext').addEventListener('click',e=>{e.stopPropagation();moveChar(1);});
+  $('cPick').addEventListener('click',pickChar);
+  addEventListener('keydown',e=>{if(!$('start').classList.contains('s-char')||$('start').classList.contains('hidden'))return;
+    if(e.key==='ArrowLeft')moveChar(-1);else if(e.key==='ArrowRight')moveChar(1);else if(e.key==='Enter')pickChar();});
+  addEventListener('resize',()=>layoutChars(false));
+}
 $('start').addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(!b)return;const k=b.dataset.back;
   if(k==='mode'){if(flow==='online'){$('start').classList.add('hidden');$('online').classList.remove('hidden');showStep('play');}else showStep('char');}
   else if(k==='char')showStep('play');
