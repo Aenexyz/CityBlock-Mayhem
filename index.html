@@ -461,7 +461,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 65</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 66</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1424,7 +1424,7 @@ const AX=['x','y','z'];
 function physics(e,dt){
   if(now<e.frozenUntil){e.vel.set(0,0,0);e.dashT=0;return;}
   const dashing0=e.dashT>0;
-  const slow=(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1);
+  const slow=(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1)*(now<(e.lavaSlowUntil||0)?0.8:1);
   if(e.dashT>0){
     e.vel.copy(e.dashDir).multiplyScalar(DASH_SPEED*slow);
     // climbing a wall uses the zoom up more slowly, so you can scale tall buildings
@@ -1487,7 +1487,7 @@ function dashReady(e){return now>=e.cdReady&&now>=e.frozenUntil&&now>=e.stunUnti
 function tryDash(e,dir){
   if(!dashReady(e)||over||sealed(e))return false;
   if(dir.lengthSq()<1e-6)return false;
-  const slow=(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1);
+  const slow=(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1)*(now<(e.lavaSlowUntil||0)?0.8:1);
   e.dashDir.copy(dir);if(isGiant(e)){e.dashDir.y=0;if(e.dashDir.lengthSq()<1e-4)return false;}e.dashDir.normalize();e.dashT=mapCfg().dash/(DASH_SPEED*slow);
   e.cdReady=now+(now<e.noCdUntil?0.15:COOLDOWN);
   SFX.dash(vol(e));
@@ -2919,10 +2919,10 @@ function updateBigCloud(c,dt){
   return false;
 }
 // ---- Magma field (SuperHuman): the ground becomes flowing, pixel-y lava over a 50m square for 5s ----
-const MF_HALF=25,MF_T=5,MF_DPS=26;
+const MF_HALF=25,MF_T=10,MF_DPS=26,MF_PAD=1.16; // plane is a bit bigger than the 50m square so the wobbly edge can spill past it
 const mfields=[];
 const MF_VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
-const MF_FS=`uniform float uT,uF;varying vec2 vUv;
+const MF_FS=()=>`uniform float uT,uF;varying vec2 vUv;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int k=0;k<4;k++){v+=a*n(p);p*=2.03;a*=.5;}return v;}
@@ -2935,14 +2935,22 @@ void main(){
   c=mix(c,vec3(1.,.85,.25),smoothstep(.62,.8,w));
   c=mix(c,vec3(.16,.04,.02),crust*.85);
   c*=.85+.3*h(q*13.+floor(uT*8.));             // flicker per pixel
-  vec2 e=min(vUv,1.-vUv);float edge=smoothstep(0.,.03,min(e.x,e.y));
-  gl_FragColor=vec4(c,uF*edge*(.92));
+  // uneven, flowing rim: distance to a square edge pushed in and out by moving noise
+  vec2 d=abs(vUv-.5)*2.*${MF_PAD.toFixed(3)};          // 1.0 == the 50m square
+  float sq=max(d.x,d.y);
+  float wob=(fbm(q*6.+vec2(uT*.5,-uT*.4))-.5)*.3+(n(q*30.-vec2(0.,uT*1.2))-.5)*.06;
+  float rim=sq+wob;                                    // <1 inside lava
+  float edge=1.-smoothstep(.97,1.,rim);
+  float glow=smoothstep(.86,.98,rim)*edge;             // molten lip: brighter, oozing band along the edge
+  float drip=n(vec2(atan(vUv.y-.5,vUv.x-.5)*12.,uT*2.-rim*14.));
+  c=mix(c,mix(vec3(1.,.45,.05),vec3(1.,.9,.4),drip),glow*.75);
+  gl_FragColor=vec4(c,uF*edge*.94);
 }`;
 function magmaField(p,owner,remote){
   if(!remote&&net)net.send('mfield',{p:v3a(p),o:owner.id});
   let gy=Math.max(0,p.y-1.5);for(let k=0;k<60&&gy>0&&!solidAt(p.x,gy-0.3,p.z);k++)gy-=1; // settle onto the floor below
-  const mat=new THREE.ShaderMaterial({uniforms:{uT:{value:0},uF:{value:0}},vertexShader:MF_VS,fragmentShader:MF_FS,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(MF_HALF*2,MF_HALF*2),mat);m.rotation.x=-Math.PI/2;m.position.set(p.x,gy+0.08,p.z);m.renderOrder=2;scene.add(m);
+  const mat=new THREE.ShaderMaterial({uniforms:{uT:{value:0},uF:{value:0}},vertexShader:MF_VS,fragmentShader:MF_FS(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(MF_HALF*2*MF_PAD,MF_HALF*2*MF_PAD),mat);m.rotation.x=-Math.PI/2;m.position.set(p.x,gy+0.08,p.z);m.renderOrder=2;scene.add(m);
   mfields.push({m,mat,c:new THREE.Vector3(p.x,gy,p.z),t0:now,owner});
   SFX.boom(.6,p);noise(1.6,.4*Math.max(.2,vol2(p)),500,'lowpass',90);tone(90,45,1.4,'sawtooth',.07*Math.max(.2,vol2(p)));
 }
@@ -2954,7 +2962,7 @@ function updateMagmaFields(dt){
       sparks.spawn(f.c.x+(Math.random()-.5)*MF_HALF*2,f.c.y+0.3,f.c.z+(Math.random()-.5)*MF_HALF*2,(Math.random()-.5)*2,4+Math.random()*7,(Math.random()-.5)*2,.6+Math.random()*.6,tc,.3+Math.random()*.4);}
     for(const e of ents){
       if(e===f.owner||!e.alive||!owned(e)||sameSide(e,f.owner))continue;
-      if(Math.abs(e.pos.x-f.c.x)<MF_HALF&&Math.abs(e.pos.z-f.c.z)<MF_HALF&&e.pos.y-HY<f.c.y+1.2&&e.pos.y>f.c.y-1){curHow='magma';damage(e,MF_DPS*dt,f.owner,true);curHow=null;e.burnUntil=Math.max(e.burnUntil||0,now+0.4);e.burnSrc=f.owner;}
+      if(Math.abs(e.pos.x-f.c.x)<MF_HALF&&Math.abs(e.pos.z-f.c.z)<MF_HALF&&e.pos.y-HY<f.c.y+1.2&&e.pos.y>f.c.y-1){curHow='magma';damage(e,MF_DPS*dt,f.owner,true);curHow=null;e.burnUntil=Math.max(e.burnUntil||0,now+0.4);e.burnSrc=f.owner;e.lavaSlowUntil=now+0.25;}
     }
     if(age>MF_T){scene.remove(f.m);f.m.geometry.dispose();f.mat.dispose();mfields.splice(i,1);}
   }
@@ -4112,7 +4120,7 @@ const PU_INFO={
   poison:m=>m==='super'?'One cast: a poison cloud covers a 60m × 60m area where you aim (up to 30m away) for 8s, hurting everyone inside but you':'Fires globs that leave a toxic cloud for 5s, 12s',
   arrow:()=>'Charge for 5s, then a whirlwind arrow flies straight across the map, through walls. Anyone it touches takes 45 damage and is blown along with it',
   giant:()=>'A pillar of light comes down on you, then you become a samurai as tall as a building for 10s. Giant slashes (half Mega slash range, every 1.5s), 80% less damage taken, and zooms stay low but slam the ground where they end. No power-ups while giant',
-  magma:m=>m==='super'?'One cast: the ground where you aim (up to 30m away) turns into burning lava over a 50m × 50m square for 5s, burning anyone standing on it except you':'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
+  magma:m=>m==='super'?'One cast: the ground where you aim (up to 30m away) turns into burning lava over a 50m × 50m area for 10s, burning and slowing (20%) anyone standing on it except you':'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
   laser:()=>'Your next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches and cutting into buildings',
   drone:m=>m==='super'?'Homing missiles: your next attack launches 3 missiles that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each':(m==='normal'?'Up to 3 drones circle you. Each one shoots an enemy within 30m for 20 damage, every 10s, and lights up the dark. They stay until you die':'Auto-shoots the nearest enemy every 1s at short range. Yours for the rest of the match'),
