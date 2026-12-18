@@ -466,7 +466,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 70</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 72</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2973,7 +2973,7 @@ function updateMagmaFields(dt){
   }
 }
 // ---- Whirlwind arrow (SuperHuman): 5s charge, then a spinning arrow flies straight across the whole map ----
-const WA_CHARGE=5,WA_SPEED=110,WA_HALF=2.5,WA_CORE=5.5,WA_BORE=12.5,WA_DMG=45,WA_PUSH=75; // the whirlwind is 5m x 5m across
+const WA_CHARGE=5,WA_SPEED=110,WA_HALF=5,WA_CORE=9,WA_BORE=18,WA_FADE=220,WA_DMG=45,WA_PUSH=75; // the whirlwind is 10m x 10m across
 const wArrows=[],wCharges=[];
 // wind: spiralling ribbons with streaky dashes scrolling backwards, plus long gust lines rushing past the arrow
 const WIND_TEX=(()=>{const c=document.createElement('canvas');c.width=256;c.height=32;const x=c.getContext('2d');
@@ -2987,12 +2987,12 @@ function helixRibbon(phase,turns,r0,r1,z0,z1,w){
   for(let i=0;i<=N;i++){const t=i/N,a=phase+t*turns*Math.PI*2,r=r0+(r1-r0)*t,z=z0+(z1-z0)*t,c=Math.cos(a)*r,sn=Math.sin(a)*r,ww=w*(0.35+0.65*Math.sin(Math.PI*Math.min(1,t*1.15)));
     pos.push(c,sn,z-ww/2,c,sn,z+ww/2);uv.push(t,0,t,1);if(i<N)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);return g;}
-const WIND_GEO=[0,1,2].map(k=>helixRibbon(k*2.09,2.6-k*0.3,WA_HALF*0.55,WA_HALF*(1.15-k*0.1),-7,16,2-k*0.4));
+const WIND_GEO=[0,1,2].map(k=>helixRibbon(k*2.09,2.6-k*0.3,WA_HALF*0.55,WA_HALF*(1.15-k*0.1),-9,24,3.2-k*0.6));
 const GUST_GEO=new THREE.BoxGeometry(0.07,0.07,1);
 function waWind(){const out=[];
   WIND_GEO.forEach((g,k)=>{const m=new THREE.Mesh(g,windMat[k]);m.userData={wind:'rib',spin:(k%2?-1:1)*(7+k*2)};out.push(m);});
   for(let i=0;i<22;i++){const m=new THREE.Mesh(GUST_GEO,gustMat),a=Math.random()*6.28,r=1+Math.random()*(WA_HALF+1.2);
-    m.position.set(Math.cos(a)*r,Math.sin(a)*r,-8+Math.random()*26);m.scale.z=3+Math.random()*6;m.userData={wind:'gust',sp:60+Math.random()*50};out.push(m);}
+    m.position.set(Math.cos(a)*r,Math.sin(a)*r,-10+Math.random()*36);m.scale.z=3+Math.random()*6;m.userData={wind:'gust',sp:60+Math.random()*50};out.push(m);}
   return out;}
 const waMat=new THREE.MeshBasicMaterial({color:0x22c8f0}),waTube=new THREE.MeshBasicMaterial({color:0x7dfcff,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}),waRing=new THREE.MeshBasicMaterial({color:0x3fdcff,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false});
 function chargeArrow(e){
@@ -3022,10 +3022,10 @@ function releaseArrow(e){
 function spawnArrow(p,dir,owner,remote){
   if(!remote&&net)net.send('warrow',{p:v3a(p),d:v3a(dir),o:owner.id});
   const g=new THREE.Group();
-  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,12,8),waMat);shaft.rotation.x=Math.PI/2;shaft.position.z=1;g.add(shaft);
-  const head=new THREE.Mesh(new THREE.ConeGeometry(WA_HALF,5,10),waMat);head.rotation.x=-Math.PI/2;head.position.z=-7.5;g.add(head);
-  const tube=new THREE.Mesh(new THREE.CylinderGeometry(WA_HALF,WA_HALF*0.5,14,16,1,true),waTube);tube.rotation.x=Math.PI/2;tube.position.z=1;g.add(tube);
-  const rings=[];for(let i=0;i<5;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(WA_HALF-i*0.3,0.2,6,22),waRing);r.position.z=-4+i*2.6;g.add(r);rings.push(r);}
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,16,8),waMat);shaft.rotation.x=Math.PI/2;shaft.position.z=2;g.add(shaft);
+  const head=new THREE.Mesh(new THREE.ConeGeometry(WA_HALF,9,12),waMat);head.rotation.x=-Math.PI/2;head.position.z=-10.5;g.add(head);
+  const tube=new THREE.Mesh(new THREE.CylinderGeometry(WA_HALF,WA_HALF*0.5,22,18,1,true),waTube);tube.rotation.x=Math.PI/2;tube.position.z=3;g.add(tube);
+  const rings=[];for(let i=0;i<5;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(WA_HALF-i*0.6,0.35,6,26),waRing);r.position.z=-6+i*4;g.add(r);rings.push(r);}
   const ax=Math.abs(dir.y)>0.95?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0),u=new THREE.Vector3().crossVectors(dir,ax).normalize(),w=new THREE.Vector3().crossVectors(dir,u).normalize();
   g.add(...waWind());
   g.position.copy(p);g.lookAt(p.clone().sub(dir));scene.add(g);
@@ -3045,21 +3045,25 @@ function updateArrows(dt){
   for(const e of ents)if(owned(e)&&e.arrowT&&now>=e.arrowT)releaseArrow(e);
   for(let i=wArrows.length-1;i>=0;i--){const a=wArrows[i];
     const p0=a.p.clone();a.p.addScaledVector(a.dir,WA_SPEED*dt);a.g.position.copy(a.p);a.rings.forEach((r,j)=>r.rotation.z+=dt*(10+j*3));a.tube.rotation.y+=dt*12;
-    for(const o of a.wind){if(o.userData.wind==='rib')o.rotation.z+=dt*o.userData.spin;else{o.position.z+=o.userData.sp*dt;if(o.position.z>18)o.position.z-=26;}}
+    for(const o of a.wind){if(o.userData.wind==='rib')o.rotation.z+=dt*o.userData.spin;else{o.position.z+=o.userData.sp*dt;if(o.position.z>26)o.position.z-=36;}}
     for(let k=0;k<6;k++){tc.set(k%3?0x7dfcff:0xffffff);const an=now*14+k*1.05,o=a.u.clone().multiplyScalar(Math.cos(an)*WA_HALF).addScaledVector(a.w,Math.sin(an)*WA_HALF);
       sparks.spawn(a.p.x+o.x,a.p.y+o.y,a.p.z+o.z,-a.dir.x*20+o.x*2,-a.dir.y*20+o.y*2,-a.dir.z*20+o.z*2,.45,tc,.7);}
     // smashes breakable blocks along a round, ragged bore: the core always goes, the blocks round the rim only some of the time
+    // first impact: everything in the bore goes; after that it weakens the further it flies (down to about its own width)
+    a.trav=(a.trav||0)+WA_SPEED*dt;const fk=a.hitAt==null?1:Math.max(0.3,1-Math.max(0,a.trav-a.hitAt-12)/WA_FADE),full=a.hitAt==null||a.trav-a.hitAt<12;
+    const core=full?WA_BORE:Math.max(WA_HALF,WA_CORE*fk),bore=full?WA_BORE:Math.max(WA_HALF+1,WA_BORE*fk);
     {const seg=p0.distanceTo(a.p)+4,base=p0.clone().addScaledVector(a.dir,-1);let removed=0;const seen=new Set(),q=new THREE.Vector3(),vc=new THREE.Vector3();
      for(let s2=0;s2<=seg;s2+=2.5){q.copy(base).addScaledVector(a.dir,s2);const cx=Math.floor(q.x/S),cy=Math.floor(q.y/S),cz=Math.floor(q.z/S);
-       for(let y=cy-3;y<=cy+3;y++)for(let z=cz-3;z<=cz+3;z++)for(let x=cx-3;x<=cx+3;x++){const key=x+','+y+','+z;if(y<1||seen.has(key))continue;seen.add(key);
+       for(let y=cy-4;y<=cy+4;y++)for(let z=cz-4;z<=cz+4;z++)for(let x=cx-4;x<=cx+4;x++){const key=x+','+y+','+z;if(y<1||seen.has(key))continue;seen.add(key);
          vc.set((x+.5)*S-a.p.x,(y+.5)*S-a.p.y,(z+.5)*S-a.p.z);const along=vc.dot(a.dir),perp=vc.addScaledVector(a.dir,-along).length();
-         if(perp>WA_BORE)continue;
-         if(perp>WA_CORE){const h=Math.sin(x*127.1+y*311.7+z*74.7+a.seed)*43758.5453;if(h-Math.floor(h)>0.85*(1-(perp-WA_CORE)/(WA_BORE-WA_CORE)))continue;} // rim thins out the further it is from the arrow // same choice on every screen
-         if(removeVoxel(x,y,z,removed<16))removed++;}}
+         if(perp>bore)continue;
+         if(perp>core){const h=Math.sin(x*127.1+y*311.7+z*74.7+a.seed)*43758.5453;if(h-Math.floor(h)>0.85*fk*(1-(perp-core)/(bore-core)))continue;} // rim thins out the further it is from the arrow // same choice on every screen
+         if(removeVoxel(x,y,z,removed<22))removed++;}}
+     if(removed&&a.hitAt==null)a.hitAt=a.trav;
      if(removed){a.smash=(a.smash||0)+removed;if(now-(a.lastBoom||0)>0.12){a.lastBoom=now;burst(a.p,0xbff9ff,10);SFX.boom(.35,a.p);if(a.p.distanceTo(player.pos)<40)shake=Math.max(shake,.5);}}}
     // anyone it touches: damage once, and blown along in the arrow's direction
     for(const e of ents){if(e===a.owner||!e.alive||a.hit.has(e)||sameSide(e,a.owner))continue;
-      const v=e.pos.clone().sub(a.p),along=v.dot(a.dir);if(along<-4-WA_SPEED*dt||along>3)continue; // swept over this frame's travel
+      const v=e.pos.clone().sub(a.p),along=v.dot(a.dir);if(along<-8-WA_SPEED*dt||along>8)continue; // swept over this frame's travel
       if(v.addScaledVector(a.dir,-along).length()>WA_HALF+HX+(isGiant(e)?2:0))continue; // round 5m-wide body plus your own size
       a.hit.add(e);if(!owned(e))continue;
       curHow='arrow';damage(e,WA_DMG,a.owner);curHow=null;
@@ -4169,7 +4173,7 @@ const PU_INFO={
   blackhole:()=>'Next attack opens a giant black hole at the crosshair that pulls everything in',
   nova:()=>'Explodes around you, hurting and burning every enemy within 50m',
   poison:m=>m==='super'?'One cast: a poison cloud covers a 60m × 60m area where you aim (up to 30m away) for 8s, hurting everyone inside but you':'Fires globs that leave a toxic cloud for 5s, 12s',
-  arrow:()=>'Charge for 5s (a rune circle and a channeling gauge show the charge), then a 5m-wide whirlwind arrow flies straight across the map, boring a ragged hole through breakable blocks and buildings. Anyone it touches takes 45 damage and is blown along with it',
+  arrow:()=>'Charge for 5s (a rune circle and a channeling gauge show the charge), then a 10m-wide whirlwind arrow flies straight across the map. The first building it hits is blown wide open, and it tears a smaller, ragged hole through anything after that. Anyone it touches takes 45 damage and is blown along with it',
   giant:()=>'A pillar of light comes down on you, then you become a samurai as tall as a building for 10s. Giant slashes (half Mega slash range, every 1.5s), 80% less damage taken, and zooms stay low but slam the ground where they end. No power-ups while giant',
   magma:m=>m==='super'?'One cast: the ground where you aim (up to 30m away) turns into burning lava over a 50m × 50m area for 10s, burning and slowing (20%) anyone standing on it except you':'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
