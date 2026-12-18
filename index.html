@@ -454,7 +454,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 54</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 55</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1492,15 +1492,18 @@ function hitMarker(){const h=$('hitm');h.style.opacity=1;clearTimeout(h._t);h._t
 // damage is always applied by whoever controls the target; hits on other players' fighters are sent to them
 // what's hurting someone right now (weapon key, 'frag', 'mine'…; 'hs:<gun>' for a headshot), for the kill feed
 let curHow=null,ffNow=false; // ffNow: a frag grenade is going off, so it hurts everyone (thrower and teammates too)
-const HS_MIN=90,HS_MAX=100;
+// headshots kill outright. The head is a small ball (0.21m radius) where the character's head is,
+// and the bullet's path has to pass through it
+const HEAD_R=0.21,_hc=new THREE.Vector3(),_hv=new THREE.Vector3();
+function onHead(t,p,vel){_hc.set(t.pos.x,t.pos.y+HY-0.24,t.pos.z).sub(p);_hv.copy(vel).normalize();return _hc.cross(_hv).length()<HEAD_R;}
 function damage(e,amt,src,quiet){
   if(over||amt<=0||!e.alive||(sameSide(e,src)&&!ffNow))return;
   let how=curHow;
   if(!owned(e)){if(net&&(src?owned(src):authority()))net.send('hit',{to:e.id,a:+amt.toFixed(2),s:src?src.id:null,h:how||undefined});if(src===player&&!quiet)hitMarker();return;}
-  // headshot: 90–100 damage straight through body armor, unless a helmet takes it (and breaks)
+  // headshot: lethal, straight through body armor, unless a helmet takes it (and breaks)
   let hs=!!(how&&how.startsWith('hs:'));
   if(hs&&e.helm>0){e.helm=0;hs=false;how=how.slice(3);if(e===player)toast('⛑ YOUR TACTICAL HELMET STOPPED A HEADSHOT','#b7d48a');}
-  else if(hs)amt=HS_MIN+Math.random()*(HS_MAX-HS_MIN);
+  else if(hs)amt=Math.max(e.hp,1);
   if(now<e.shieldUntil){
     if(mode==='normal'&&e.shieldHP>0){ // Normal Mode shield: soaks up to 300 damage, then breaks
       const take=Math.min(amt,e.shieldHP);e.shieldHP-=take;amt-=take;if(!quiet)burst(eye(e),0x4fd1ff,6);
@@ -2267,7 +2270,7 @@ function updateProjs(dt){
         if(pr.ghost){if(!pr.bomb&&tgt!==player)burst(p,0xffe08a,4);}
         else if(pr.bomb){pr.hitT=tgt;boom(p);}else{
           // Normal Mode headshots: the top ~0.55m of a fighter (one per shotgun blast)
-          const o=pr.owner,head=mode==='normal'&&pr.st!=='drone'&&!easyBot(o)&&!tgt.mutant&&!isGiant(tgt)&&p.y>tgt.pos.y+HY-0.55&&!(pr.st==='pellet'&&o&&o.hsT>now);
+          const o=pr.owner,head=mode==='normal'&&pr.st!=='drone'&&!easyBot(o)&&!tgt.mutant&&!isGiant(tgt)&&onHead(tgt,p,pr.vel)&&!(pr.st==='pellet'&&o&&o.hsT>now);
           curHow=head?'hs:'+(o?o.weapon:'gun'):pr.st==='drone'?'drone':(o?o.weapon:null);if(head&&o)o.hsT=now+0.15;
           damage(tgt,pr.dmg,pr.owner);curHow=null;
           if(head){burst(p,0xff3355,10);if(o===player)toast('<img src="icons/headshot.png" alt="" style="width:20px;height:20px;vertical-align:-4px"> HEADSHOT','#ff6b81',true);}
