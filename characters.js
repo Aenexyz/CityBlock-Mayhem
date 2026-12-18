@@ -142,24 +142,10 @@
     const fl=arms[1];B(fl,0.005,0.08,0.12,0.103,-0.15,0,P.flagW);
     for(let i=0;i<3;i++)B(fl,0.006,0.012,0.12,0.104,-0.12-i*0.026,0,P.flagR);
     B(fl,0.007,0.04,0.05,0.105,-0.13,-0.035,P.flagB);
-    // ── rifle (held across the body, attached to the right arm)
-    const rifle=pivot(torso,0.1,0.42,-0.36);rifle.rotation.set(-0.22,0.12,0);
-    B(rifle,0.07,0.12,0.5,0,0,-0.1,P.gun);                                 // receiver
-    B(rifle,0.06,0.06,0.42,0,0.02,-0.5,P.gunL);                             // handguard
-    for(let i=0;i<5;i++)B(rifle,0.065,0.015,0.03,0,0.055,-0.35-i*0.07,P.black); // rail slots
-    C(rifle,0.028,0.028,0.24,0,0.02,-0.83,P.black,{rx:Math.PI/2},10);       // suppressor
-    B(rifle,0.05,0.18,0.08,0,-0.13,-0.12,P.gun,{rx:-0.25});                  // magazine
-    B(rifle,0.04,0.1,0.05,0,-0.09,0.08,P.black,{rx:0.3});                    // pistol grip
-    B(rifle,0.04,0.08,0.04,0,-0.07,-0.42,P.black);                           // foregrip
-    B(rifle,0.06,0.09,0.24,0,-0.02,0.27,P.black);                            // stock
-    B(rifle,0.04,0.06,0.04,0,0.1,-0.12,P.black);                              // optic mount
-    C(rifle,0.035,0.035,0.16,0,0.13,-0.14,P.black,{rx:Math.PI/2},10);         // optic
-    C(rifle,0.03,0.03,0.005,0,0.13,-0.222,0x5fb8ff,{rx:Math.PI/2,glow:1},10); // lens
-    B(rifle,0.02,0.03,0.08,0.04,0.02,-0.6,P.black);                           // flashlight
-    // hands on the pistol grip and the foregrip (low ready)
-    aimLimb(arms[1],0.14,0.3,-0.36);aimLimb(arms[0],0.04,0.22,-0.9);
+    // arms relaxed at the sides (no rifle)
+    arms[0].rotation.z=-0.1;arms[1].rotation.z=0.1;
     g.userData.parts={hips,torso,head,armL:arms[0],armR:arms[1],legL:legs[0],legR:legs[1]};
-    g.userData.rest={armL:arms[0].rotation.clone(),armR:arms[1].rotation.clone()};g.userData.armSwing=0.12;
+    g.userData.rest={armL:arms[0].rotation.clone(),armR:arms[1].rotation.clone()};
     return g;
   }
 
@@ -236,25 +222,8 @@
       B(A,0.17,0.12,0.18,0,-0.77,-0.01,P.steel,M);
       for(let i=0;i<4;i++)B(A,0.035,0.07,0.05,-0.06+i*0.04,-0.85,-0.06,P.steelK,MD);
     }
-    // ── sword in the right hand (resting forward and down)
-    const sw=pivot(arms[1],0,-0.8,-0.08);sw.rotation.x=0.45;
-    B(sw,0.05,0.18,0.05,0,0,0,P.leather);                                     // grip
-    for(let i=0;i<3;i++)B(sw,0.055,0.015,0.055,0,-0.06+i*0.06,0,P.goldD,G);   // grip wire
-    B(sw,0.07,0.07,0.07,0,-0.12,0,P.gold,G);                                  // pommel
-    B(sw,0.36,0.05,0.07,0,0.11,0,P.gold,G);                                   // crossguard
-    B(sw,0.06,0.03,0.06,0,0.11,-0.04,P.red);                                  // ruby
-    B(sw,0.08,1.0,0.025,0,0.64,0,P.blade,{metal:.95,rough:.15});              // blade
-    B(sw,0.02,0.9,0.03,0,0.6,0,P.steelD,MD);                                   // fuller
-    B(sw,0.05,0.08,0.025,0,1.17,0,P.blade,{metal:.95,rough:.15,rz:Math.PI/4}); // tip
-    // ── heater shield on the left arm
-    const sh=pivot(arms[0],-0.16,-0.45,-0.05);sh.rotation.y=-0.15;
-    const rows=[[0.62,0.22],[0.6,0.18],[0.54,0.14],[0.46,0.12],[0.36,0.1],[0.24,0.08],[0.12,0.07]];
-    let y=0.36;
-    for(const [w,h] of rows){y-=h/2;B(sh,0.06,h,w,0,y,0,P.red);B(sh,0.07,h,0.04,0,y,w/2,P.gold,G);B(sh,0.07,h,0.04,0,y,-w/2,P.gold,G);y-=h/2;}
-    B(sh,0.07,0.05,0.66,0,0.38,0,P.gold,G);                                    // top rim
-    B(sh,0.075,0.58,0.08,0,0.05,0,P.gold,G);B(sh,0.075,0.08,0.38,0,0.16,0,P.gold,G); // gold cross
-    B(sh,0.08,0.1,0.1,0,0.16,0,P.goldD,G);                                      // boss
-    arms[0].rotation.x=-0.5;arms[0].rotation.z=-0.25;arms[1].rotation.x=-0.75;arms[1].rotation.z=0.12;
+    // arms relaxed at the sides (no sword or shield)
+    arms[0].rotation.z=-0.12;arms[1].rotation.z=0.12;
     g.userData.parts={hips,torso,head,armL:arms[0],armR:arms[1],legL:legs[0],legR:legs[1],cape};
     g.userData.rest={armL:arms[0].rotation.clone(),armR:arms[1].rotation.clone()};
     return g;

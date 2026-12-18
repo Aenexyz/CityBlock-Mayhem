@@ -454,7 +454,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 51</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 52</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -4076,7 +4076,7 @@ $('sgIn').addEventListener('input',()=>{scoreGoal=+$('sgIn').value;$('sgVal').te
 $('nextAi').addEventListener('click',()=>showStep('ai'));
 function setMap(k){if(mode==='zombie')return;mapKey=k;if(MAPS[k].normalOnly)mode='normal';if(MAPS[k].superOnly)mode='super';syncPickers();}
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;initAudio();setMode(b.dataset.m);if(!mapFits(mapKey))mapKey=Object.keys(MAPS).find(k=>mapFits(k));showStep('map');});
-$('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!mapFits(b.dataset.k))return;if(mode!=='zombie')setMap(b.dataset.k);showStep(stepList()[2]);});
+$('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!mapFits(b.dataset.k))return;if(mode!=='zombie')setMap(b.dataset.k);{const L=stepList();showStep(L[L.indexOf('map')+1]);}});
 $('soloBtn').addEventListener('click',()=>{initAudio();flow='solo';showStep('char');});
 $('chars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;initAudio();myChar=b.dataset.c;try{localStorage.setItem('cbm_char',myChar);}catch(_){}renderChars();
   if(flow==='online')openOnline();else showStep('mode');});

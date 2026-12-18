@@ -87,7 +87,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - No zooming. You walk and jump.
 - Power-ups lie on the streets. Lightning, Black hole, No cooldown and Meteor shower are left out.
 - **Colosseum crates can't be broken in Normal Mode**: bullets and explosions leave them standing, so they always work as cover. City buildings and the crates on the other maps still break.
-- **Illustrated icons** (Normal and Zombie): bombs, sword, drone, mega slash, shield, heal, stealth, compass, landmines, grenades, molotovs, kevlar vest, helmet, flashbang and tear gas use painted tiles (`icons/n-*.png`) on the floating pickups, the item slots, the FIRE button and the power-up list. Zombie-only pickups without a tile (night vision, shotgun, flares, sticky bombs) keep their emoji.
+- **Illustrated icons** (Normal and Zombie): bombs, sword, drone, mega slash, shield, heal, stealth, compass, landmines, grenades, molotovs, kevlar vest, helmet, flashbang and tear gas use painted icons (`icons/n-*.png`; drone and shield keep their framed tiles) on the floating pickups, the item slots, the FIRE button and the power-up list. Zombie-only pickups without a tile (night vision, shotgun, flares, sticky bombs) keep their emoji.
 - **No Mega Slash** in Normal Mode (the plain sword stays).
 - **Easy AI** (Normal Mode): bots only use the sword, the pistol, tear gas, flashbangs, kevlar and helmets; they never pick up other power-ups or ground guns, and they aim at your body, so they never land headshots.
 - **Grenades hurt everyone in the blast**, including whoever threw them (and teammates in Zombie Mode). Rockets, mines and other explosions still spare their owner.
