@@ -271,15 +271,12 @@ details.legend[open] summary::after{content:' ▴'}
 .cframe{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:4px solid #ffd166;border-radius:22px;pointer-events:none;box-shadow:0 0 0 3px #ffd16633,0 0 30px #ffd16666,inset 0 0 24px #ffd16633}
 .carr{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:2px solid #ffffff55;background:#0b1730cc;color:#fff;font:900 26px/1 system-ui;cursor:pointer;z-index:2}
 .carr.l{left:4px}.carr.r{right:4px}
+.carr[hidden]{display:none}
+#mcar .ccard img{object-position:center}
 .cinfo{text-align:center;margin-top:4px;min-height:38px}.cinfo b{display:block;font-size:20px;font-weight:900;letter-spacing:.04em}.cinfo small{color:#b9cbe8;font-size:13px}
 #start .stepnav.cnav{display:flex;gap:10px;justify-content:center}
 .stn:empty{display:none}
-.mapgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.mapgrid button{font:inherit;color:#fff;background:#0b1730;border:3px solid #ffffff40;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left}
-.mapgrid button img{display:block;width:100%;aspect-ratio:5/3;object-fit:cover}
-.mapgrid button b{display:block;font-size:15px;font-weight:900;padding:8px 10px}
-.mapgrid button.sel{border-color:#ffd166;box-shadow:0 0 0 3px #ffd16655}.mapgrid button:hover,.modes button:hover{border-color:#fff}
-.mapgrid button.hide{display:none}
+
 #tlRow.hide,#sgRow.hide,#zmRules.hide,#rulesRow.hide{display:none}
 .sgwrap{display:flex;align-items:center;gap:12px;flex:1;min-width:200px}.sgwrap input{flex:1;accent-color:#ffd166;height:32px}.sgwrap b{min-width:40px;font-size:20px;font-weight:900;color:#ffd166;text-align:right}
 #lobSg{min-width:220px;margin:4px 8px}
@@ -400,14 +397,9 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <!-- 3 · map -->
   <section class="step" data-s="map">
     <h2 class="stp"><span class="stn">2/3</span> Choose a map</h2>
-    <div class="mapgrid" id="maps">
-      <button data-k="city"><img src="art/map-city.jpg" alt=""><b>City</b></button>
-      <button data-k="tunnels"><img src="art/map-tunnels.jpg" alt=""><b>Tunnels</b></button>
-      <button data-k="dm"><img src="art/map-dm.jpg" alt=""><b>Deathmatch</b></button>
-      <button data-k="col"><img src="art/map-col.jpg" alt=""><b>Colosseum</b></button>
-      <button data-k="zm"><img src="art/map-zm.jpg" alt=""><b>Zombie Facility</b></button>
-    </div>
-    <div class="stepnav"><button class="go alt" data-back="map">BACK</button></div>
+    <div class="carousel" id="mcar"><div class="cwin"><div class="ctrack" id="maps"></div></div><div class="cframe" id="mframe"></div><button class="carr l" id="mPrev" aria-label="Previous map">‹</button><button class="carr r" id="mNext" aria-label="Next map">›</button></div>
+    <div class="cinfo"><b id="mName"></b><small id="mDesc"></small></div>
+    <div class="stepnav cnav"><button class="go alt" data-back="map">BACK</button><button class="go" id="mPick">SELECT</button></div>
   </section>
   <!-- 4 · how to win -->
   <section class="step" data-s="set">
@@ -469,7 +461,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 61</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 62</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -4064,7 +4056,7 @@ const MAP_DESC={zm:'Zombie Mode only: a dark facility with rooms, hallways and l
 function syncPickers(){
   const zm=mode==='zombie';
   for(const x of $('modes').children)x.classList.toggle('sel',x.dataset.m===mode);
-  for(const x of $('maps').querySelectorAll('button')){x.classList.toggle('sel',x.dataset.k===mapKey);x.classList.toggle('hide',!mapFits(x.dataset.k));}
+  
   $('aiTitle').textContent=zm?'AI teammates':'AI opponents';
   if(typeof syncRules==='function')syncRules();
 }
@@ -4078,39 +4070,67 @@ function stepList(){return flow==='online'?['mode','map','set']:mode==='zombie'?
 const CHAR_INFO={soldier:'Tactical gear, night vision',knight:'Full plate armor',fighter:'Quick martial artist',panda:'Big bamboo brawler',hooded:'Cloak and iron boots',agent:'Black suit, dark glasses, huge chest'};
 let myChar='soldier';try{const c=localStorage.getItem('cbm_char');if(c&&window.CBMChars&&CBMChars.LIST.some(x=>x.key===c))myChar=c;}catch(_){}
 const charKeys=()=>window.CBMChars?CBMChars.LIST.map(c=>c.key):['soldier'];
-// side-scrolling character select: drag, swipe, arrows or ←/→; the card inside the big middle rectangle is the one you get
-// it loops: after the last character comes the first again (cPos keeps counting, cIdx is where it lands)
-let cPos=0,cIdx=0,cDx=0,cW=150,cGap=24;
-const cList=()=>window.CBMChars?CBMChars.LIST:[];
+// side-scrolling pickers (characters and maps): drag, swipe, arrows, mouse wheel or ←/→.
+// The card inside the big rectangle in the middle is the one SELECT picks. They loop: after the last card comes the first.
 const cMod=(a,n)=>((a%n)+n)%n;
-function renderChars(){
-  $('chars').innerHTML=cList().map((c,i)=>'<button class="ccard'+(c.key===myChar?' mine':'')+'" data-i="'+i+'"><img src="art/char-'+c.key+'.jpg" alt="" draggable="false"><b>'+c.name+'</b></button>').join('');
-  cPos=Math.max(0,cList().findIndex(c=>c.key===myChar));layoutChars(false);
+function makeCarousel(o){
+  const C={pos:0,idx:0,dx:0,w:150,gap:24,list:[]};
+  const car=$(o.car),tr=$(o.track),fr=$(o.frame);
+  C.render=()=>{
+    C.list=o.items();const cur=o.current();
+    tr.innerHTML=C.list.map((c,i)=>'<button class="ccard'+(c.key===cur?' mine':'')+'" data-i="'+i+'" data-k="'+c.key+'"><img src="'+c.img+'" alt="" draggable="false"><b>'+c.name+'</b></button>').join('');
+    C.pos=Math.max(0,C.list.findIndex(c=>c.key===cur));$(o.prev).hidden=$(o.next).hidden=C.list.length<2;C.layout(false);
+  };
+  C.layout=anim=>{
+    const n=C.list.length;if(!n)return;
+    const H=car.clientHeight||300,ch=Math.round(H*o.hf);C.w=Math.round(Math.min(ch*o.aspect,(car.clientWidth||600)*0.62));const cardH=Math.round(C.w/o.aspect);
+    C.gap=Math.round(C.w*0.16);const step=C.w+C.gap;
+    C.idx=cMod(C.pos,n);tr.classList.toggle('anim',anim!==false);
+    for(const b of tr.children){
+      const i=+b.dataset.i;const f=n<2?0:cMod(i-C.pos+C.dx/step+n/2,n)-n/2; // every card sits around the middle, wrapping round
+      const jump=b._f!==undefined&&Math.abs(f-b._f)>n/2;b._f=f;b.classList.toggle('jump',jump);
+      const sc=Math.max(0.8,1.08-Math.abs(f)*0.28);
+      b.style.width=C.w+'px';b.style.height=cardH+'px';
+      b.style.transform='translate('+(f*step-C.w/2)+'px,-50%) scale('+sc+')';b.style.zIndex=10-Math.round(Math.abs(f));
+      b.classList.toggle('focus',i===C.idx&&!C.dx);
+    }
+    fr.style.width=Math.round(C.w*1.08+18)+'px';fr.style.height=Math.round(cardH*1.08+18)+'px';
+    const c=C.list[C.idx];if(c){$(o.name).textContent=c.name;$(o.desc).textContent=c.desc||'';}
+  };
+  C.move=d=>{if(C.list.length<2)return;C.pos+=d;C.dx=0;C.layout(true);SFX.ui&&SFX.ui();};
+  C.goTo=k=>{const i=C.list.findIndex(c=>c.key===k);if(i>=0){C.pos=i;C.layout(false);}};
+  C.pick=()=>{const c=C.list[C.idx];if(c){initAudio();o.onPick(c.key);}};
+  // drag/swipe in game coordinates, so it also works when the phone view is turned sideways
+  let x0=null,moved=0;
+  car.addEventListener('pointerdown',e=>{if(e.target.closest('.carr'))return;x0=gX(e);moved=0;C.dx=0;try{car.setPointerCapture(e.pointerId);}catch(_){}});
+  car.addEventListener('pointermove',e=>{if(x0===null)return;C.dx=C.list.length<2?0:gX(e)-x0;moved=Math.max(moved,Math.abs(gX(e)-x0));C.layout(false);});
+  const up=e=>{if(x0===null)return;const dx=C.dx;x0=null;
+    if(moved<8){C.dx=0;const b=e.target.closest&&e.target.closest('.ccard');if(!b||+b.dataset.i===C.idx){if(b)C.pick();else C.layout(true);return;}C.move(Math.round(b._f));return;}
+    const steps=Math.round(-dx/(C.w+C.gap));C.dx=0;C.pos+=steps||(Math.abs(dx)>C.w*0.25?-Math.sign(dx):0);C.layout(true);SFX.ui&&SFX.ui();};
+  car.addEventListener('pointerup',up);car.addEventListener('pointercancel',up);
+  car.addEventListener('wheel',e=>{const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(Math.abs(d)<8)return;e.preventDefault();if(!car._w){car._w=1;C.move(d>0?1:-1);setTimeout(()=>car._w=0,250);}},{passive:false});
+  $(o.prev).addEventListener('click',e=>{e.stopPropagation();C.move(-1);});$(o.next).addEventListener('click',e=>{e.stopPropagation();C.move(1);});
+  $(o.pickBtn).addEventListener('click',C.pick);
+  addEventListener('resize',()=>C.layout(false));
+  return C;
 }
-function layoutChars(anim){
-  const n=cList().length;if(!n)return;
-  const car=$('carousel'),H=car.clientHeight||300,ch=Math.round(H*0.78);cW=Math.round(ch*0.72);cGap=Math.round(cW*0.16);const step=cW+cGap;
-  cIdx=cMod(cPos,n);$('chars').classList.toggle('anim',anim!==false);
-  for(const b of $('chars').children){
-    const i=+b.dataset.i;let f=cMod(i-cPos+cDx/step+n/2,n)-n/2; // place every card around the middle, wrapping round
-    const jump=b._f!==undefined&&Math.abs(f-b._f)>n/2;b._f=f;b.classList.toggle('jump',jump);
-    const sc=Math.max(0.8,1.08-Math.abs(f)*0.28);
-    b.style.width=cW+'px';b.style.height=ch+'px';
-    b.style.transform='translate('+(f*step-cW/2)+'px,-50%) scale('+sc+')';b.style.zIndex=10-Math.round(Math.abs(f));
-    b.classList.toggle('focus',i===cIdx&&!cDx);
-  }
-  const fr=$('cframe');fr.style.width=Math.round(cW*1.08+18)+'px';fr.style.height=Math.round(ch*1.08+18)+'px';
-  const c=cList()[cIdx];if(c){$('cName').textContent=c.name;$('cDesc').textContent=CHAR_INFO[c.key]||'';}
-}
-function moveChar(d){if(!cList().length)return;cPos+=d;cDx=0;layoutChars(true);SFX.ui&&SFX.ui();}
-function pickChar(){const c=cList()[cIdx];if(!c)return;initAudio();myChar=c.key;try{localStorage.setItem('cbm_char',myChar);}catch(_){}renderChars();
-  if(flow==='online')openOnline();else showStep('mode');}
-renderChars();
+const charCar=makeCarousel({car:'carousel',track:'chars',frame:'cframe',prev:'cPrev',next:'cNext',pickBtn:'cPick',name:'cName',desc:'cDesc',hf:0.78,aspect:0.72,
+  items:()=>(window.CBMChars?CBMChars.LIST:[]).map(c=>({key:c.key,name:c.name,desc:CHAR_INFO[c.key],img:'art/char-'+c.key+'.jpg'})),
+  current:()=>myChar,
+  onPick:k=>{myChar=k;try{localStorage.setItem('cbm_char',myChar);}catch(_){}charCar.render();if(flow==='online')openOnline();else showStep('mode');}});
+const mapCar=makeCarousel({car:'mcar',track:'maps',frame:'mframe',prev:'mPrev',next:'mNext',pickBtn:'mPick',name:'mName',desc:'mDesc',hf:0.74,aspect:1.6,
+  items:()=>Object.keys(MAPS).filter(k=>mapFits(k)).map(k=>({key:k,name:MAPS[k].name,desc:MAP_DESC[k].replace(/^(Zombie|Normal|SuperHuman) Mode only[:.] ?/,''),img:'art/map-'+k+'.jpg'})),
+  current:()=>mapKey,
+  onPick:k=>{if(mode!=='zombie')setMap(k);const L=stepList();showStep(L[L.indexOf('map')+1]);}});
+addEventListener('keydown',e=>{const S=$('start');if(S.classList.contains('hidden'))return;const C=S.classList.contains('s-char')?charCar:S.classList.contains('s-map')?mapCar:null;if(!C)return;
+  if(e.key==='ArrowLeft')C.move(-1);else if(e.key==='ArrowRight')C.move(1);else if(e.key==='Enter')C.pick();});
+charCar.render();
 function showStep(st){
   const S=$('start');for(const x of S.querySelectorAll('.step'))x.classList.toggle('on',x.dataset.s===st);
   for(const k of ['play','char','mode','map','set','ai'])S.classList.toggle('s-'+k,k===st);
   S.classList.toggle('flow-online',flow==='online');S.scrollTop=0;$('setStatus').textContent='';syncPickers();
-  if(st==='char')requestAnimationFrame(()=>layoutChars(false));
+  if(st==='char')requestAnimationFrame(()=>charCar.layout(false));
+  if(st==='map'){mapCar.render();requestAnimationFrame(()=>mapCar.layout(false));}
   const list=stepList(),n=list.indexOf(st);for(const x of S.querySelectorAll('.step[data-s="'+st+'"] .stn'))x.textContent=(n+1)+'/'+list.length;
 }
 function setMode(m){
@@ -4134,23 +4154,8 @@ $('sgIn').addEventListener('input',()=>{scoreGoal=+$('sgIn').value;$('sgVal').te
 $('nextAi').addEventListener('click',()=>showStep('ai'));
 function setMap(k){if(mode==='zombie')return;mapKey=k;if(MAPS[k].normalOnly)mode='normal';if(MAPS[k].superOnly)mode='super';syncPickers();}
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;initAudio();setMode(b.dataset.m);if(!mapFits(mapKey))mapKey=Object.keys(MAPS).find(k=>mapFits(k));showStep('map');});
-$('maps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!mapFits(b.dataset.k))return;if(mode!=='zombie')setMap(b.dataset.k);{const L=stepList();showStep(L[L.indexOf('map')+1]);}});
 $('soloBtn').addEventListener('click',()=>{initAudio();flow='solo';showStep('char');});
-{ // drag/swipe in game coordinates, so it also works when the phone view is turned sideways
-  const car=$('carousel');let x0=null,moved=0;
-  car.addEventListener('pointerdown',e=>{if(e.target.closest('.carr'))return;x0=gX(e);moved=0;cDx=0;try{car.setPointerCapture(e.pointerId);}catch(_){}});
-  car.addEventListener('pointermove',e=>{if(x0===null)return;cDx=gX(e)-x0;moved=Math.max(moved,Math.abs(cDx));layoutChars(false);});
-  const up=e=>{if(x0===null)return;const dx=cDx;x0=null;
-    if(moved<8){cDx=0;const b=e.target.closest&&e.target.closest('.ccard');if(!b||+b.dataset.i===cIdx){if(b)pickChar();else layoutChars(true);return;}moveChar(Math.round(b._f));return;}
-    const steps=Math.round(-dx/(cW+cGap));cDx=0;cPos+=steps||(Math.abs(dx)>cW*0.25?-Math.sign(dx):0);layoutChars(true);SFX.ui&&SFX.ui();};
-  car.addEventListener('pointerup',up);car.addEventListener('pointercancel',up);
-  car.addEventListener('wheel',e=>{const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(Math.abs(d)<8)return;e.preventDefault();if(!car._w){car._w=1;moveChar(d>0?1:-1);setTimeout(()=>car._w=0,250);}},{passive:false});
-  $('cPrev').addEventListener('click',e=>{e.stopPropagation();moveChar(-1);});$('cNext').addEventListener('click',e=>{e.stopPropagation();moveChar(1);});
-  $('cPick').addEventListener('click',pickChar);
-  addEventListener('keydown',e=>{if(!$('start').classList.contains('s-char')||$('start').classList.contains('hidden'))return;
-    if(e.key==='ArrowLeft')moveChar(-1);else if(e.key==='ArrowRight')moveChar(1);else if(e.key==='Enter')pickChar();});
-  addEventListener('resize',()=>layoutChars(false));
-}
+
 $('start').addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(!b)return;const k=b.dataset.back;
   if(k==='mode'){if(flow==='online'){$('start').classList.add('hidden');$('online').classList.remove('hidden');showStep('play');}else showStep('char');}
   else if(k==='char')showStep('play');

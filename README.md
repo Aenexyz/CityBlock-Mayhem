@@ -15,7 +15,7 @@ To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy
 1. **Solo or Online:** two big buttons.
 1. **Choose your character** (a side-scrolling row that loops round, so after the last character comes the first again: swipe, drag, tap the arrows or use ←/→; the card inside the big gold rectangle in the middle is the one SELECT picks): Soldier, Knight, Martial Artist, Panda, Iron Wanderer (hooded, with iron boots) or The Suit (black suit, dark glasses, bulky chest). The game remembers your pick on this device, other players see it online, and AI bots wear the other characters. Online then opens the room screen, where you can join with a code or create a room.
 2. **Mode:** pick SuperHuman, Normal or Zombie from three illustrated cards.
-3. **Map:** pick from preview pictures of the maps that work in that mode (Zombie Mode has its own Zombie Facility).
+3. **Map:** a looping side-scroller like the character screen (swipe, arrows or ←/→, then SELECT), showing preview pictures of the maps that work in that mode (Zombie Mode has its own Zombie Facility).
 4. **Match rules:** win by time limit (3, 5 or 10 minutes) or by score goal (a slider from 10 to 100). Zombie Mode skips this step. When you're creating an online room this screen ends with **CREATE ROOM**, and you add AI bots in the room.
 5. **AI opponents** (solo): how many, then the difficulty, then **PLAY**. In Zombie Mode they're your AI teammates.
 
