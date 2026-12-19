@@ -19,6 +19,12 @@
 /* turned sideways: the phone's top edge is the game's left, its bottom (home bar) the game's right */
 html.rot{--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom);--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left)}
 html.rot body{position:fixed;left:0;top:0;transform-origin:0 0}
+#typeSheet{position:fixed;left:0;top:0;width:100vw;z-index:2147483000;display:none;padding:calc(14px + env(safe-area-inset-top)) 16px 16px;box-sizing:border-box;background:linear-gradient(#0d1b2a,#0d1b2aee);box-shadow:0 8px 30px #000a;font:600 14px system-ui,sans-serif;color:#cfe8ff}
+#typeSheet.on{display:block}
+#typeSheet label{display:block;margin-bottom:8px;letter-spacing:1px;text-transform:uppercase;font-size:12px;opacity:.85}
+#typeSheet .tsrow{display:flex;gap:10px}
+#typeSheet input{flex:1;min-width:0;font:700 18px system-ui,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid #4fc3f7;background:#06121f;color:#fff;outline:none}
+#typeSheet button{font:900 15px system-ui,sans-serif;padding:0 18px;border:0;border-radius:12px;background:#4fc3f7;color:#06121f}
 html,body{width:100%;height:100%;overflow:hidden;background:#0b1220;font-family:"Rubik",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;color:#fff}
 canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 .hud{position:fixed;pointer-events:none;z-index:5}
@@ -466,7 +472,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 78</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 79</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -515,13 +521,14 @@ const canvas=renderer.domElement;
 // goes full screen and locks the screen to landscape. Where it doesn't (iPhone Safari, inside another app),
 // holding the phone upright turns the whole game sideways so it still fills the screen in landscape.
 const isTouchDev=matchMedia('(pointer:coarse)').matches;
-let rot=false;
+let rot=false,typeSheetOpen=false;
 const scrW=()=>Math.round(Math.min(innerWidth,document.documentElement.clientWidth||1e9,window.visualViewport?visualViewport.width:1e9));
 const scrH=()=>Math.round(Math.min(innerHeight,document.documentElement.clientHeight||1e9,window.visualViewport?visualViewport.height:1e9));
 const VW=()=>rot?scrH():scrW(),VH=()=>rot?scrW():scrH();
 // screen point -> game point (the game is turned 90° clockwise when rot)
 const gX=e=>rot?e.clientY:e.clientX,gY=e=>rot?scrW()-e.clientX:e.clientY;
 function fitScreen(){
+  if(typeSheetOpen)return; // the on-screen keyboard shrinks the viewport: don't flip the layout while typing
   rot=isTouchDev&&scrH()>scrW()*1.05;
   const de=document.documentElement,b=document.body;de.classList.toggle('rot',rot);
   if(rot){b.style.width=scrH()+'px';b.style.height=scrW()+'px';b.style.transform='translateX('+scrW()+'px) rotate(90deg)';}
@@ -4738,6 +4745,27 @@ function loop(t){
 }
 addEventListener('resize',fitScreen);if(window.visualViewport)visualViewport.addEventListener('resize',fitScreen);addEventListener('orientationchange',()=>setTimeout(fitScreen,250));
 fitScreen();
+// Typing while the game is turned sideways (phone held upright): the keyboard comes up along the phone's real bottom,
+// which is the side of the turned game. So text boxes open an upright typing sheet at the top of the phone instead.
+const typeSheet=(()=>{const d=document.createElement('div');d.id='typeSheet';d.innerHTML='<label id="tsLab"></label><div class="tsrow"><input id="tsIn" autocomplete="off"><button id="tsOk" type="button">DONE</button></div>';document.documentElement.appendChild(d);return d;})();
+let tsTarget=null;
+function openTypeSheet(inp){
+  tsTarget=inp;typeSheetOpen=true;const ti=$('tsIn');
+  $('tsLab').textContent=inp.id==='codeIn'?'Room code':inp.id==='nameIn'?'Your name':(inp.getAttribute('aria-label')||inp.placeholder||'Type');
+  ti.value=inp.value;ti.maxLength=inp.maxLength>0?inp.maxLength:100;ti.placeholder=inp.placeholder||'';
+  ti.setAttribute('autocapitalize',inp.getAttribute('autocapitalize')||'words');ti.setAttribute('enterkeyhint',inp.id==='codeIn'?'go':'done');
+  typeSheet.classList.add('on');ti.focus();inp.blur();
+}
+function closeTypeSheet(submit){
+  if(!tsTarget)return;const inp=tsTarget,ti=$('tsIn');tsTarget=null;
+  inp.value=inp.id==='codeIn'?ti.value.toUpperCase():ti.value;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));
+  typeSheet.classList.remove('on');ti.blur();typeSheetOpen=false;setTimeout(fitScreen,350);
+  if(submit&&inp.id==='codeIn'&&inp.value.trim())joinRoom();
+}
+document.addEventListener('focusin',e=>{const t=e.target;if(rot&&!typeSheetOpen&&t.tagName==='INPUT'&&t.type!=='range'&&t.id!=='tsIn')openTypeSheet(t);});
+$('tsOk').addEventListener('pointerdown',e=>{e.preventDefault();closeTypeSheet(false);});
+$('tsIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();closeTypeSheet(true);}});
+$('tsIn').addEventListener('blur',()=>setTimeout(()=>{if(typeSheetOpen&&document.activeElement!==$('tsIn'))closeTypeSheet(false);},120));
 
 // ================= ONLINE (Firebase Realtime Database) =================
 // Each player runs their own fighter; the room's host also runs the AI bots, power-ups,
