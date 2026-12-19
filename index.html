@@ -472,7 +472,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 80</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 81</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2592,7 +2592,8 @@ function updateStorms(dt){
       const f=(1-L/R)*grow,nx=dx/(L||1),nz=dz/(L||1);
       // the wind lifts you off your feet (on the ground, walking would beat the pull), then drags you round and in
       if(e.onGround&&L<R*0.8){e.vel.y=Math.max(e.vel.y,5+9*f);e.onGround=false;}
-      e.vel.x+=(nx*(25+70*f)-nz*34*f)*dt;e.vel.z+=(nz*(25+70*f)+nx*34*f)*dt;
+      const fight=e.walk&&e.walk.lengthSq()>0.01?0.45:1; // running against it weakens the pull so you can get out
+      e.vel.x+=(nx*(18+48*f)-nz*26*f)*dt*fight;e.vel.z+=(nz*(18+48*f)+nx*26*f)*dt*fight;
       if(L<9){e.vel.y+=(G+16)*dt*grow;e.dashT=0;damage(e,16*dt*grow,st.owner,true);
         if(now>=e.shieldUntil&&e.burnUntil<now+2){e.burnUntil=now+3;e.burnSrc=st.owner;if(e===player)toast('🔥 CAUGHT IN THE FIRESTORM','#ffb070');}}
     }
@@ -4224,7 +4225,7 @@ function updateHUD(){
   if(!sk){const wk=(isGiant(player)?'giant':'')+(isDragon(player)?'dragon':'')+(player.special||player.weapon)+(player.special?player.specialN+(player.shadowMark?'r':''):player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
   if(wk!==lastWeapon&&!player.arrowT){lastWeapon=wk;const wn=isGiant(player)?'giant':isDragon(player)?'dragon':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
     $('fireIco').textContent={dragon:'🐉',sparkballs:'⚡',homing:'🚀',antigrav:'🌀',timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:mode==='super'&&!isGiant(player)?'🔥':'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',mg:'⫶',m4:'⌖',sniper:'⌖',bazooka:'🚀',poison:'☣',arrow:'🏹'}[wn];
-    {const ak=mode==='super'&&!isGiant(player)&&!isDragon(player)?SPECIAL_ART[wn]:null;if(ak)$('fireIco').innerHTML='<img src="icons/pu-'+ak+'.png" alt="">';}
+    {const ak=mode==='super'&&!isGiant(player)?(isDragon(player)?'dragon':SPECIAL_ART[wn]):null;if(ak)$('fireIco').innerHTML='<img src="icons/pu-'+ak+'.png" alt="">';}
     $('fireLab').textContent=wn==='dragon'?'BREATHE':wn==='shadow'?(player.shadowMark?'RETURN':'SHADOW'):wn==='sparkballs'?'SPARKS':wn==='arrow'?'ARROW':wn==='magma'&&player.special?'MAGMA':wn==='poison'&&player.special?'POISON':wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{homing:'MISSILES',antigrav:'GRAVITY',timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',m4:'M4A1',sniper:'SCOPE',poison:'POISON'}[wn];}
   }
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
@@ -4326,7 +4327,7 @@ function resetGame(seed,roster,myId){
   resetZone(seed);
   // SuperHuman: two of every power-up type (one on the ground, one in the air), one per square of a checkerboard.
   // Freeze is the exception: only one of it, so only one freeze is ever out at a time.
-  const want=(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU:0);
+  const want=(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU+(mode==='super'?6:0):0);
   while(pus.length<want)pus.push(makePU(pus.length%2===0));
   for(const pu of pus){pu.cell=null;pu.fixedType=null;pu.placed=false;pu.colOff=false;}
   if(mode==='super'){
@@ -5196,7 +5197,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
