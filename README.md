@@ -103,7 +103,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **🔥 SuperHuman fireballs:** in SuperHuman the pistol is replaced by a flame in your open hand. Each attack throws a small fireball (24 damage) with a whoosh and a 1-second cast: the right hand thrusts forward, then a new flame grows back in your palm.
 - **City surroundings:** outside the see-through cage the City map is ringed by blocky woods, then a ragged sandy beach with waves and foam rolling in, then open sea that fades away into the haze.
 - **More power-ups in the city:** every mode puts 5 extra power-ups around the City map. Every power-up sits on the ground or one jump above it.
-- **SuperHuman stealth icon:** the Stealth power-up uses the same illustrated icon as in Normal Mode.
+- **Zoom trail (SuperHuman):** zooming leaves a glowing streak behind you that fades away over 3s.
 - **Machine gun (Normal Mode):** a belt-fed light machine gun that turns up among the ground weapons. 100-round box, 10 damage a bullet, 4.5s reload. It's heavy: you move 20% slower while it's in your hands and 60% slower while you're firing it.
 - **Colosseum weapons (Normal Mode):** ground weapons appear around the inside edge of the ring, just in from the columns (the starting ones behind each player's spawn). There is always a machine gun among them, and if it gets taken a new one turns up. The Compass power-up doesn't appear on this map.
 - **Self damage (Normal and Zombie):** your own bazooka rockets and bombs hurt you if you're caught in the blast. A self-kill shows in the kill feed as "<name> killed himself" ("YOU killed yourself" for you).
@@ -193,6 +193,8 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | ⚡ No cooldown | Zoom with no wait for 10s (SuperHuman only) |
 | 🌟 Supernova | Explodes around you: damages and burns every enemy within 50m (SuperHuman only) |
 | ☣ Poison cloud | One cast: a green poison cloud covers a 60m × 60m square where you aim (up to 30m away) for 8s, hurting everyone inside except you (SuperHuman only) |
+| 🌑 Shadow Dash | Replaces Stealth (same icon). Fire to dash up to 30m straight ahead, leaving a dark smoky trail and your shadow standing where you started. Fire again within 10s to snap back to your shadow, trailing black smoke (SuperHuman only) |
+| 🐉 Fire Dragon | Turn into a fire dragon for 20s, flying level at the giant samurai's height (no climbing or diving) and 70% faster. Hold fire to breathe flames, red smoky burning pixels that burn anyone caught in them over time. Takes 20% less damage (SuperHuman only) |
 | ⚡ Electric balls | One cast: hurls 30 small sparking balls up to 30m ahead. They bounce around for 4s, then settle on the ground for 5s more. Each ball that touches an enemy pops for 5 damage and a 0.5s stun (can't move or attack) (SuperHuman only) |
 | 🏹 Whirlwind arrow | Fire to charge for 2s: a magic rune circle hangs in front of you, wind rings spin around you, and a CHANNELING gauge fills under the crosshair. Then a round, 10m-wide whirlwind arrow wrapped in spiralling blue wind flies straight across the whole map in the direction you are aiming. The first breakable block or building it hits is blown away completely (everything within about 18m of its path). After that the hole shrinks and gets more ragged the further it flies, down to roughly the arrow's own width. Anyone it touches takes 45 damage and is blown along with it (SuperHuman only) |
 | 💣 Bombs | Explosives that break buildings, 12s |

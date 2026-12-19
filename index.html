@@ -472,7 +472,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 79</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 80</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1250,6 +1250,8 @@ class PS{
 const debris=new PS(600,new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial(),32);
 const sparks=new PS(400,new THREE.BoxGeometry(0.35,0.35,0.35),new THREE.MeshBasicMaterial({blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),8);
 // death splash: a burst of blood-red pixel cubes that rain down and settle
+const smokePS=new PS(900,new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({transparent:true,opacity:.72,depthWrite:false}),-2.5); // dark smoke, drifts up
+const flamePS=new PS(1400,new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial(),-5);                                          // burning pixels, rise a little
 const blood=new PS(700,new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial(),26);
 const BLOOD_COLS=[0x8a0010,0xb3001b,0xd4142a,0x6a000c,0xff2a3a].map(c=>new THREE.Color(c));
 function bloodSplash(e){
@@ -1466,6 +1468,10 @@ const entById=id=>ents.find(e=>e.id===id);
 const GIANT_T=10,GIANT_W=3.5,PILLAR_T=1.3,PILLAR_FADE=2; // transform 1.3 s into the pillar; the pillar fades out at 2 s
 const giantH=()=>Math.min(36,mapCfg().ceil-4);
 const isGiant=e=>now<(e.giantUntil||0);
+// Fire dragon (SuperHuman): 20s, flies level at the giant samurai's height, faster, takes 20% less damage, breathes fire
+const DR_T=20,DR_SPEED=1.7,DR_RANGE=50,DR_DPS=20;
+const isDragon=e=>now<(e.dragonUntil||0);
+const dragonY=()=>Math.max(6,giantH()-2);
 const eye=e=>new THREE.Vector3(e.pos.x,e.pos.y+(isGiant(e)?giantH()-HY-1.5:0.9),e.pos.z);
 const fwd=(yaw,pitch)=>new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
 let now=0,running=false,over=false,shake=0;
@@ -1480,6 +1486,9 @@ function boxHits(x,y,z){
 const AX=['x','y','z'];
 function physics(e,dt){
   if(now<e.frozenUntil){e.vel.set(0,0,0);e.dashT=0;return;}
+  if(e.shadowMove){const m=e.shadowMove,k=Math.min(1,(now-m.t0)/m.dur),q=k*k*(3-2*k);e.pos.lerpVectors(m.from,m.to,q);e.vel.set(0,0,0);e.dashT=0;
+    if(k>=1){e.shadowMove=null;}return;}
+  const drag=isDragon(e);
   const dashing0=e.dashT>0;
   const slow=mgSlow(e)*(now<(e.zapUntil||0)?0:1)*(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1)*(now<(e.lavaSlowUntil||0)?0.8:1);
   if(e.dashT>0){
@@ -1495,16 +1504,17 @@ function physics(e,dt){
     if(e.dashT<=0){e.vel.multiplyScalar(0.35);e.wallRun=false;}
     if(e.isAI&&Math.random()<.7)sparks.spawn(e.pos.x,e.pos.y,e.pos.z,(Math.random()-.5)*6,(Math.random()-.5)*6,(Math.random()-.5)*6,.35,new THREE.Color(0xff3355),1.4);
   }else{
-    if(inAntigrav(e)){e.vel.y=Math.min(20,e.vel.y+(G+34)*dt);e.onGround=false;}
-    else e.vel.y=Math.max(-TERM,e.vel.y-G*dt*(e.vel.y<0?FALL_G:1));
+    if(drag){e.vel.y=(dragonY()-e.pos.y)*3;} // dragons hold their height: no climbing, no diving
+    else if(inAntigrav(e)){e.vel.y=Math.min(20,e.vel.y+(G+34)*dt);e.onGround=false;}
+    else{e.vel.y=Math.max(-TERM,e.vel.y-G*dt*(e.vel.y<0?FALL_G:1));if(now<(e.glideUntil||0))e.vel.y=Math.max(e.vel.y,-11);} // gentle glide down after the dragon form ends
     const wl=e.walk.length();
     if(wl>0.05){
-      const sp=WALK*slow*Math.min(e.walkCap||1,wl);
+      const sp=WALK*slow*Math.min(e.walkCap||1,wl)*(drag?DR_SPEED:1);
       const wx=e.walk.x/wl,wz=e.walk.z/wl;
-      if(e.onGround){const k=1-Math.exp(-12*dt);e.vel.x+=(wx*sp-e.vel.x)*k;e.vel.z+=(wz*sp-e.vel.z)*k;}
+      if(e.onGround||drag){const k=1-Math.exp(-12*dt);e.vel.x+=(wx*sp-e.vel.x)*k;e.vel.z+=(wz*sp-e.vel.z)*k;}
       else{const cur=e.vel.x*wx+e.vel.z*wz;if(cur<sp){const add=Math.min(sp-cur,40*dt);e.vel.x+=wx*add;e.vel.z+=wz*add;}}
       e.bob=(e.bob||0)+(e.onGround?dt*Math.hypot(e.vel.x,e.vel.z):0);
-    }else if(e.onGround){const f=Math.exp(-7*dt);e.vel.x*=f;e.vel.z*=f;}
+    }else if(e.onGround||drag){const f=Math.exp(-(drag?3:7)*dt);e.vel.x*=f;e.vel.z*=f;}
   }
   const d=e.vel.clone().multiplyScalar(dt);
   const n=Math.max(1,Math.ceil(d.length()/0.4));d.divideScalar(n);
@@ -1545,13 +1555,13 @@ function tryDash(e,dir){
   if(!dashReady(e)||over||sealed(e))return false;
   if(dir.lengthSq()<1e-6)return false;
   const slow=mgSlow(e)*(now<(e.zapUntil||0)?0:1)*(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1)*(now<(e.lavaSlowUntil||0)?0.8:1);
-  e.dashDir.copy(dir);if(isGiant(e)){e.dashDir.y=0;if(e.dashDir.lengthSq()<1e-4)return false;}e.dashDir.normalize();e.dashT=mapCfg().dash/(DASH_SPEED*slow);
+  e.dashDir.copy(dir);if(isGiant(e)||isDragon(e)){e.dashDir.y=0;if(e.dashDir.lengthSq()<1e-4)return false;}e.dashDir.normalize();e.dashT=mapCfg().dash/(DASH_SPEED*slow);
   e.cdReady=now+(now<e.noCdUntil?0.15:COOLDOWN);
   SFX.dash(vol(e));
   return true;
 }
 function vol(e){return e===player?1:Math.max(0,1-e.pos.distanceTo(player.pos)/260);}
-function inBox(p,e,r){if(isGiant(e)){const b=e.pos.y-HY;return Math.abs(p.x-e.pos.x)<GIANT_W+r&&Math.abs(p.z-e.pos.z)<GIANT_W+r&&p.y>b-r&&p.y<b+giantH()+r;}return Math.abs(p.x-e.pos.x)<HX+r&&Math.abs(p.y-e.pos.y)<HY+r&&Math.abs(p.z-e.pos.z)<HX+r;}
+function inBox(p,e,r){if(isDragon(e))return Math.abs(p.x-e.pos.x)<2.4+r&&Math.abs(p.z-e.pos.z)<2.4+r&&Math.abs(p.y-e.pos.y)<2+r;if(isGiant(e)){const b=e.pos.y-HY;return Math.abs(p.x-e.pos.x)<GIANT_W+r&&Math.abs(p.z-e.pos.z)<GIANT_W+r&&p.y>b-r&&p.y<b+giantH()+r;}return Math.abs(p.x-e.pos.x)<HX+r&&Math.abs(p.y-e.pos.y)<HY+r&&Math.abs(p.z-e.pos.z)<HX+r;}
 function clearLine(a,b){if(smokeBlocks(a,b))return false;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,n=Math.ceil(Math.hypot(dx,dy,dz)/2);for(let i=1;i<n;i++){const t=i/n;if(solidAt(a.x+dx*t,a.y+dy*t,a.z+dz*t))return false;}return true;}
 // a line of sight is blocked if it passes through any smoke cloud
 function smokeBlocks(a,b){
@@ -1590,6 +1600,7 @@ function damage(e,amt,src,quiet){
     }else{if(!quiet){burst(eye(e),0x4fd1ff,6);if(src===player)SFX.nope();}return;}
   }
   if(isGiant(e))amt*=0.2; // the samurai's armor takes 80% off every hit
+  if(isDragon(e))amt*=0.8; // dragon scales: 20% off
   if(e.mutant)amt*=0.4; // mutants are tough: about 250 HP
   // armor soaks 60% of each hit until it's used up (vest first, then helmet)
   if(e.vest+e.helm>0&&!hs){
@@ -1960,7 +1971,7 @@ const GUN_SVG={
   gatling:'<path d="M2 3h10v10H2z"/><path d="M12 4h22v2H12zm0 3h22v2H12zm0 3h22v2H12z"/>',
   bazooka:'<path d="M0 5h34v6H0z"/><path d="M12 11h4l-1 4h-4zM20 11h3v3h-3z"/>'
 };
-const HOW_ICON={sparks:'⚡',frag:'🧨',mine:'🪤',molotov:'🍾',magma:'🌋',bazooka:null,boom:'💥',slash:'⚔',mega:'🗡',bomb:'💣',drone:'🛸',homing:'🚀',arrow:'🏹',claw:'🩸',poison:'☣',laser:'🔴',eball:'🌕',blackhole:'🕳',meteor:'☄',firestorm:'🌪',lightning:'🌩',sticky:'🍯',giant:'⚔',fire:'🔥'};
+const HOW_ICON={dragon:'🐉',sparks:'⚡',frag:'🧨',mine:'🪤',molotov:'🍾',magma:'🌋',bazooka:null,boom:'💥',slash:'⚔',mega:'🗡',bomb:'💣',drone:'🛸',homing:'🚀',arrow:'🏹',claw:'🩸',poison:'☣',laser:'🔴',eball:'🌕',blackhole:'🕳',meteor:'☄',firestorm:'🌪',lightning:'🌩',sticky:'🍯',giant:'⚔',fire:'🔥'};
 function howIcon(how){
   if(!how)return '💀';const hs=how.startsWith('hs:'),k=hs?how.slice(3):how;
   const g=GUN_SVG[k]?'<svg class="kf-gun" viewBox="0 0 36 16" fill="currentColor">'+GUN_SVG[k]+'</svg>':(HOW_ICON[k]||'💥');
@@ -2110,6 +2121,18 @@ const vmW={mg:gunModel('mg'),ak47:gunModel('ak47'),m4:gunModel('m4'),gatling:gun
 vmW.magma=vmW.poison.clone();vmW.magma.children[0].material=new THREE.MeshLambertMaterial({color:0x2a1206,emissive:0x3a1004});
 for(const c of vmW.magma.children.slice(1))c.material=new THREE.MeshBasicMaterial({color:0xff6a14});
 for(const k in vmW)vm.add(vmW[k]);
+// first-person dragon snout (fire dragon form): upper jaw + lower jaw that drops open while breathing
+const vmDragon=new THREE.Group();camera.add(vmDragon);vmDragon.visible=false;
+{const red=new THREE.MeshBasicMaterial({color:0xa8160f}),dk=new THREE.MeshBasicMaterial({color:0x5e0a07}),tooth=new THREE.MeshBasicMaterial({color:0xf3ead2}),gold=new THREE.MeshBasicMaterial({color:0xffc23a});
+ const bx=(w,h,d,x,y,z,m,par)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);(par||vmDragon).add(o);return o;};
+ const top=new THREE.Group();top.position.set(0,-0.36,-0.5);vmDragon.add(top);
+ bx(.56,.16,.7,0,0,-.32,red,top);bx(.5,.06,.6,0,.1,-.3,dk,top);bx(.08,.06,.06,-.14,.05,-.66,dk,top);bx(.08,.06,.06,.14,.05,-.66,dk,top);
+ for(let i=0;i<6;i++){bx(.04,.07,.04,-.22+i*.088,-.1,-.62+Math.abs(i-2.5)*.03,tooth,top);}
+ bx(.1,.1,.24,-.3,.12,-.02,gold,top).rotation.x=.5;bx(.1,.1,.24,.3,.12,-.02,gold,top).rotation.x=.5;
+ const jaw=new THREE.Group();jaw.position.set(0,-0.46,-0.48);vmDragon.add(jaw);
+ bx(.5,.1,.62,0,0,-.3,red,jaw);for(let i=0;i<5;i++)bx(.04,.06,.04,-.18+i*.09,.07,-.58,tooth,jaw);
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xff5a10,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.2}));glow.scale.set(.9,.6,1);glow.position.set(0,-0.42,-0.95);vmDragon.add(glow);
+ vmDragon.userData={top,jaw,glow,op:0};vmDragon.scale.setScalar(0.55);vmDragon.position.set(0,-0.16,0);}
 const vmFire=new THREE.Group();vm.add(vmFire);vmFire.visible=false;
 {vmFire.position.set(-0.08,0.1,0);const skin=new THREE.MeshBasicMaterial({color:0xd99a72}),skin2=new THREE.MeshBasicMaterial({color:0xb87a56}),palm=new THREE.Mesh(new THREE.BoxGeometry(.22,.06,.26),skin);palm.position.set(0,-0.12,-0.1);vmFire.add(palm);
  for(let i=0;i<4;i++){const f=new THREE.Mesh(new THREE.BoxGeometry(.045,.05,.13),i%2?skin:skin2);f.position.set(-0.075+i*0.05,-0.08,-0.28);f.rotation.x=-0.5;vmFire.add(f);}
@@ -2185,6 +2208,7 @@ function fire(e,dir,origin){
   if(over||now<e.frozenUntil||now<e.fireReady||now<(e.zapUntil||0))return;
   if(!origin)origin=eye(e).addScaledVector(dir,1);
   if(e.mutant){e.fireReady=now+0.65;claw(e,dir);return;}
+  if(isDragon(e)){e.fireReady=now+0.06;e.breathT=now;e.breathDir=dir.clone();return;}
   if(isGiant(e)){e.fireReady=now+1.5;megaSlash(e,dir,false,null,55);return;}
   if(e.special&&sealed(e)&&e===player&&!(e.sealNagT>now)){e.sealNagT=now+1.5;toast('🔮 SEALED · no skills inside the domain','#d9b8ff');}
   if(e.special&&!sealed(e)){
@@ -2194,6 +2218,7 @@ function fire(e,dir,origin){
     if(sp==='timefreeze'){const ea=eye(e),t=rayMarch(ea,dir,TF_RANGE,e);timeFreeze(ea.addScaledVector(dir,Math.min(TF_RANGE,Math.max(6,t-1))),e);return;}
     if(sp==='domain'){domainExpand(e.pos.clone(),e);return;}
     if(sp==='homing'){launchHoming(e,dir);return;}
+    if(sp==='shadow'){shadowDash(e,dir);e.fireReady=now+0.35;return;}
     if(sp==='poison'){const ea=eye(e),t=rayMarch(ea,dir,30,e);poisonCloud(ea.addScaledVector(dir,Math.min(30,Math.max(10,t-1))),e,false,true);return;}
     if(sp==='arrow'){chargeArrow(e);return;}
     if(sp==='sparkballs'){hurlSparkBalls(e,dir,false,(Math.random()*1e9)|0);e.fireReady=now+0.6;return;}
@@ -2782,7 +2807,9 @@ const PU={
   eball:{name:'ENERGY BALL',color:0xffe45c,icon:'🌕'},
   laser:{name:'LASER BEAM',color:0xff2a4a,icon:'🔴'},
   magma:{name:'MAGMA',color:0xff5a14,icon:'🌋'},
-  giant:{name:'GIANT SAMURAI',color:0xd4202c,icon:'👺'}
+  giant:{name:'GIANT SAMURAI',color:0xd4202c,icon:'👺'},
+  shadow:{name:'SHADOW DASH',color:0x5a4a86,icon:'🌑'},
+  dragon:{name:'FIRE DRAGON',color:0xff3b1a,icon:'🐉'}
 };
 const PU_KEYS=Object.keys(PU);
 const GEAR=['vest','helmet','flash','smoke'];
@@ -2792,14 +2819,14 @@ const STACKS={zombie:['frag','flare','mine'],normal:['frag','flash','smoke','min
 const isStack=k=>(STACKS[mode]||[]).includes(k);
 const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.6,molotov:1.4,mine:1.2,heal:1.7,stealth:.7,nvg:1,shotgun:1,flare:1.3,sticky:1};
 // SuperHuman: no plain sword (Mega slash takes its place)
-const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash','molotov','mine','homing'].includes(k));
+const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash','molotov','mine','homing','stealth'].includes(k)); // SuperHuman: Shadow Dash replaces Stealth
 const DM_W={bomb:3,frag:2,molotov:1.5,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,drone:.3,stealth:.4};
-const PU_W={sparkballs:.8,arrow:.7,mine:1.3,frag:1.3,molotov:1.2,compass:1,nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
+const PU_W={shadow:1,dragon:.6,sparkballs:.8,arrow:.7,mine:1.3,frag:1.3,molotov:1.2,compass:1,nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
 function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')&&!(k==='compass'&&mode==='normal'&&mapKey==='col')),Wt=zm?ZM_W:dm?DM_W:PU_W,w=k=>Wt[k]??1;let t=0;for(const k of ks)t+=w(k);let r=Math.random()*t;for(const k of ks){r-=w(k);if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
 // SuperHuman power-ups use painted icons (icons/pu-<key>.png); everything else keeps its emoji
-const PU_ART=new Set(['sparkballs','arrow','blackhole','eball','laser','meteor','firestorm','mega','sticky','drone','freeze','slow','antigrav','lightning','nova','giant','bomb','poison','magma','nocd','shield','heal','stealth']);
+const PU_ART=new Set(['dragon','shadow','sparkballs','arrow','blackhole','eball','laser','meteor','firestorm','mega','sticky','drone','freeze','slow','antigrav','lightning','nova','giant','bomb','poison','magma','nocd','shield','heal','stealth']);
 // Normal and Zombie Mode have their own illustrated tiles (icons/n-*.png)
 const N_ART=new Set(['bomb','slash','drone','mega','shield','heal','stealth','compass','mine','frag','molotov','vest','helmet','flash','smoke']);
 const artFor=(k,m)=>m==='super'?((k==='compass'||k==='stealth')?'icons/n-'+k+'.png':PU_ART.has(k)?'icons/pu-'+k+'.png':null):N_ART.has(k)?'icons/n-'+k+'.png':null;
@@ -2807,7 +2834,7 @@ const artOf=k=>artFor(k,mode);
 const artTex={},texLoader=new THREE.TextureLoader();
 const puIconHtml=(k,cls)=>{const a=artOf(k);return a?`<img class="${cls||'pui'}" src="${a}" alt="">`:PU[k].icon;};
 // what's waiting on the fire button -> which power-up's art to show there
-const SPECIAL_ART={sparkballs:'sparkballs',arrow:'arrow',poison:'poison',magma:'magma',blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',homing:'drone',timefreeze:'freeze',domain:'slow',antigrav:'antigrav',bomb:'bomb',poison:'poison',magma:'magma'};
+const SPECIAL_ART={shadow:'shadow',sparkballs:'sparkballs',arrow:'arrow',poison:'poison',magma:'magma',blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',homing:'drone',timefreeze:'freeze',domain:'slow',antigrav:'antigrav',bomb:'bomb',poison:'poison',magma:'magma'};
 function getIcon(k){const a=artOf(k);if(a){if(!artTex[a]){artTex[a]=texLoader.load(a);}return artTex[a];}if(iconTex[k])return iconTex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(PU[k].icon,64,70);return iconTex[k]=new THREE.CanvasTexture(c);}
 const octGeo=new THREE.OctahedronGeometry(1.5,0),icoGeo=new THREE.IcosahedronGeometry(2.3,0),puGeo=new THREE.IcosahedronGeometry(2.6,0);
 const pus=[];
@@ -2924,11 +2951,13 @@ function applyPU(e,k,use){
   else if(k==='shotgun'){e.base='shotgun';e.weapon='shotgun';e.weaponUntil=0;e.ammo=null;e.fireReady=now+0.25;e.magW=null;e.reloadUntil=0;}
   else if(k==='torch'){e.torch=true;e.torchOn=true;}
   else if(k==='sparkballs'){e.special='sparkballs';e.specialN=1;}
+  else if(k==='shadow'){e.special='shadow';e.specialN=1;clearShadowMark(e);}
+  else if(k==='dragon'){e.dragonUntil=now+DR_T;e.giantUntil=0;e.giantPending=0;e.dashT=0;e.wallRun=false;e.glideUntil=0;tone(110,40,1.2,'sawtooth',.18*vol(e));noise(1,.3*vol(e),600,'lowpass',120);if(e===player)shake=.6;}
   else if(k==='compass'&&mode==='super'){const es=enemiesOf(e);const t=es[(Math.random()*es.length)|0];e.compassTgt=t?t.id:null;e.compassUntil=t?1e9:0;}
   else if(k==='compass'){e.compassUntil=now+15;e.compassTgt=null;}
   if(!me)return;
   const nm=near?near.name:'';
-  const msg={sparkballs:'⚡ ELECTRIC BALLS · fire to hurl 30 sparking balls',nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:mode==='super'?'☣ POISON CLOUD · fire to cover a 60m square where you aim':'☣ POISON CLOUD SHOOTER · 12s',arrow:'🏹 WHIRLWIND ARROW · fire to charge for 2s, then it flies across the map',magma:mode==='super'?'🌋 MAGMA · fire to turn a 50m square of ground into lava':'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
+  const msg={shadow:'🌑 SHADOW DASH · fire to dash 30m ahead, fire again to snap back',dragon:'🐉 FIRE DRAGON · 20s · hold fire to breathe flames',sparkballs:'⚡ ELECTRIC BALLS · fire to hurl 30 sparking balls',nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:mode==='super'?'☣ POISON CLOUD · fire to cover a 60m square where you aim':'☣ POISON CLOUD SHOOTER · 12s',arrow:'🏹 WHIRLWIND ARROW · fire to charge for 2s, then it flies across the map',magma:mode==='super'?'🌋 MAGMA · fire to turn a 50m square of ground into lava':'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
     blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode==='normal'?'🛸 DRONE '+(e.droneN||1)+'/'+DRONE_MAX+' ONLINE':mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 10 at an enemy you can see',shield:mode==='normal'?'🛡 SHIELD · 10s or 300 damage':'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ TACTICAL HELMET · +25 ARMOR',
     compass:mode==='super'?'🧭 COMPASS · tracking '+((entById(e.compassTgt)||{}).name||'no one')+' until they fall':'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 TEAR GAS',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
@@ -3057,6 +3086,76 @@ function updateMagmaFields(dt){
     if(age>MF_T){scene.remove(f.m);f.m.geometry.dispose();f.mat.dispose();mfields.splice(i,1);}
   }
 }
+// ---- Fire dragon: breath (red, smoky, burning pixels) and the flying model other players see
+const DR_COLS=[0xff2a0a,0xff4a10,0xff7a18,0xffb02a,0xffe066,0xc0140a].map(c=>new THREE.Color(c)),DR_SMOKE=[0x2a1410,0x3b2722,0x1c0f0c,0x4a2a1e].map(c=>new THREE.Color(c));
+function dragonBreath(e,dt){
+  const dir=(e.breathDir||fwd(e.yaw,e.pitch)).clone().normalize(),mouth=eye(e).addScaledVector(dir,e===player?2.6:3.6);mouth.y-=e===player?0.5:0.6;
+  const n=Math.max(1,Math.round(12*dt*60));
+  for(let k=0;k<n;k++){const sp=42+Math.random()*20,j=()=>(Math.random()-.5)*7;
+    flamePS.spawn(mouth.x+(Math.random()-.5)*.6,mouth.y+(Math.random()-.5)*.6,mouth.z+(Math.random()-.5)*.6,dir.x*sp+j(),dir.y*sp+j(),dir.z*sp+j(),.45+Math.random()*.5,DR_COLS[(Math.random()*DR_COLS.length)|0],(e===player?.22:.55)+Math.random()*(e===player?.45:1.1));}
+  if(Math.random()<.7){const t=6+Math.random()*24,c=mouth.clone().addScaledVector(dir,t);smokePS.spawn(c.x+(Math.random()-.5)*3,c.y+(Math.random()-.5)*2,c.z+(Math.random()-.5)*3,dir.x*8,2+Math.random()*3,dir.z*8,1+Math.random()*.8,DR_SMOKE[(Math.random()*4)|0],1+Math.random()*1.2);}
+  if((e._brS=(e._brS||0)-dt)<=0){e._brS=0.13;const v=Math.max(.15,vol(e));noise(.24,.2*v,650,'lowpass',180);if(Math.random()<.3)noise(.12,.08*v,2400,'bandpass',900);}
+  // burns everyone in the cone of flame (each fighter's own screen applies it to them)
+  for(const o of ents){if(o===e||!o.alive||!owned(o)||sameSide(o,e))continue;
+    const to=o.pos.clone().sub(mouth),d=to.length();if(d>DR_RANGE+(isGiant(o)?6:0))continue;const along=to.dot(dir);if(along<-1)continue;
+    const perp=to.clone().addScaledVector(dir,-along).length();if(perp>1.4+Math.max(0,along)*0.3+(isGiant(o)?GIANT_W:0))continue;
+    if(d>2&&rayMarch(mouth,to.clone().normalize(),d,e)<d-2.5)continue; // walls stop the flames
+    curHow='dragon';damage(o,DR_DPS*dt,e,true);curHow=null;o.burnUntil=Math.max(o.burnUntil||0,now+2.5);o.burnSrc=e;}
+}
+const DRAGON_MAT={scale:new THREE.MeshLambertMaterial({color:0xb3200f}),dark:new THREE.MeshLambertMaterial({color:0x6e0f08}),belly:new THREE.MeshLambertMaterial({color:0xe8a040}),
+  wing:new THREE.MeshLambertMaterial({color:0x8a140c,side:THREE.DoubleSide}),horn:new THREE.MeshLambertMaterial({color:0xf0e0b0}),eye:new THREE.MeshBasicMaterial({color:0xffe14a})};
+function makeDragon(){
+  const g=new THREE.Group(),M=DRAGON_MAT,bx=(w,h,d,x,y,z,m,par)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);(par||g).add(o);return o;};
+  bx(2.4,2,5.5,0,0,0,M.scale);bx(1.8,.4,4.6,0,-1.05,0,M.belly);for(let i=0;i<5;i++)bx(.3,.5,.5,0,1.15,-2+i*1,M.dark);
+  const neck=new THREE.Group();neck.position.set(0,.6,-2.6);g.add(neck);bx(1.2,1.2,2.6,0,.5,-1.1,M.scale,neck).rotation.x=.45;
+  const head=new THREE.Group();head.position.set(0,1.3,-2.6);neck.add(head);
+  bx(1.5,1,2,0,0,-.6,M.scale,head);bx(1.2,.5,1.4,0,-.1,-1.9,M.scale,head);const jaw=bx(1.1,.3,1.6,0,-.55,-1.6,M.dark,head);
+  bx(.2,.2,.2,-.5,.3,-1.1,M.eye,head);bx(.2,.2,.2,.5,.3,-1.1,M.eye,head);
+  const h1=bx(.22,.22,1.2,-.45,.65,.2,M.horn,head);h1.rotation.x=-.6;const h2=bx(.22,.22,1.2,.45,.65,.2,M.horn,head);h2.rotation.x=-.6;
+  const wings=[];for(const sd of [-1,1]){const w=new THREE.Group();w.position.set(sd*1.1,.8,-.6);g.add(w);
+    bx(4.2,.2,.5,sd*2.1,0,0,M.dark,w);bx(3.2,.2,.4,sd*4.6,.3,.6,M.dark,w);const mem=new THREE.Mesh(new THREE.PlaneGeometry(6.4,3.4),M.wing);mem.rotation.x=-Math.PI/2;mem.position.set(sd*3.3,.05,1.5);w.add(mem);wings.push([w,sd]);}
+  const tail=[];let par=g,z=2.75;for(let i=0;i<5;i++){const t=new THREE.Group();t.position.set(0,i?0:-.2,i?1.3:z);par.add(t);const s=1-i*.17;bx(1.6*s,1.3*s,1.5,0,0,.6,M.scale,t);bx(.25,.4*s,.4,0,.75*s,.6,M.dark,t);tail.push(t);par=t;}
+  bx(.9,.15,.9,0,0,1.5,M.dark,tail[4]);
+  for(const [x,z] of [[-.9,-1.5],[.9,-1.5],[-.9,1.6],[.9,1.6]])bx(.5,1.2,.6,x,-1.3,z,M.dark);
+  g.userData={wings,tail,jaw,neck};g.scale.setScalar(1.15);scene.add(g);return g;
+}
+function animateDragon(d,e){const u=d.userData,t=now+(e._ph||(e._ph=Math.random()*10)),br=now-(e.breathT||-9)<0.15;
+  for(const [w,sd] of u.wings)w.rotation.z=sd*(0.25+Math.sin(t*4.2)*0.55);
+  u.tail.forEach((s,i)=>{s.rotation.y=Math.sin(t*2.4-i*.7)*0.22;s.rotation.x=Math.sin(t*1.6-i*.5)*0.08;});
+  u.jaw.rotation.x=br?.5:.05;u.neck.rotation.x=-(e.pitch||0)*0.6;d.position.y+=Math.sin(t*2.1)*0.35;
+}
+// ---- Shadow dash (SuperHuman, replaces Stealth): dash 30m ahead leaving smoke and your shadow; use it again to snap back
+const SD_RANGE=30,SD_HOLD=10;
+const SD_SMOKE=[0x0b0710,0x160e1f,0x221531,0x2d1f40,0x050308].map(c=>new THREE.Color(c));
+const shadowMat=new THREE.MeshBasicMaterial({color:0x07040c,transparent:true,opacity:.62,depthWrite:false});
+function makeShadowFig(p,yaw){const g=new THREE.Group(),bx=(w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),shadowMat);o.position.set(x,y,z);g.add(o);};
+  bx(.95,1.15,.55,0,.15,0);bx(.6,.6,.6,0,1.05,0);bx(.32,1,.34,-.66,.2,0);bx(.32,1,.34,.66,.2,0);bx(.38,1.05,.4,-.24,-.95,0);bx(.38,1.05,.4,.24,-.95,0);
+  g.position.copy(p);g.rotation.y=yaw;scene.add(g);return g;}
+function clearShadowMark(e){if(e.shadowMark&&e.shadowMark.fig)scene.remove(e.shadowMark.fig);e.shadowMark=null;}
+function shadowPuff(x,y,z,big){smokePS.spawn(x+(Math.random()-.5)*1.2,y+(Math.random()-.5)*2,z+(Math.random()-.5)*1.2,(Math.random()-.5)*2,.5+Math.random()*1.5,(Math.random()-.5)*2,1.1+Math.random()*1.1,SD_SMOKE[(Math.random()*SD_SMOKE.length)|0],(big?1.1:.7)+Math.random()*.8);}
+function shadowFx(e,a,b,ret,remote){
+  if(!remote&&net)net.send('sdash',{a:v3a(a),b:v3a(b),r:ret?1:0});
+  const len=a.distanceTo(b);for(let t=0;t<=len;t+=0.5){const q=a.clone().lerp(b,len?t/len:0);shadowPuff(q.x,q.y,q.z,ret);shadowPuff(q.x,q.y,q.z,ret);}
+  if(ret){clearShadowMark(e);e.smokeFollowUntil=now+1.2;}
+  else if(remote){clearShadowMark(e);e.shadowMark={p:a.clone(),t0:now,armed:false,fig:makeShadowFig(a,e.yaw)};}
+  const v=Math.max(.15,vol(e));noise(.4,.32*v,420,'bandpass',140);tone(150,55,.35,'sine',.09*v);
+}
+function shadowDash(e,dir){
+  if(e.shadowMark&&e.shadowMark.armed){const a=e.pos.clone(),b=e.shadowMark.p.clone();e.shadowMove={from:a,to:b,t0:now,dur:0.32};shadowFx(e,a,b,true,false);if(e===player)toast('🌑 BACK TO YOUR SHADOW','#c9b8ff');return;}
+  const f=new THREE.Vector3(dir.x,0,dir.z);if(f.lengthSq()<1e-4)f.set(-Math.sin(e.yaw),0,-Math.cos(e.yaw));f.normalize();
+  let dist=0;for(let t=0.5;t<=SD_RANGE;t+=0.5){if(boxHits(e.pos.x+f.x*t,e.pos.y,e.pos.z+f.z*t))break;dist=t;}
+  const a=e.pos.clone(),b=a.clone().addScaledVector(f,dist);
+  clearShadowMark(e);e.shadowMark={p:a.clone(),t0:now,armed:true,fig:makeShadowFig(a,e.yaw)};
+  e.shadowMove={from:a,to:b,t0:now,dur:0.2};if(!e.isAI){e.special='shadow';e.specialN=1;}else e.shadowMark.armed=false; // kept for the snap back (bots just dash in)
+  shadowFx(e,a,b,false,false);if(e===player)toast('🌑 SHADOW DASH · fire again within '+SD_HOLD+'s to snap back','#c9b8ff');
+}
+// ---- Zoom trail (SuperHuman): a glowing streak that fades over 3s
+const ZT_N=220,ZT_LIFE=3,zTrail=[];let ztI=0;
+for(let i=0;i<ZT_N;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x7fd8ff,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0}));sp.visible=false;scene.add(sp);zTrail.push({sp,t0:-99});}
+function zoomTrailAt(e){const p=e.pos;if(e._zt&&e._zt.distanceTo(p)<0.9)return;
+  const a=e._zt&&e._zt.distanceTo(p)<12?e._zt.clone():p.clone();e._zt=p.clone();
+  const n=Math.max(1,Math.ceil(a.distanceTo(p)/0.9));for(let k=1;k<=n;k++){const z=zTrail[ztI];ztI=(ztI+1)%ZT_N;z.sp.position.copy(a).lerp(p,k/n);z.sp.position.y-=0.2;z.t0=now;z.sp.visible=true;}}
+function updateZoomTrails(dt){for(const z of zTrail){if(!z.sp.visible)continue;const k=(now-z.t0)/ZT_LIFE;if(k>=1||k<0){z.sp.visible=false;continue;}z.sp.material.opacity=.6*(1-k);const s=2.4*(1-k*.5);z.sp.scale.set(s,s,1);}}
 // ---- Electric balls (SuperHuman): 30 sparking balls bounce about for 4s, then sit on the ground for 5s; each pops on an enemy for 5 damage + 0.5s stun
 const SB_N=30,SB_RANGE=30,SB_BOUNCE=4,SB_REST=5,SB_DMG=5,SB_STUN=0.5,SB_R=0.35,SB_G=26;
 const sBalls=[],sbGeo=new THREE.SphereGeometry(SB_R,10,8),sbMat=new THREE.MeshBasicMaterial({color:0x8ff6ff}),
@@ -3297,7 +3396,7 @@ function useSelected(){
   if(player.inv[i]!==k)setSel(-1);
   invKey=null;lastWeapon=null;
 }
-const SPECIAL_OF={sparkballs:'sparkballs',blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',drone:'homing',freeze:'timefreeze',slow:'domain',antigrav:'antigrav'};
+const SPECIAL_OF={shadow:'shadow',sparkballs:'sparkballs',blackhole:'blackhole',eball:'eball',laser:'laser',meteor:'meteor',firestorm:'firestorm',mega:'mega',sticky:'sticky',drone:'homing',freeze:'timefreeze',slow:'domain',antigrav:'antigrav'};
 function usePU(i){
   if(!running||over||paused||!player.alive||player.mutant||i>=player.inv.length)return;
   if(sealed(player)){toast('🔮 SEALED · no skills inside the domain','#d9b8ff');return;}
@@ -3313,7 +3412,7 @@ function updatePUs(dt){
     pu.core.rotation.y+=dt*0.9;pu.core.rotation.x=Math.sin(pu.ph*0.7)*0.35;pu.shell.rotation.copy(pu.core.rotation);
     pu.g.position.x=pu.pos.x;pu.g.position.z=pu.pos.z;
     for(const e of ents){
-      if(!e.alive||!owned(e)||isGiant(e)||e.mutant||e.pos.distanceTo(pu.g.position)>=3.8)continue;
+      if(!e.alive||!owned(e)||isGiant(e)||isDragon(e)||e.mutant||e.pos.distanceTo(pu.g.position)>=3.8)continue;
       if(easyBot(e)&&!EASY_OK.has(pu.type))continue;
       if(e===player&&player.inv.length>=INV_MAX&&(mode==='super'||(mode==='zombie'&&pu.type!=='molotov'&&!(isStack(pu.type)&&player.inv.includes(pu.type)))||(mode==='normal'&&!(isStack(pu.type)&&player.inv.includes(pu.type))))){if(!(invFullT>now)){invFullT=now+3;toast('📦 SLOTS FULL · use a power-up to make room','#ffb84d');}continue;}
       if(authority())takePU(pu,e);
@@ -3758,6 +3857,7 @@ function aiUpdate(a,dt){
     a.seenT+=dt;
     if(a.seenT>diff.react){
       if(a.mutant){if(dist<5)fire(a,to.clone().normalize(),ea);else if(dist<CHARGE_RANGE-2&&dist>7&&Math.abs(to.y)<4)charge(a,to);}
+      else if(isDragon(a)){if(dist<DR_RANGE+6)fire(a,to.clone().normalize(),ea);}
       else if(isGiant(a)){if(dist<52)fire(a,to.clone().normalize(),ea);}
       else if(a.special){if(dist<({mega:50,sticky:45,firestorm:90,timefreeze:75,domain:60,antigrav:75,homing:150,sparkballs:26}[a.special]||110))fire(a,to.clone().normalize(),ea);}
       else if(w==='slash'){if(dist<14)fire(a,to.clone().normalize(),ea);}
@@ -3950,6 +4050,7 @@ function chips(e){
   if(e.weapon==='bomb')a.push('💣 '+s(e.weaponUntil));
   if(e.weapon==='magma')a.push('🌋 '+s(e.weaponUntil));
   if(isGiant(e))a.push('👺 '+s(e.giantUntil));
+  if(isDragon(e))a.push('🐉 '+s(e.dragonUntil));
   if(e.weapon==='slash')a.push('⚔ SWORD');
   if(e.laser&&now<e.laser.until)a.push('🔴 '+Math.ceil(e.laser.until-now)+'s');
   if(e.special)a.push(e.special==='homing'?'🚀 READY':e.special==='antigrav'?'🌀 READY':e.special==='timefreeze'?'⏸ READY':e.special==='domain'?'🔮 READY':e.special==='sticky'?'🍯×'+e.specialN:e.special==='meteor'?'☄ READY':e.special==='firestorm'?'🌪 READY':e.special==='mega'?'🗡×'+e.specialN:e.special==='eball'?'🌕×'+e.specialN:e.special==='laser'?'🔴 READY':'🕳 READY');
@@ -4120,11 +4221,11 @@ function updateHUD(){
   if(sk){const key2='skill'+sk+selSlot+(isStack(sk)?player[sk]:'');if(key2!==lastWeapon){lastWeapon=key2;fb.classList.remove('bomb','slash','special','sniper','giant','gold');fb.classList.add('skill');
     $('fireIco').innerHTML=artOf(sk)?'<img src="'+artOf(sk)+'" alt="">':PU[sk].icon;const nm=PU[sk].name.replace(/^(Homing |Reverse |Time |Domain )/,m=>m==='Domain '?'':m);$('fireLab').style.fontSize=nm.length>9?'9px':'';$('fireLab').textContent=nm+(isStack(sk)?' ×'+player[sk]:'');}}
   else if(fb.classList.contains('skill')){fb.classList.remove('skill');$('fireLab').style.fontSize='';}
-  if(!sk){const wk=(isGiant(player)?'giant':'')+(player.special||player.weapon)+(player.special?player.specialN:player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
-  if(wk!==lastWeapon&&!player.arrowT){lastWeapon=wk;const wn=isGiant(player)?'giant':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
-    $('fireIco').textContent={sparkballs:'⚡',homing:'🚀',antigrav:'🌀',timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:mode==='super'&&!isGiant(player)?'🔥':'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',mg:'⫶',m4:'⌖',sniper:'⌖',bazooka:'🚀',poison:'☣',arrow:'🏹'}[wn];
-    {const ak=mode==='super'&&!isGiant(player)?SPECIAL_ART[wn]:null;if(ak)$('fireIco').innerHTML='<img src="icons/pu-'+ak+'.png" alt="">';}
-    $('fireLab').textContent=wn==='sparkballs'?'SPARKS':wn==='arrow'?'ARROW':wn==='magma'&&player.special?'MAGMA':wn==='poison'&&player.special?'POISON':wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{homing:'MISSILES',antigrav:'GRAVITY',timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',m4:'M4A1',sniper:'SCOPE',poison:'POISON'}[wn];}
+  if(!sk){const wk=(isGiant(player)?'giant':'')+(isDragon(player)?'dragon':'')+(player.special||player.weapon)+(player.special?player.specialN+(player.shadowMark?'r':''):player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
+  if(wk!==lastWeapon&&!player.arrowT){lastWeapon=wk;const wn=isGiant(player)?'giant':isDragon(player)?'dragon':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
+    $('fireIco').textContent={dragon:'🐉',sparkballs:'⚡',homing:'🚀',antigrav:'🌀',timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:mode==='super'&&!isGiant(player)?'🔥':'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',mg:'⫶',m4:'⌖',sniper:'⌖',bazooka:'🚀',poison:'☣',arrow:'🏹'}[wn];
+    {const ak=mode==='super'&&!isGiant(player)&&!isDragon(player)?SPECIAL_ART[wn]:null;if(ak)$('fireIco').innerHTML='<img src="icons/pu-'+ak+'.png" alt="">';}
+    $('fireLab').textContent=wn==='dragon'?'BREATHE':wn==='shadow'?(player.shadowMark?'RETURN':'SHADOW'):wn==='sparkballs'?'SPARKS':wn==='arrow'?'ARROW':wn==='magma'&&player.special?'MAGMA':wn==='poison'&&player.special?'POISON':wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{homing:'MISSILES',antigrav:'GRAVITY',timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',m4:'M4A1',sniper:'SCOPE',poison:'POISON'}[wn];}
   }
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('scope').classList.toggle('holo',player.weapon==='m4');$('cross').style.opacity=scoping?0:1;
@@ -4319,6 +4420,8 @@ const PU_INFO={
   blackhole:()=>'Next attack opens a giant black hole at the crosshair that pulls everything in',
   nova:()=>'Explodes around you, hurting and burning every enemy within 50m',
   poison:m=>m==='super'?'One cast: a poison cloud covers a 60m × 60m area where you aim (up to 30m away) for 8s, hurting everyone inside but you':'Fires globs that leave a toxic cloud for 5s, 12s',
+  shadow:()=>'Dash up to 30m straight ahead, leaving a smoky shadow trail and your shadow standing where you started. Use it again within 10s to snap back to your shadow',
+  dragon:()=>'Turn into a fire dragon for 20s, flying at the giant samurai\'s height. You glide level (no climbing or diving) and fast. Hold fire to breathe flames that burn anyone caught in them over time. You take 20% less damage',
   sparkballs:()=>'Hurl 30 small electric balls up to 30m ahead. They bounce around for 4s, then settle on the ground for 5s more. Each one that touches an enemy pops for 5 damage and a 0.5s stun',
   arrow:()=>'Charge for 2s (a rune circle and a channeling gauge show the charge), then a 10m-wide whirlwind arrow flies straight across the map. The first building it hits is blown wide open, and it tears a smaller, ragged hole through anything after that. Anyone it touches takes 45 damage and is blown along with it',
   giant:()=>'A pillar of light comes down on you, then you become a samurai as tall as a building for 10s. Giant slashes (half Mega slash range, every 1.5s), 80% less damage taken, and zooms stay low but slam the ground where they end. No power-ups while giant',
@@ -4561,6 +4664,12 @@ function update(dt){
   for(const e of ents){
     if(owned(e)){if(e.alive)physics(e,dt);}
     else netFollow(e,dt);
+    if(owned(e)&&e.dragonUntil&&now>=e.dragonUntil){e.dragonUntil=0;e.glideUntil=now+6;if(e===player)toast('🐉 DRAGON FORM ENDS','#ffb08a');}
+    if(e.alive&&isDragon(e)&&now-(e.breathT||-9)<0.15)dragonBreath(e,dt);
+    if(e.shadowMark&&Math.random()<.35){const p=e.shadowMark.p;shadowPuff(p.x,p.y-.6,p.z,false);}
+    if(now<(e.smokeFollowUntil||0)&&e.alive)for(let k=0;k<3;k++)shadowPuff(e.pos.x,e.pos.y,e.pos.z,true);
+    if(mode==='super'&&e.alive&&e.dashT>0)zoomTrailAt(e);else if(e._zt&&e.dashT<=0)e._zt=null;
+    if(e.shadowMark&&(now-e.shadowMark.t0>SD_HOLD||!e.alive)){if(owned(e)&&e.special==='shadow'&&e.shadowMark.armed){e.special=null;e.specialN=0;}clearShadowMark(e);}
     // burning (Supernova): damage over time, applied by whoever controls the fighter
     if(e.alive&&now<(e.zapUntil||0)&&Math.random()<.7){tc.set(Math.random()<.5?0xffffff:0x5ff2ff);sparks.spawn(e.pos.x+(Math.random()-.5)*1.6,e.pos.y+(Math.random()-.5)*2.4,e.pos.z+(Math.random()-.5)*1.6,(Math.random()-.5)*6,(Math.random()-.5)*6,(Math.random()-.5)*6,.18,tc,.35);}
     if(e.alive&&now<e.burnUntil){
@@ -4666,8 +4775,9 @@ function render(dt){
   }
   if(Math.abs(camera.fov-fov)>0.01){camera.fov=fov;camera.updateProjectionMatrix();}
   // viewmodel
-  const fbHand=player.weapon==='gun'&&mode==='super'&&!isGiant(player);vmFire.visible=fbHand;vmGun.visible=player.weapon==='gun'&&!fbHand;vmBomb.visible=player.weapon==='bomb';vmSword.visible=player.weapon==='slash'||isGiant(player);if(isGiant(player)){vmGun.visible=vmBomb.visible=false;}vm.visible=running&&player.alive&&!scoping&&!player.mutant;
-  for(const k in vmW)vmW[k].visible=player.weapon===k&&!isGiant(player);
+  const fbHand=player.weapon==='gun'&&mode==='super'&&!isGiant(player)&&!isDragon(player);vmFire.visible=fbHand;vmGun.visible=player.weapon==='gun'&&!fbHand;vmBomb.visible=player.weapon==='bomb';vmSword.visible=player.weapon==='slash'||isGiant(player);if(isGiant(player)){vmGun.visible=vmBomb.visible=false;}vm.visible=running&&player.alive&&!scoping&&!player.mutant;
+  for(const k in vmW)vmW[k].visible=player.weapon===k&&!isGiant(player)&&!isDragon(player);
+  vmDragon.visible=isDragon(player);if(vmDragon.visible){vmFire.visible=vmGun.visible=vmBomb.visible=vmSword.visible=false;const br=now-(player.breathT||-9)<0.15,o=vmDragon.userData;o.op+=((br?1:0)-o.op)*Math.min(1,dt*12);o.jaw.rotation.x=0.05+o.op*0.45;o.top.rotation.x=-o.op*0.12;o.glow.material.opacity=0.2+o.op*0.8;}
   {const sp=vmW.gatling.getObjectByName('spin');gatSpin=Math.max(0,gatSpin-dt*3);if(player.weapon==='gatling'&&now-(player.lastShotT||-9)<0.12)gatSpin=Math.min(1,gatSpin+dt*8);sp.rotation.z+=gatSpin*dt*28;}
   vmSword.scale.setScalar(isGiant(player)?1.6:1);
   vmKick*=Math.exp(-14*dt);swing=Math.max(0,swing-dt*5);
@@ -4727,11 +4837,12 @@ function render(dt){
     const f=Math.max(0.001,e.hp/100);m.fg.scale.x=f;m.fg.position.x=-1.5*(1-f);
     const hid=hidden(e);
     m.g.visible=running&&e.alive&&(!hid||(e.pos.distanceTo(camera.position)<8&&Math.random()<.15));
+    {const dr=e.alive&&isDragon(e);if(dr){const d=e.dragM||(e.dragM=makeDragon());d.visible=running;d.position.copy(e.pos);d.position.y-=0.6;d.rotation.y=e.yaw;animateDragon(d,e);m.g.visible=false;}else if(e.dragM)e.dragM.visible=false;}
     m.hb.visible=false; // no names over players
   }
   // world
   flash.intensity*=Math.exp(-9*dt);
-  debris.update(dt);sparks.update(dt);blood.update(dt);updateFx(dt);
+  debris.update(dt);sparks.update(dt);blood.update(dt);smokePS.update(dt);flamePS.update(dt);updateZoomTrails(dt);updateFx(dt);
   if(voxDirty&&vox){vox.count=count;vox.instanceMatrix.needsUpdate=true;vox.instanceColor.needsUpdate=true;voxDirty=false;}
   if(running)updateHUD();
   renderer.render(scene,camera);
@@ -4926,10 +5037,10 @@ function leaveRoom(silent){
     if(n.isHost)n.R.remove();else{n.R.child('players/'+n.me).remove();n.R.child('st/'+n.me).remove();}}catch(e){}
 }
 // ---- syncing fighters ----
-const FL={stealth:1,shield:2,frozen:4,slow:8,drone:16,burn:32,dash:64,blind:128,torch:256,giant:512,mut:1024,d2:2048,d3:4096};
+const FL={stealth:1,shield:2,frozen:4,slow:8,drone:16,burn:32,dash:64,blind:128,torch:256,giant:512,mut:1024,d2:2048,d3:4096,dragon:8192,breath:16384};
 function packState(e){
   let f=0;if(hidden(e))f|=FL.stealth;if(now<e.shieldUntil)f|=FL.shield;if(now<e.frozenUntil)f|=FL.frozen;if(now<e.slowUntil)f|=FL.slow;
-  if(now<e.droneUntil){f|=FL.drone;if((e.droneN||0)>=2)f|=FL.d2;if((e.droneN||0)>=3)f|=FL.d3;}if(now<e.burnUntil)f|=FL.burn;if(e.dashT>0)f|=FL.dash;if(now<e.blindUntil)f|=FL.blind;if(e.torch&&e.torchOn)f|=FL.torch;if(isGiant(e))f|=FL.giant;if(e.mutant)f|=FL.mut;
+  if(now<e.droneUntil){f|=FL.drone;if((e.droneN||0)>=2)f|=FL.d2;if((e.droneN||0)>=3)f|=FL.d3;}if(now<e.burnUntil)f|=FL.burn;if(e.dashT>0)f|=FL.dash;if(now<e.blindUntil)f|=FL.blind;if(e.torch&&e.torchOn)f|=FL.torch;if(isGiant(e))f|=FL.giant;if(isDragon(e))f|=FL.dragon;if(now-(e.breathT||-9)<0.15){f|=FL.breath;}if(e.mutant)f|=FL.mut;
   return{p:v3a(e.pos),v:v3a(e.vel),y:+e.yaw.toFixed(3),pt:+e.pitch.toFixed(3),h:+e.hp.toFixed(1),d:e.deaths||0,a:[Math.round(e.vest),Math.round(e.helm)],w:e.weapon,b:e.base,f,al:e.alive?1:0,k:e.kills};
 }
 function applyNetState(id,v){
@@ -4939,7 +5050,7 @@ function applyNetState(id,v){
   e.yawT=v.y;e.pitch=v.pt;e.hp=v.h;e.vest=v.a[0];e.helm=v.a[1];e.weapon=v.w;e.base=v.b;e.kills=v.k||0;
   const f=v.f,u=t=>t?now+0.6:0;
   e.stealthUntil=u(f&FL.stealth);e.revealUntil=0;e.shieldUntil=u(f&FL.shield);e.frozenUntil=u(f&FL.frozen);e.slowUntil=u(f&FL.slow);
-  e.netDrone=!!(f&FL.drone);e.netDroneN=f&FL.d3?3:f&FL.d2?2:1;e.torch=e.torchOn=!!(f&FL.torch);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);e.giantUntil=f&FL.giant?now+0.6:0;
+  e.netDrone=!!(f&FL.drone);e.netDroneN=f&FL.d3?3:f&FL.d2?2:1;e.torch=e.torchOn=!!(f&FL.torch);e.burnUntil=u(f&FL.burn);e.dashT=f&FL.dash?0.1:0;e.blindUntil=u(f&FL.blind);e.giantUntil=f&FL.giant?now+0.6:0;e.dragonUntil=f&FL.dragon?now+0.6:0;if(f&FL.breath){e.breathT=now;e.breathDir=fwd(v.y,v.pt);}
   if(f&FL.mut&&!e.mutant)mutate(e,null,true);
   if(!v.al&&e.alive){e.alive=false;e.awaitDead=true;checkEnd();}
   else if(v.al&&!e.alive&&respawning()){e.awaitDead=false;e.alive=true;e.seen=false;e.pos.copy(e.net.p);}
@@ -5003,6 +5114,7 @@ function onNetEvent(d){
     case 'cloud':if(src)poisonCloud(new THREE.Vector3(...d.p),src,true,!!d.b);break;
     case 'mfield':if(src)magmaField(new THREE.Vector3(...d.p),src,true);break;
     case 'sballs':if(src)hurlSparkBalls(src,new THREE.Vector3(...d.d),true,d.s,new THREE.Vector3(...d.p));break;
+    case 'sdash':if(src)shadowFx(src,new THREE.Vector3(...d.a),new THREE.Vector3(...d.b),!!d.r,true);break;
     case 'wcharge':if(src)arrowChargeFx(src);break;
     case 'warrow':if(src)spawnArrow(new THREE.Vector3(...d.p),new THREE.Vector3(...d.d),src,true);break;
     case 'nade':ghostNade(d);break;
@@ -5084,7 +5196,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
