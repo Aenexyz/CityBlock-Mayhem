@@ -451,8 +451,12 @@
     p.head.rotation.y=Math.sin(t*0.7)*0.15*(1-w);
     if(p.cape)p.cape.rotation.x=0.08+(0.15+Math.sin(t*5)*0.05)*w+Math.sin(t*1.5)*0.02;
   }
+  // broader shoulders: the chest and everything on it is widened and the arms sit further out (the waist stays put)
+  function broaden(g,k){k=k||1.22;const p=g.userData.parts;if(!p||g.userData.broad)return g;g.userData.broad=1;
+    for(const c of p.torso.children){if(c===p.head||c===p.armL||c===p.armR||!c.isMesh)continue;if(c.position.y>0.28){c.scale.x*=k;c.position.x*=k;}}
+    for(const A of [p.armL,p.armR])A.position.x*=k;return g;}
   const LIST=[
     {key:'soldier',name:'Soldier',make:makeSoldier},{key:'knight',name:'Knight',make:makeKnight},
     {key:'fighter',name:'Martial Artist',make:makeFighter},{key:'panda',name:'Panda',make:makePanda},{key:'hooded',name:'Iron Wanderer',make:makeHooded},{key:'agent',name:'The Suit',make:makeAgent}];
-  window.CBMChars={setEmissive:hex=>{for(const k in matCache){const m=matCache[k];if(m.emissive)m.emissive.setHex(hex);}},makeSoldier,makeKnight,makeFighter,makePanda,makeHooded,makeAgent,animateCharacter,LIST,make:k=>(LIST.find(c=>c.key===k)||LIST[0]).make()};
+  window.CBMChars={setEmissive:hex=>{for(const k in matCache){const m=matCache[k];if(m.emissive)m.emissive.setHex(hex);}},makeSoldier,makeKnight,makeFighter,makePanda,makeHooded,makeAgent,animateCharacter,LIST,make:k=>broaden((LIST.find(c=>c.key===k)||LIST[0]).make())};
 })();
