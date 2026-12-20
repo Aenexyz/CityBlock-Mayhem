@@ -508,7 +508,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 96</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 97</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1012,7 +1012,9 @@ function dm2BaseSpot(side,y){
     p.set(side?2*C-x:x,y,side?2*C-z:z);if(freeSpot(p))return p;}
   return p;
 }
-const DM2_GUNS=['ak47','m4','mg','bazooka'],DM2_PU=['shotgun','flash','smoke','frag','vest','helmet','compass'];
+const DM2_GUNS=['ak47','m4','mg','bazooka','shotgun'],DM2_PU=['vest','helmet','compass'],DM2_NADES=['frag','flash','smoke','molotov'];
+// four different grenades lined up along the inside of each base's front wall (fixed spots), plus two random power-ups per base
+const dm2NadeSpot=(i,side)=>{const x=[160,172,228,240][i],z=DM2.wall0-2.2;return new THREE.Vector3(side?400-x:x,1.4,side?400-z:z);};
 function genDM2(seed){
   const R=mulberry(seed),C=200,mir=b=>[2*C-b[1],2*C-b[0],b[2],b[3],2*C-b[5],2*C-b[4]];
   xCrates.length=0;
@@ -3034,12 +3036,12 @@ function placePU(pu){
   const p=new THREE.Vector3();
   for(let t=0;t<60;t++){
     if(mode==='super'&&pu.cell){if(t===0&&pu.placed)moveToRandomCell(pu);cellSpot(pu,p);}
-    else if(mapKey==='dm2'){p.copy(dm2BaseSpot(pus.indexOf(pu)%2,1.4));} // five in each base, none on the field
+    else if(mapKey==='dm2'){const i=pus.indexOf(pu);if(i<8){p.copy(dm2NadeSpot(i%4,i<4?0:1));break;}p.copy(dm2BaseSpot(i%2,1.4));} // grenades on their spots, two random power-ups per base, none on the field
     else if(mapKey!=='city'){p.copy(floorSpot(2.6));}
     else if(pu.road||mode!=='super'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
     else{const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20),y=2.6+(Math.random()<.5?jumpReach():0);if(Math.random()<.5)p.set(m,y,a);else p.set(a,y,m);} // on the street or one jump above it
     if(freeSpot(p))break;}
-  setPUType(pu,(mode==='super'&&pu.fixedType)||pickType());pu.pos.copy(p);pu.active=true;pu.placed=true;
+  setPUType(pu,(mode==='super'&&pu.fixedType)||(mapKey==='dm2'&&pus.indexOf(pu)<8?DM2_NADES[pus.indexOf(pu)%4]:null)||pickType());pu.pos.copy(p);pu.active=true;pu.placed=true;
   pu.g.visible=true;pu.g.position.copy(p);pu.g.scale.setScalar(mapKey==='dm2'?0.5:1);
 }
 function setPUType(pu,k){
@@ -4519,7 +4521,7 @@ function resetGame(seed,roster,myId){
   resetZone(seed);
   // SuperHuman: two of every power-up type (one on the ground, one in the air), one per square of a checkerboard.
   // Freeze is the exception: only one of it, so only one freeze is ever out at a time.
-  const want=mapKey==='dm2'?10:(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU+(mode==='super'?6:0):0);
+  const want=mapKey==='dm2'?12:(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU+(mode==='super'?6:0):0);
   while(pus.length<want)pus.push(makePU(pus.length%2===0));
   for(const pu of pus){pu.cell=null;pu.fixedType=null;pu.placed=false;pu.colOff=false;}
   if(mode==='super'){
