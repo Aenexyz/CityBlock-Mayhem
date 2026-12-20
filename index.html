@@ -474,7 +474,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 85</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 86</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -4954,28 +4954,29 @@ async function withDb(){
   return null;
 }
 // Room cleanup: the host stamps meta.hb every 20s; any room whose stamp is over 3 minutes old (or that has no players) is deleted
-const roomDead=m=>!m||Date.now()-(m.hb||m.t||0)>ROOM_DEAD;
+let srvOff=0;const srvNow=()=>Date.now()+srvOff,SRV_TS={'.sv':'timestamp'};
+const roomDead=m=>!m||srvNow()-(m.hb||m.t||0)>ROOM_DEAD;
+async function syncClock(db){try{srvOff=(await db.ref('.info/serverTimeOffset').once('value')).val()||0;}catch(e){}}
 async function sweepRooms(db){
-  try{
-    const snap=await db.ref('rooms').orderByChild('meta/hb').endAt(Date.now()-ROOM_DEAD).limitToFirst(40).once('value');
+  try{await syncClock(db);
+    const snap=await db.ref('rooms').orderByChild('meta/hb').endAt(srvNow()-ROOM_DEAD).limitToFirst(40).once('value');
     const kill=[];snap.forEach(c=>{const v=c.val()||{};if(roomDead(v.meta)||!v.players)kill.push(c.key);});
     await Promise.all(kill.map(k=>db.ref('rooms/'+k).remove().catch(()=>{})));
   }catch(e){} // database rules don't allow listing rooms yet: nothing to do
 }
 let hbTimer=null;
-function startHeartbeat(){clearInterval(hbTimer);hbTimer=setInterval(()=>{if(net&&net.isHost)net.R.child('meta/hb').set(Date.now()).catch(()=>{});else clearInterval(hbTimer);},ROOM_HB);}
+function startHeartbeat(){clearInterval(hbTimer);hbTimer=setInterval(()=>{if(net&&net.isHost)net.R.child('meta/hb').set(SRV_TS).catch(()=>{});else clearInterval(hbTimer);},ROOM_HB);}
 async function createRoom(){
   initAudio();const db=await withDb();if(!db)return;sweepRooms(db);
   let code='';for(let i=0;i<5;i++){code=rid(4);const s=await db.ref('rooms/'+code+'/meta').once('value');if(!s.exists())break;}
   const me=rid(6);
-  await db.ref('rooms/'+code).set({meta:{host:me,mode,map:mapKey,rule,tl:timeLimit,sg:scoreGoal,diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now(),hb:Date.now()},players:{[me]:{name:myName(),c:myChar,j:Date.now()}}});
-  db.ref('rooms/'+code).onDisconnect().remove();
+  await db.ref('rooms/'+code).set({meta:{host:me,mode,map:mapKey,rule,tl:timeLimit,sg:scoreGoal,diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now(),hb:SRV_TS},players:{[me]:{name:myName(),c:myChar,j:Date.now()}}});
   enterRoom(db,code,me,true);startHeartbeat();
 }
 async function joinRoom(){
   initAudio();const code=($('codeIn').value||'').trim().toUpperCase();
   if(code.length!==4){olStatus('Enter the 4-letter room code.');return;}
-  const db=await withDb();if(!db)return;sweepRooms(db);
+  const db=await withDb();if(!db)return;await syncClock(db);sweepRooms(db);
   const meta=(await db.ref('rooms/'+code+'/meta').once('value')).val();
   if(!meta){olStatus('No room with code '+code+'.');return;}
   if(roomDead(meta)||!(await db.ref('rooms/'+code+'/players').once('value')).exists()){db.ref('rooms/'+code).remove().catch(()=>{});olStatus('No room with code '+code+'.');return;}
@@ -4984,8 +4985,6 @@ async function joinRoom(){
   if(meta.state!=='lobby'){olStatus('That match has already started. Try again when it ends.');return;}
   const me=rid(6);
   await db.ref('rooms/'+code+'/players/'+me).set({name:myName(),c:myChar,j:Date.now()});
-  db.ref('rooms/'+code+'/players/'+me).onDisconnect().remove();
-  db.ref('rooms/'+code+'/st/'+me).onDisconnect().remove();
   enterRoom(db,code,me,false);
 }
 function enterRoom(db,code,me,isHost){
@@ -4993,6 +4992,12 @@ function enterRoom(db,code,me,isHost){
   net={db,code,me,isHost,R,meta:null,players:{},seen:new Set(),evKeys:[],stT:0,worldT:0,voxT:0,pruneT:0,ready:false,
     send(type,d){if(!this.ready)return;d.y=type;d.f=this.me;this.R.child('ev').push(d);}};
   voxOut=isHost?{r:[],a:[]}:null;
+  // Phones drop their connection for a moment all the time (switching apps, screen lock, weak signal). Firebase then
+  // runs our onDisconnect and frees our seat, so every time the connection comes back we put the seat back.
+  net.seat={name:myName(),c:myChar,j:Date.now()};
+  const arm=()=>{if(!net||net.R!==R)return;R.child('players/'+me).onDisconnect().remove();R.child('st/'+me).onDisconnect().remove();
+    R.child('meta').once('value',m=>{if(net&&net.R===R&&m.exists())R.child('players/'+me).set(net.seat).catch(()=>{});});};
+  net.connRef=db.ref('.info/connected');net.onConn=s=>{if(s.val()===true)arm();};net.connRef.on('value',net.onConn);
   // ignore events that were already in the room before we arrived
   R.child('ev').once('value',s=>{s.forEach(c=>{net&&net.seen.add(c.key);});if(!net)return;net.ready=true;
     R.child('ev').on('child_added',c=>{if(!net||net.seen.has(c.key))return;net.seen.add(c.key);if(net.isHost)net.evKeys.push([c.key,performance.now()]);onNetEvent(c.val());});});
@@ -5003,9 +5008,14 @@ function enterRoom(db,code,me,isHost){
     if(m.state==='lobby'&&prev&&prev.state==='play'&&running&&!over)roomGone('The host ended the match.');
     renderLobby();});
   R.child('players').on('value',s=>{if(!net)return;const before=net.players;net.players=s.val()||{};
-    if(!net.players[net.me]&&!net.isHost){roomGone('You left the room.');return;}
-    // a player who drops mid-match is out
-    for(const id in before)if(!net.players[id]){const e=entById(id);if(e&&e.alive&&running){e.alive=false;toast('👋 '+e.name+' left','#ffffff');checkEnd();}}
+    // our own seat vanished: almost always a connection blip; the reconnect handler puts it back
+    if(!net.players[net.me]){R.child('players/'+net.me).set(net.seat).catch(()=>{});}
+    // someone else's seat vanished: give them 20s to reconnect before counting them as gone
+    net.gone=net.gone||{};
+    for(const id in before)if(!net.players[id]&&id!==net.me&&!net.gone[id])net.gone[id]=setTimeout(()=>{if(!net)return;delete net.gone[id];if(net.players[id])return;
+      if(net.meta&&id===net.meta.host&&!net.isHost){roomGone('The host left the room.');return;}
+      const e=entById(id);if(e&&e.alive&&running){e.alive=false;toast('👋 '+e.name+' left','#ffffff');checkEnd();}},20000);
+    for(const id in net.gone)if(net.players[id]){clearTimeout(net.gone[id]);delete net.gone[id];}
     renderLobby();});
   const st=R.child('st');
   const onSt=c=>{if(!net||c.key===net.me)return;const v=c.val();if(!v)return;
@@ -5070,6 +5080,7 @@ function roomGone(msg){
 }
 function leaveRoom(silent){
   if(!net)return;const n=net;net=null;voxOut=null;
+  try{if(n.connRef)n.connRef.off('value',n.onConn);for(const id in n.gone||{})clearTimeout(n.gone[id]);n.R.child('players/'+n.me).onDisconnect().cancel();n.R.child('st/'+n.me).onDisconnect().cancel();}catch(e){}
   try{n.R.child('ev').off();n.R.child('meta').off();n.R.child('players').off();n.R.child('st').off();n.R.child('world').off();n.R.child('zs').off();
     if(n.isHost)n.R.remove();else{n.R.child('players/'+n.me).remove();n.R.child('st/'+n.me).remove();}}catch(e){}
 }
