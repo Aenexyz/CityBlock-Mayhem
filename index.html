@@ -481,7 +481,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
     <div class="lobR">
       <p class="lcap">MATCH SETTINGS <span id="lobHint"></span></p>
       <div id="hostCtl">
-      <div class="lrow" data-row="Map"><button class="lhead" type="button"><span>Map</span><b id="lvMap"></b><i>▾</i></button><div class="diff lopts" id="lobMap"><button data-k="city">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Warehouse</button><button data-k="col">Colosseum</button></div></div>
+      <div class="lrow" data-row="Map"><button class="lhead" type="button"><span>Map</span><b id="lvMap"></b><i>▾</i></button><div class="diff lopts" id="lobMap"><button data-k="city">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Warehouse</button><button data-k="dm2">Death Match</button><button data-k="col">Colosseum</button></div></div>
       <div class="lrow" data-row="Mode"><button class="lhead" type="button"><span>Mode</span><b id="lvMode"></b><i>▾</i></button><div class="diff lopts" id="lobMode"><button data-m="super">SuperHuman</button><button data-m="normal">Normal</button><button data-m="zombie">Zombie</button></div></div>
       <div class="lrow" data-row="Rule"><button class="lhead" type="button"><span>Win by</span><b id="lvRule"></b><i>▾</i></button><div class="diff lopts" id="lobRule"><button data-r="time">Time limit</button><button data-r="score">Score goal</button><button data-t="180">3 min</button><button data-t="300">5 min</button><button data-t="600">10 min</button><span class="sgwrap" id="lobSg"><input type="range" id="lobSgIn" min="10" max="100" step="5" value="20" aria-label="Score goal"><b id="lobSgVal">20</b></span></div></div>
       <div class="lrow" data-row="Bots"><button class="lhead" type="button"><span>AI bots</span><b id="lvBots"></b><i>▾</i></button><div class="diff lopts" id="lobBots"><button data-n="0">0</button><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div></div>
@@ -508,7 +508,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 94</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 95</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -705,8 +705,13 @@ const rubbleCache=new Map();
 function rubbleId(hex){let id=rubbleCache.get(hex);if(id==null){id=bcol.length;bcol.push(new THREE.Color(hex).multiplyScalar(0.78));rubbleIds.add(id);rubbleCache.set(hex,id);}return id;}
 const I=(x,y,z)=>x+NX*(z+NZ*y);
 function isSolid(x,y,z){if(y<0)return 1;if(x<0||z<0||x>=NX||z>=NZ||y>=NY)return 0;return solid[x+NX*(z+NZ*y)];}
+// extra collision boxes in metres [x0,x1,y0,y1,z0,z1] (Death Match), with a per-column mask to skip quickly
+const xBoxes=[],xMask=new Uint8Array(NX*NZ),xNav=new Uint8Array(NX*NZ),ladders=[];
+function addXBox(b,nav){xBoxes.push(b);for(let x=Math.floor(b[0]/S);x<=Math.floor((b[1]-1e-3)/S);x++)for(let z=Math.floor(b[4]/S);z<=Math.floor((b[5]-1e-3)/S);z++){if(x<0||z<0||x>=NX||z>=NZ)continue;xMask[x+NX*z]=1;if(nav&&b[2]<1&&b[3]>2)xNav[x+NX*z]=1;}}
+function xHit(x0,x1,y0,y1,z0,z1){for(const b of xBoxes)if(x1>b[0]&&x0<b[1]&&y1>b[2]&&y0<b[3]&&z1>b[4]&&z0<b[5])return true;return false;}
 function solidAt(px,py,pz){
   if(py<0)return 1;
+  if(xBoxes.length&&xMask[Math.floor(px/S)+NX*Math.floor(pz/S)]&&xHit(px,px,py,py,pz,pz))return 1;
   if(tunLin.length&&py<S&&tunMask[Math.floor(px/S)+NX*Math.floor(pz/S)]){for(const b of tunLin)if(px>b[0]&&px<b[1]&&py>b[2]&&py<b[3]&&pz>b[4]&&pz<b[5])return 1;}
   return isSolid(Math.floor(px/S),Math.floor(py/S),Math.floor(pz/S));
 }
@@ -746,7 +751,8 @@ const MAPS={
   tunnels:{name:'Tunnels',ceil:30,dash:15,jump:12},   // half the zoom distance and jump height; walls reach the 30m ceiling
   dm:{name:'Warehouse',ceil:25,dash:30,jump:15,dark:true,normalOnly:true},
   zm:{name:'Zombie Facility',ceil:30,dash:0,jump:15,dark:true,zombieOnly:true},
-  col:{name:'Colosseum',ceil:W,dash:30,jump:17}   // open hexagon ringed by Greek columns (Normal Mode adds crates)
+  col:{name:'Colosseum',ceil:W,dash:30,jump:17},   // open hexagon ringed by Greek columns (Normal Mode adds crates)
+  dm2:{name:'Death Match',ceil:W,dash:30,jump:17,normalOnly:true} // two walled bases facing each other across a field of crates
 };
 // Colosseum: a regular hexagon 200m across (corner to corner) in the middle of the world.
 // The columns stand on its edges; an invisible fence just inside them keeps everyone in the ring.
@@ -983,6 +989,60 @@ function genCol(seed){
   const sandIn=new THREE.Mesh(new THREE.ShapeGeometry(hs),new THREE.MeshLambertMaterial({map:colSandTex(true)}));sandIn.rotation.x=-Math.PI/2;sandIn.position.set(COL_C,0.04,COL_C);mapDecor.add(sandIn);
   const ring=new THREE.Mesh(new THREE.RingGeometry(18,19.2,6,1,Math.PI/6*0),new THREE.MeshBasicMaterial({color:0x9c7a4a,transparent:true,opacity:.5}));ring.rotation.x=-Math.PI/2;ring.position.set(COL_C,0.06,COL_C);mapDecor.add(ring);
 }
+// Death Match: a 220m square. Two bases face each other across a field of breakable crates (point-symmetric).
+// Each base: a long front wall with windows and an exit on its right, stairs in the middle up to a walkway with a
+// low concrete fence, and a watch tower by the exit with a door and a ladder inside up to a fenced lookout.
+const DM2={x0:90,x1:310,z0:90,z1:310,wall0:144,wall1:150,wallH:8};
+function genDM2(seed){
+  const R=mulberry(seed),C=200,mir=b=>[2*C-b[1],2*C-b[0],b[2],b[3],2*C-b[5],2*C-b[4]];
+  const conc=new THREE.MeshLambertMaterial({color:0x9b9fa6}),concD=new THREE.MeshLambertMaterial({color:0x7d8189}),concL=new THREE.MeshLambertMaterial({color:0xb9bcc2}),
+    towerM=new THREE.MeshLambertMaterial({color:0x6e5a44}),roofM=new THREE.MeshLambertMaterial({color:0x4a3a2c}),metal=new THREE.MeshLambertMaterial({color:0x3a3f46});
+  const box=(b,mat,nav=true)=>{addXBox(b,nav);const m=new THREE.Mesh(new THREE.BoxGeometry(b[1]-b[0],b[3]-b[2],b[5]-b[4]),mat);m.position.set((b[0]+b[1])/2,(b[2]+b[3])/2,(b[4]+b[5])/2);mapDecor.add(m);return m;};
+  const both=(b,mat,nav)=>{box(b,mat,nav);box(mir(b),mat,nav);};
+  const {x0,x1,z0,z1,wall0,wall1,wallH}=DM2;
+  // the square's outer wall
+  box([x0-5,x1+5,0,16,z0-5,z0],concD);box([x0-5,x1+5,0,16,z1,z1+5],concD);box([x0-5,x0,0,16,z0,z1],concD);box([x1,x1+5,0,16,z0,z1],concD);
+  // front wall: solid below the windows, piers between them, solid above; an exit on the defenders' right (low x for the south base)
+  const EX0=96,EX1=110,WIN0=1.6,WIN1=3.6,EXH=4.2;
+  both([x0,EX0,0,wallH,wall0,wall1],conc);both([EX0,EX1,EXH,wallH,wall0,wall1],conc); // lintel over the exit
+  both([EX1,x1,0,WIN0,wall0,wall1],conc);both([EX1,x1,WIN1,wallH,wall0,wall1],conc,false);
+  for(let x=EX1;x<x1;){const pier=Math.min(x1,x+10);both([x,pier,WIN0,WIN1,wall0,wall1],conc,false);x=pier+4;} // 4m windows every 14m
+  both([x0,x1,wallH,wallH+0.3,wall0,wall1],concL,false);
+  // walkway fence: field side all along; back side except where the stairs arrive
+  both([x0,x1,wallH+0.3,wallH+1.7,wall1-0.5,wall1],concD,false);
+  both([x0,C-5,wallH+0.3,wallH+1.7,wall0,wall0+0.5],concD,false);both([C+5,x1,wallH+0.3,wallH+1.7,wall0,wall0+0.5],concD,false);
+  // stairs in the middle of the base, 1m steps up to the walkway
+  for(let i=0;i<wallH;i++)both([C-4,C+4,0,i+1,wall0-1.8*(wallH-i),wall0-1.8*(wallH-i-1)],i%2?conc:concL);
+  // watch tower by the exit: walls with a door facing the exit, a ladder inside, a fenced lookout and a roof on posts
+  const T={x0:112,x1:122,z0:124,z1:134,top:21},th=0.6,DZ0=127.5,DZ1=130.5,DH=3.5;
+  both([T.x0,T.x1,0,T.top,T.z0,T.z0+th],towerM);both([T.x0,T.x1,0,T.top,T.z1-th,T.z1],towerM);both([T.x1-th,T.x1,0,T.top,T.z0,T.z1],towerM);
+  both([T.x0,T.x0+th,0,T.top,T.z0,DZ0],towerM);both([T.x0,T.x0+th,0,T.top,DZ1,T.z1],towerM);both([T.x0,T.x0+th,DH,T.top,DZ0,DZ1],towerM,false);
+  const LX0=T.x1-th-2.6,LX1=T.x1-th;
+  both([T.x0,T.x1,T.top,T.top+1,T.z0,DZ0],concD,false);both([T.x0,T.x1,T.top,T.top+1,DZ1,T.z1],concD,false);both([T.x0,LX0,T.top,T.top+1,DZ0,DZ1],concD,false); // floor with a hatch over the ladder
+  const F=T.top+1;both([T.x0,T.x1,F,F+1.6,T.z0,T.z0+0.4],concD,false);both([T.x0,T.x1,F,F+1.6,T.z1-0.4,T.z1],concD,false);both([T.x0,T.x0+0.4,F,F+1.6,T.z0,T.z1],concD,false);both([T.x1-0.4,T.x1,F,F+1.6,T.z0,T.z1],concD,false);
+  for(const [px,pz] of [[T.x0,T.z0],[T.x1-0.5,T.z0],[T.x0,T.z1-0.5],[T.x1-0.5,T.z1-0.5]])both([px,px+0.5,F+1.3,F+4.5,pz,pz+0.5],towerM,false);
+  both([T.x0-1,T.x1+1,F+4.5,F+5.2,T.z0-1,T.z1+1],roofM,false);
+  for(const L of [[LX0,LX1,DZ0,DZ1,F],mir([LX0,LX1,0,F,DZ0,DZ1])])ladders.push(L.length===5?{x0:L[0],x1:L[1],z0:L[2],z1:L[3],top:L[4]}:{x0:L[0],x1:L[1],z0:L[4],z1:L[5],top:F});
+  // ladder looks: two rails and rungs on the inside of the tower's back wall
+  for(const L of ladders){const wx=L.x1>C?L.x1-0.25:L.x0+0.25,xr=L.x1>C?-1:1;
+    for(const zz of [L.z0+0.4,L.z1-0.4]){const r=new THREE.Mesh(new THREE.BoxGeometry(0.15,L.top+1.2,0.15),metal);r.position.set(wx+xr*0.35,(L.top+1.2)/2,zz);mapDecor.add(r);}
+    const n=Math.floor(L.top/0.45),im=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.1,L.z1-L.z0-0.8),metal,n),mt=new THREE.Matrix4();
+    for(let i=0;i<n;i++){mt.makeTranslation(wx+xr*0.35,0.4+i*0.45,(L.z0+L.z1)/2);im.setMatrixAt(i,mt);}mapDecor.add(im);}
+  // floors: concrete in the bases, grass on the field
+  const pl=(xa,xb,za,zb,col,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(xb-xa,zb-za),new THREE.MeshLambertMaterial({color:col,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.rotation.x=-Math.PI/2;m.position.set((xa+xb)/2,y,(za+zb)/2);mapDecor.add(m);};
+  pl(x0,x1,wall1,2*C-wall1,0x5f8a3c,0.06);pl(x0,x1,z0,wall0,0x8c8f93,0.06);pl(x0,x1,2*C-wall0,z1,0x8c8f93,0.06);
+  pl(x0,x1,C-0.4,C+0.4,0xe8e8e0,0.1);
+  // breakable crates scattered over the field
+  const fz0=Math.ceil((wall1+8)/S),fz1=Math.floor((2*C-wall1-8)/S),fx0=Math.ceil((x0+6)/S),fx1=Math.floor((x1-6)/S);
+  for(let n=0,t=0;n<46&&t<500;t++){
+    const x=fx0+((R()*(fx1-fx0))|0),z=fz0+((R()*(fz1-fz0))|0),w=R()<.35?2:1,d=R()<.35?2:1,h=R()<.4?2:1;
+    let ok=true;for(let a=0;a<w&&ok;a++)for(let b=0;b<d;b++)if(solid[I(x+a,0,z+b)]||x+a>fx1||z+b>fz1){ok=false;break;}
+    if(!ok)continue;const id=newBid(CRATE_COLS[(R()*4)|0],false,[x,x+w-1,z,z+d-1]);
+    for(let a=0;a<w;a++)for(let b=0;b<d;b++)for(let y=0;y<h;y++)put(x+a,y,z+b,id);n++;
+  }
+  // spawns: four in each base
+  const A=[[150,112],[200,104],[250,112],[285,128]];mapSpawns=[];A.forEach(([x,z],i)=>{mapSpawns.push([x,z]);mapSpawns.push([2*C-x,2*C-z]);});
+}
 function colSandTex(inner){
   const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
   g.fillStyle=inner?'#d6bb84':'#c2a774';g.fillRect(0,0,256,256);
@@ -994,7 +1054,7 @@ function computeReach(){
   if(mapKey==='city'){reach=null;return;}
   if(mapKey==='col'){reach=new Uint8Array(NX*NZ);for(let z=0;z<NZ;z++)for(let x=0;x<NX;x++)if(colD((x+.5)*S,(z+.5)*S)<COL_IN-8&&!solid[I(x,0,z)])reach[x+NX*z]=1;return;}
   reach=new Uint8Array(NX*NZ);const sp=mapSpawns[0],s0=Math.floor(sp[0]/S)+NX*Math.floor(sp[1]/S),q=[s0];reach[s0]=1;
-  for(let h=0;h<q.length;h++){const c=q[h],x=c%NX,z=(c/NX)|0;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Z=z+b;if(X<0||Z<0||X>=NX||Z>=NZ)continue;const n=X+NX*Z;if(reach[n]||solid[I(X,0,Z)])continue;reach[n]=1;q.push(n);}}
+  for(let h=0;h<q.length;h++){const c=q[h],x=c%NX,z=(c/NX)|0;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Z=z+b;if(X<0||Z<0||X>=NX||Z>=NZ)continue;const n=X+NX*Z;if(reach[n]||solid[I(X,0,Z)]||xNav[n])continue;reach[n]=1;q.push(n);}}
 }
 function floorSpot(y){
   const p=new THREE.Vector3();
@@ -1008,11 +1068,11 @@ function floorSpot(y){
 }
 function genMap(seed){
   for(const o of [...mapDecor.children]){mapDecor.remove(o);o.geometry&&o.geometry.dispose();}
-  mapSpawns=null;CEIL=mapCfg().ceil;tunLin.length=0;tunMask.fill(0);
+  mapSpawns=null;CEIL=mapCfg().ceil;tunLin.length=0;tunMask.fill(0);xBoxes.length=0;xMask.fill(0);xNav.fill(0);ladders.length=0;
   if(mapKey==='city'){genCity(seed);hardIds.clear();}
   else{
     solid.fill(0);bid.fill(0);bcol=[new THREE.Color(0xffffff)];layerCnt=[null];bbox=[null];rubbleIds.clear();rubbleCache.clear();hardIds.clear();pendingCells=[];pendingBids.clear();
-    mapKey==='tunnels'?genTunnels(seed):mapKey==='zm'?genZM(seed):mapKey==='col'?genCol(seed):genDM(seed);
+    mapKey==='tunnels'?genTunnels(seed):mapKey==='zm'?genZM(seed):mapKey==='col'?genCol(seed):mapKey==='dm2'?genDM2(seed):genDM(seed);
   }
   computeReach();applyEnv();
 }
@@ -1023,7 +1083,7 @@ function applyEnv(){
   scene.background.set(dark?NIGHT:HORIZON);scene.fog.color.set(dark?NIGHT:HORIZON);scene.fog.near=dark?25:160;scene.fog.far=dark?170:700;
   hemi.intensity=dark?0.05:0.85;sun.intensity=dark?0:0.8;sky.visible=!dark;
   cityScenery.visible=mapKey==='city'&&!dark;outerGround.visible=!cityScenery.visible;shoreMat.uniforms.fogC.value.set(dark?NIGHT:HORIZON);
-  groundMesh.material.map=mapKey==='city'?cityGroundTex:mapKey==='col'?colGroundTex:dark?dmFloorTex:tunnelFloorTex;groundMesh.material.needsUpdate=true;
+  groundMesh.material.map=mapKey==='dm2'?tunnelFloorTex:mapKey==='city'?cityGroundTex:mapKey==='col'?colGroundTex:dark?dmFloorTex:tunnelFloorTex;groundMesh.material.needsUpdate=true;
 }
 function winTex(){
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
@@ -1520,6 +1580,7 @@ let now=0,running=false,over=false,shake=0;
 function boxHits(x,y,z){
   if(y-HY<0||x<HX||z<HX||x>W-HX||z>W-HX||y>CEIL-HY)return true;
   if(tunLin.length&&y-HY<S)for(const b of tunLin)if(x+HX>b[0]&&x-HX<b[1]&&y+HY>b[2]&&y-HY<b[3]&&z+HX>b[4]&&z-HX<b[5])return true;
+  if(xBoxes.length&&xHit(x-HX,x+HX,y-HY,y+HY,z-HX,z+HX))return true;
   const x0=Math.floor((x-HX)/S),x1=Math.floor((x+HX)/S),y0=Math.floor((y-HY)/S),y1=Math.floor((y+HY)/S),z0=Math.floor((z-HX)/S),z1=Math.floor((z+HX)/S);
   for(let yy=y0;yy<=y1;yy++)for(let zz=z0;zz<=z1;zz++)for(let xx=x0;xx<=x1;xx++)if(isSolid(xx,yy,zz))return true;
   return false;
@@ -1545,7 +1606,9 @@ function physics(e,dt){
     if(e.dashT<=0){e.vel.multiplyScalar(0.35);e.wallRun=false;}
     if(e.isAI&&Math.random()<.7)sparks.spawn(e.pos.x,e.pos.y,e.pos.z,(Math.random()-.5)*6,(Math.random()-.5)*6,(Math.random()-.5)*6,.35,new THREE.Color(0xff3355),1.4);
   }else{
-    if(drag){e.vel.y=(dragonY()-e.pos.y)*3;} // dragons hold their height: no climbing, no diving
+    const lad=ladders.length?onLadder(e):null;e.onLad=!!lad;
+    if(lad){const w=e.walk&&e.walk.lengthSq()>0.01;e.vel.y=w?((e.pitch||0)<-0.35?-6:7):0;if(e.pos.y-HY>lad.top+0.2&&e.vel.y>0)e.vel.y=0;e.onGround=true;} // on a ladder: push to climb, look down to climb down
+    else if(drag){e.vel.y=(dragonY()-e.pos.y)*3;} // dragons hold their height: no climbing, no diving
     else if(inAntigrav(e)){e.vel.y=Math.min(20,e.vel.y+(G+34)*dt);e.onGround=false;}
     else{e.vel.y=Math.max(-TERM,e.vel.y-G*dt*(e.vel.y<0?FALL_G:1));if(now<(e.glideUntil||0))e.vel.y=Math.max(e.vel.y,-11);} // gentle glide down after the dragon form ends
     const wl=e.walk.length();
@@ -1559,12 +1622,13 @@ function physics(e,dt){
   }
   const d=e.vel.clone().multiplyScalar(dt);
   const n=Math.max(1,Math.ceil(d.length()/0.4));d.divideScalar(n);
-  const wasDash=e.dashT>0;let impact=0;e.onGround=false;
+  const wasDash=e.dashT>0;let impact=0;const wasGround=e.onGround;e.onGround=false;
   for(let i=0;i<n;i++){
     for(const a of AX){
       if(d[a]===0)continue;
       e.pos[a]+=d[a];
       if(boxHits(e.pos.x,e.pos.y,e.pos.z)){
+        if(a!=='y'&&xBoxes.length&&!e.onLad&&(wasGround||e.vel.y<=0.5)&&e.dashT<=0&&!boxHits(e.pos.x,e.pos.y+1.15,e.pos.z)){e.pos.y+=1.15;continue;} // step up stairs and kerbs up to ~1m
         const atEdge=a!=='y'&&(e.pos[a]<HX||e.pos[a]>W-HX); // hit the arena's outer wall, not a building
         e.pos[a]-=d[a];
         if(a==='y'&&d.y<0){e.onGround=true;impact=Math.max(impact,-e.vel.y);}
@@ -1586,6 +1650,7 @@ function physics(e,dt){
     if(impact>50)damage(e,(impact-50)*0.6,null);
   }
 }
+function onLadder(e){for(const L of ladders)if(e.pos.x+HX>L.x0&&e.pos.x-HX<L.x1&&e.pos.z+HX>L.z0&&e.pos.z-HX<L.z1&&e.pos.y-HY<L.top+0.3)return L;return null;}
 function giantStomp(e){
   const p=new THREE.Vector3(e.pos.x,e.pos.y-HY+1,e.pos.z);
   explode(p,e,{R:7,DR:18,DMG:30,KB:45,sc:13,noSelf:1});
@@ -3733,7 +3798,7 @@ function zTo(st){return mapKey==='col'?Math.min(st.to*0.45,90):st.to;}
 
 // ================= AI NAVIGATION (Normal Mode) =================
 const navSeen=new Int32Array(NX*NZ),navPrev=new Int32Array(NX*NZ);let navId=0;
-const walkable=(x,z)=>x>=0&&z>=0&&x<NX&&z<NZ&&!solid[x+NX*z];
+const walkable=(x,z)=>x>=0&&z>=0&&x<NX&&z<NZ&&!solid[x+NX*z]&&!xNav[x+NX*z];
 function navPath(sx,sz,tx,tz){
   navId++;const q=[sx+NX*sz];navSeen[q[0]]=navId;navPrev[q[0]]=-1;
   let best=q[0],bd=1e9,head=0;
@@ -4611,7 +4676,7 @@ $('gmLeave').addEventListener('click',()=>{
 $('resumeBtn').addEventListener('click',()=>setPaused(false));
 // solo: pause when the app goes to the background
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&inMatch()&&!net)setPaused(true);});
-const MAP_DESC={zm:'Zombie Mode only: a dark facility with rooms, hallways and low tunnels under a 30m ceiling, lit by lamps placed with gaps so some areas stay pitch black.',city:'A city of tall blocks under open sky.',tunnels:'Walled pathways from the Tunnels floor plan, with crates for cover. Half the zoom and jump height; walls go up to the ceiling.',
+const MAP_DESC={dm2:'Normal Mode only: two bases face each other across a field of breakable crates. Each has a long wall with windows, stairs up to a walkway on top, an exit on its right, and a watch tower with a ladder.',zm:'Zombie Mode only: a dark facility with rooms, hallways and low tunnels under a 30m ceiling, lit by lamps placed with gaps so some areas stay pitch black.',city:'A city of tall blocks under open sky.',tunnels:'Walled pathways from the Tunnels floor plan, with crates for cover. Half the zoom and jump height; walls go up to the ceiling.',
   col:'A hexagonal arena of sand, 200m across, ringed by Greek columns and stone stands. Wide open in SuperHuman; Normal Mode scatters breakable crates for cover.',
   dm:'Normal Mode only. A dark, roofed warehouse lit by scattered lamps, with extra guns, bombs and grenades, and night vision goggles.'};
 function syncPickers(){
