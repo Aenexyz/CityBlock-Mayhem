@@ -47,6 +47,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 #opps .sh{font-size:10px;letter-spacing:.08em;color:#a9c3ea;padding-bottom:3px;border-bottom:1px solid #ffffff22;margin-bottom:3px}
 #opps .sh span:first-child,#opps .sr .nm{text-align:left}
 #opps .sr{padding:2px 0}#opps .sr.me{color:#7dffb0}#opps .sr.down{opacity:.5}
+#opps .sr.more{opacity:.6;font-size:.85em;grid-template-columns:1fr}
 #opps .sr .nm{display:flex;align-items:center;gap:5px;overflow:hidden;white-space:nowrap}
 #opps .sr .nm i{font-style:normal;color:#a9c3ea;width:12px;flex:none}
 #opps .sr .dot{width:8px;height:8px;border-radius:50%;flex:none}
@@ -436,7 +437,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
 </div>
 <div id="online" class="overlay hidden">
   <h1>PLAY ONLINE</h1>
-  <p>Free-for-all for up to 5 players. Last one standing wins.</p>
+  <p>Free-for-all for up to 10 players. Last one standing wins.</p>
   <label class="fld">Your name<input id="nameIn" maxlength="12" placeholder="Player" autocomplete="nickname"></label>
   <div class="olrow"><button class="go" id="createBtn">CREATE ROOM</button></div>
   <div class="olrow"><input id="codeIn" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button class="go alt" id="joinBtn">JOIN</button></div>
@@ -472,7 +473,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 82</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 83</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -4088,12 +4089,15 @@ function renderScore(){
   const key=(scoreCollapsed?'c':'o')+rows.map(e=>e.id+(zm?(e.pts||0)+'/'+(e.zk||0):e.kills+'/'+(e.deaths||0))+(e.alive?1:0)).join('|');if(key===scoreKey)return;scoreKey=key;
   // collapsed: just your place and score; tap to open the full table
   if(scoreCollapsed){box.innerHTML='<button class="score col" aria-label="Show scoreboard">🏆 #'+(rows.indexOf(player)+1)+' · '+(zm?(player.pts||0)+' pts':player.kills+' K')+' <span>▾</span></button>';return;}
-  if(zm){box.innerHTML='<button class="score" aria-label="Hide scoreboard"><div class="sh"><span>PLAYER ▴</span><span>PTS</span><span>🧟</span></div>'+rows.map((e,i)=>
-    `<div class="sr${e===player?' me':''}${e.alive?'':' down'}"><span class="nm"><i>${i+1}</i><span class="dot" style="background:#${new THREE.Color(e.color).getHexString()}"></span><span class="n"></span></span><b>${e.pts||0}</b><span>${e.zk||0}</span></div>`).join('')+'</button>';
-    box.querySelectorAll('.sr .n').forEach((n,i)=>n.textContent=rows[i]===player?'YOU':rows[i].name);return;}
-  box.innerHTML='<button class="score" aria-label="Hide scoreboard"><div class="sh"><span>PLAYER ▴</span><span>K</span><span>D</span></div>'+rows.map((e,i)=>
-    `<div class="sr${e===player?' me':''}${e.alive?'':' down'}"><span class="nm"><i>${i+1}</i><span class="dot" style="background:#${new THREE.Color(e.color).getHexString()}"></span><span class="n"></span></span><b>${e.kills}</b><span>${e.deaths||0}</span></div>`).join('')+'</button>';
-  box.querySelectorAll('.sr .n').forEach((n,i)=>n.textContent=rows[i]===player?'YOU':rows[i].name);
+  // big rooms: the top 5 plus your own row, so the table never covers the buttons
+  const all=rows,show=all.length>6?all.slice(0,5).concat(all.indexOf(player)>=5?[player]:[]):all,more=all.length-show.length;
+  const tail=more>0?'<div class="sr more"><span class="nm">+'+more+' more</span></div>':'';
+  if(zm){box.innerHTML='<button class="score" aria-label="Hide scoreboard"><div class="sh"><span>PLAYER ▴</span><span>PTS</span><span>🧟</span></div>'+show.map((e,i)=>
+    `<div class="sr${e===player?' me':''}${e.alive?'':' down'}"><span class="nm"><i>${all.indexOf(e)+1}</i><span class="dot" style="background:#${new THREE.Color(e.color).getHexString()}"></span><span class="n"></span></span><b>${e.pts||0}</b><span>${e.zk||0}</span></div>`).join('')+tail+'</button>';
+    box.querySelectorAll('.sr .n').forEach((n,i)=>n.textContent=show[i]===player?'YOU':show[i].name);return;}
+  box.innerHTML='<button class="score" aria-label="Hide scoreboard"><div class="sh"><span>PLAYER ▴</span><span>K</span><span>D</span></div>'+show.map((e,i)=>
+    `<div class="sr${e===player?' me':''}${e.alive?'':' down'}"><span class="nm"><i>${all.indexOf(e)+1}</i><span class="dot" style="background:#${new THREE.Color(e.color).getHexString()}"></span><span class="n"></span></span><b>${e.kills}</b><span>${e.deaths||0}</span></div>`).join('')+tail+'</button>';
+  box.querySelectorAll('.sr .n').forEach((n,i)=>n.textContent=show[i]===player?'YOU':show[i].name);
 }
 const oppRows=new Map();
 // right side of the screen: every other fighter with health, armor and visible effects
@@ -4297,7 +4301,7 @@ function updateHUD(){
 }
 
 // ================= GAME FLOW =================
-const COLORS=[0x31d0ff,0xff2d55,0xffd166,0x7dff4d,0xc084fc,0xff8a3c,0x5eead4,0xf472b6];
+const COLORS=[0x31d0ff,0xff2d55,0xffd166,0x7dff4d,0xc084fc,0xff8a3c,0x5eead4,0xf472b6,0xa3e635,0x60a5fa,0xfb7185,0xfacc15,0xe879f9];
 const SPAWNS=[[7,7],[W-7,W-7],[W-7,7],[7,W-7],[W/2,7],[W/2,W-7],[7,W/2],[W-7,W/2]];
 const spawnList=()=>mapSpawns||SPAWNS;
 let soloBots=1,specTarget=null,matchSeed=0;
@@ -4310,7 +4314,8 @@ function buildRoster(roster,myId){
     const e=r.id===myId?player:makeEnt(!!r.isAI);
     Object.assign(e,makeEnt(!!r.isAI));
     e.id=r.id;e.name=r.name;e.color=COLORS[i%COLORS.length];e.slot=i;e.local=e===player;
-    const SP=spawnList(),[sx,sz]=SP[i%SP.length];
+    const SP=spawnList(),lap=Math.floor(i/SP.length);let [sx,sz]=SP[i%SP.length];
+    if(lap){const cx=mapKey==='col'?COL_C:W/2,dx=cx-sx,dz=cx-sz,L=Math.hypot(dx,dz)||1;sx+=dx/L*8*lap;sz+=dz/L*8*lap;} // more fighters than spawn points: step the extras in towards the middle
     e.pos.set(sx,HY+0.01,sz);e.yaw=Math.atan2(-(W/2-sx),-(W/2-sz));e.pitch=e===player?0.15:0;e.think=1.2+i*0.2;
     e.charKey=r.c&&charKeys().includes(r.c)?r.c:charKeys()[(i*3+1)%charKeys().length]; // AI bots get a mix of characters
     if(e!==player)e.model=makeAvatar(e.color,e.name,e.charKey);
@@ -4905,7 +4910,7 @@ const FB_CONFIG={
 // The config has no databaseURL, so try the usual addresses for each region and use whichever answers.
 const DB_URLS=['https://cityblock-mayhem-default-rtdb.firebaseio.com','https://cityblock-mayhem-default-rtdb.asia-southeast1.firebasedatabase.app','https://cityblock-mayhem-default-rtdb.europe-west1.firebasedatabase.app'];
 const FB_VER='10.14.1';
-const MAX_PLAYERS=5;
+const MAX_PLAYERS=10,ROOM_HB=20000,ROOM_DEAD=180000; // a room whose host hasn't checked in for 3 minutes is abandoned
 let fbDb=null;
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load '+src));document.head.appendChild(s);});}
 async function connectDb(){
@@ -4941,22 +4946,34 @@ async function withDb(){
   olStatus("Couldn't reach the game server. Online play works from your GitHub Pages link (aenexyz.github.io/CityBlock-Mayhem), not inside Claude's preview. Also check that Realtime Database is turned on in Firebase.");
   return null;
 }
+// Room cleanup: the host stamps meta.hb every 20s; any room whose stamp is over 3 minutes old (or that has no players) is deleted
+const roomDead=m=>!m||Date.now()-(m.hb||m.t||0)>ROOM_DEAD;
+async function sweepRooms(db){
+  try{
+    const snap=await db.ref('rooms').orderByChild('meta/hb').endAt(Date.now()-ROOM_DEAD).limitToFirst(40).once('value');
+    const kill=[];snap.forEach(c=>{const v=c.val()||{};if(roomDead(v.meta)||!v.players)kill.push(c.key);});
+    await Promise.all(kill.map(k=>db.ref('rooms/'+k).remove().catch(()=>{})));
+  }catch(e){} // database rules don't allow listing rooms yet: nothing to do
+}
+let hbTimer=null;
+function startHeartbeat(){clearInterval(hbTimer);hbTimer=setInterval(()=>{if(net&&net.isHost)net.R.child('meta/hb').set(Date.now()).catch(()=>{});else clearInterval(hbTimer);},ROOM_HB);}
 async function createRoom(){
-  initAudio();const db=await withDb();if(!db)return;
+  initAudio();const db=await withDb();if(!db)return;sweepRooms(db);
   let code='';for(let i=0;i<5;i++){code=rid(4);const s=await db.ref('rooms/'+code+'/meta').once('value');if(!s.exists())break;}
   const me=rid(6);
-  await db.ref('rooms/'+code).set({meta:{host:me,mode,map:mapKey,rule,tl:timeLimit,sg:scoreGoal,diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now()},players:{[me]:{name:myName(),c:myChar,j:Date.now()}}});
+  await db.ref('rooms/'+code).set({meta:{host:me,mode,map:mapKey,rule,tl:timeLimit,sg:scoreGoal,diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now(),hb:Date.now()},players:{[me]:{name:myName(),c:myChar,j:Date.now()}}});
   db.ref('rooms/'+code).onDisconnect().remove();
-  enterRoom(db,code,me,true);
+  enterRoom(db,code,me,true);startHeartbeat();
 }
 async function joinRoom(){
   initAudio();const code=($('codeIn').value||'').trim().toUpperCase();
   if(code.length!==4){olStatus('Enter the 4-letter room code.');return;}
-  const db=await withDb();if(!db)return;
+  const db=await withDb();if(!db)return;sweepRooms(db);
   const meta=(await db.ref('rooms/'+code+'/meta').once('value')).val();
   if(!meta){olStatus('No room with code '+code+'.');return;}
+  if(roomDead(meta)||!(await db.ref('rooms/'+code+'/players').once('value')).exists()){db.ref('rooms/'+code).remove().catch(()=>{});olStatus('No room with code '+code+'.');return;}
   const players=(await db.ref('rooms/'+code+'/players').once('value')).val()||{};
-  if(Object.keys(players).length>=MAX_PLAYERS){olStatus('That room is full (5 players).');return;}
+  if(Object.keys(players).length>=MAX_PLAYERS){olStatus('That room is full ('+MAX_PLAYERS+' players).');return;}
   if(meta.state!=='lobby'){olStatus('That match has already started. Try again when it ends.');return;}
   const me=rid(6);
   await db.ref('rooms/'+code+'/players/'+me).set({name:myName(),c:myChar,j:Date.now()});
@@ -5001,8 +5018,8 @@ function renderLobby(){
   $('lobCode').textContent=net.code;
   const ids=Object.keys(net.players).sort((a,b)=>(net.players[a].j||0)-(net.players[b].j||0));
   const nb=m.bots||0;
-  $('lobList').innerHTML=ids.map((id,i)=>`<div><i style="background:#${new THREE.Color(COLORS[i%8]).getHexString()}"></i><span></span>${id===m.host?'<small>HOST</small>':''}</div>`).join('')
-    +Array.from({length:nb},(_,i)=>`<div><i style="background:#${new THREE.Color(COLORS[(ids.length+i)%8]).getHexString()}"></i><span>BOT-${i+1}</span><small>AI</small></div>`).join('');
+  $('lobList').innerHTML=ids.map((id,i)=>`<div><i style="background:#${new THREE.Color(COLORS[i%COLORS.length]).getHexString()}"></i><span></span>${id===m.host?'<small>HOST</small>':''}</div>`).join('')
+    +Array.from({length:nb},(_,i)=>`<div><i style="background:#${new THREE.Color(COLORS[(ids.length+i)%COLORS.length]).getHexString()}"></i><span>BOT-${i+1}</span><small>AI</small></div>`).join('');
   [...$('lobList').children].forEach((d,i)=>{if(i<ids.length)d.querySelector('span').textContent=(net.players[ids[i]].name||'PLAYER')+(ids[i]===net.me?' (you)':'');});
   $('lobInfo').textContent=(MAPS[m.map||'city']||MAPS.city).name+' · '+(m.mode==='zombie'?'10 min, last one standing':m.rule==='score'?'First to '+(m.sg||20):(m.tl||300)/60+'-min time limit')+' · '+(m.mode==='zombie'?'Zombie Mode':m.mode==='normal'?'Normal Mode':'SuperHuman Mode')+' · '+ids.length+'/'+MAX_PLAYERS+' players'+(nb?' + '+nb+' AI':'')+' · '+({easy:'Easy',normal:'Normal',hard:'Hard'}[m.diff]||'Normal')+' AI';
   $('hostCtl').style.display=net.isHost?'':'none';$('lobStart').style.display=net.isHost?'':'none';
@@ -5209,7 +5226,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>

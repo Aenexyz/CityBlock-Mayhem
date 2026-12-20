@@ -1,6 +1,8 @@
 {
   "rules": {
     "rooms": {
+      ".read": true,
+      ".indexOn": ["meta/hb"],
       "$code": {
         ".read": true,
         ".write": true,

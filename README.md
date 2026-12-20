@@ -55,7 +55,7 @@ When the game is updated, the next time you open it online it loads the new vers
 ## Solo and online
 
 - **Solo:** pick 1 to 4 AI opponents. With more than one it's a free-for-all.
-- **Online:** up to 5 players in a free-for-all, in either mode, with 0 to 3 AI bots added if the host wants.
+- **Online:** up to 10 players in a free-for-all, in either mode, with 0 to 3 AI bots added if the host wants.
   - One player creates a room and shares the 4-letter code. The others join with it.
   - The host picks the mode, the number of bots and the AI difficulty, then starts the match.
   - When you're eliminated you spectate a player who is still in. Tap to switch who you're watching.
@@ -64,7 +64,7 @@ When the game is updated, the next time you open it online it loads the new vers
 ### Setting up Firebase for online play
 
 1. In the [Firebase console](https://console.firebase.google.com/), open the `cityblock-mayhem` project and go to **Build → Realtime Database → Create database**. Any location works: the game tries the US, Singapore and Belgium addresses and uses whichever one answers.
-2. On the database's **Rules** tab, paste the contents of [`database.rules.json`](database.rules.json) and click **Publish**.
+2. On the database's **Rules** tab, paste the contents of [`database.rules.json`](database.rules.json) and click **Publish**. (Re-publish whenever this file changes: the current rules let the game find and delete abandoned rooms.)
 3. Play from your GitHub Pages link. Online play doesn't work inside Claude's preview, which blocks connections to outside servers.
 
 The Firebase web config in `index.html` is safe to keep public. What protects the database is its rules.
@@ -108,6 +108,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **Colosseum weapons (Normal Mode):** ground weapons appear around the inside edge of the ring, just in from the columns (the starting ones behind each player's spawn). There is always a machine gun among them, and if it gets taken a new one turns up. The Compass power-up doesn't appear on this map.
 - **Self damage (Normal and Zombie):** your own bazooka rockets and bombs hurt you if you're caught in the blast. A self-kill shows in the kill feed as "<name> killed himself" ("YOU killed yourself" for you).
 - **Typing on a phone held upright:** the game turns itself sideways, so tapping the name or room-code box opens an upright typing bar at the top of the phone, right above the keyboard. DONE (or the keyboard's Enter) puts the text back; Enter in the room code also joins.
+- **Room cleanup:** the host's game checks in every 20 seconds. A room is deleted when its host leaves, and any room that hasn't checked in for 3 minutes, or has no players left, is deleted the next time anyone creates or joins a room.
 - **🧭 Compass** (Normal Mode, Deathmatch and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance.  In SuperHuman it instead locks on to one random enemy, shows their name and distance, and keeps pointing at them until they are killed or you die.
 - In Deathmatch everyone starts with a 🔦 flashlight and keeps it after respawning.
 - Player names aren't shown over fighters in any mode.
