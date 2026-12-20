@@ -472,7 +472,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 81</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 82</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1250,7 +1250,7 @@ class PS{
 const debris=new PS(600,new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial(),32);
 const sparks=new PS(400,new THREE.BoxGeometry(0.35,0.35,0.35),new THREE.MeshBasicMaterial({blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),8);
 // death splash: a burst of blood-red pixel cubes that rain down and settle
-const smokePS=new PS(900,new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({transparent:true,opacity:.72,depthWrite:false}),-2.5); // dark smoke, drifts up
+const smokePS=new PS(900,new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({transparent:true,opacity:.34,depthWrite:false}),-2.5); // dark smoke, drifts up
 const flamePS=new PS(1400,new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial(),-5);                                          // burning pixels, rise a little
 const blood=new PS(700,new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial(),26);
 const BLOOD_COLS=[0x8a0010,0xb3001b,0xd4142a,0x6a000c,0xff2a3a].map(c=>new THREE.Color(c));
@@ -3089,12 +3089,24 @@ function updateMagmaFields(dt){
 }
 // ---- Fire dragon: breath (red, smoky, burning pixels) and the flying model other players see
 const DR_COLS=[0xff2a0a,0xff4a10,0xff7a18,0xffb02a,0xffe066,0xc0140a].map(c=>new THREE.Color(c)),DR_SMOKE=[0x2a1410,0x3b2722,0x1c0f0c,0x4a2a1e].map(c=>new THREE.Color(c));
+// fiery gas: soft smoke puffs that start bright yellow-orange, swell, darken to red and sooty smoke, and fade
+const FP_N=320,FP=[];let fpI=0;const FP_C=[new THREE.Color(0xffd36a),new THREE.Color(0xff7a1e),new THREE.Color(0xd6280e),new THREE.Color(0x3a1c14)];
+function firePuff(x,y,z,vx,vy,vz,near){
+  if(!FP.length)for(let i=0;i<FP_N;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:SMOKE_TEX,transparent:true,depthWrite:false,opacity:0}));sp.visible=false;scene.add(sp);FP.push({sp,v:new THREE.Vector3(),t0:0,life:1,s0:1,s1:4,rot:0});}
+  const f=FP[fpI];fpI=(fpI+1)%FP_N;f.sp.position.set(x,y,z);f.v.set(vx,vy,vz);f.t0=now;f.life=.7+Math.random()*.6;f.s0=near?.5:1.4;f.s1=(near?4:7)+Math.random()*3;f.sp.material.rotation=Math.random()*6.28;f.rot=(Math.random()-.5)*3;f.sp.visible=true;
+}
+function updateFirePuffs(dt){for(const f of FP){if(!f.sp.visible)continue;const k=(now-f.t0)/f.life;if(k>=1){f.sp.visible=false;continue;}
+  f.v.multiplyScalar(Math.exp(-2.2*dt));f.v.y+=5*dt;f.sp.position.addScaledVector(f.v,dt);const sc=f.s0+(f.s1-f.s0)*Math.sqrt(k);f.sp.scale.set(sc,sc,1);f.sp.material.rotation+=f.rot*dt;
+  const c=k<.25?FP_C[0].clone().lerp(FP_C[1],k/.25):k<.6?FP_C[1].clone().lerp(FP_C[2],(k-.25)/.35):FP_C[2].clone().lerp(FP_C[3],(k-.6)/.4);f.sp.material.color.copy(c);
+  f.sp.material.opacity=.42*Math.min(1,k*6)*(1-k);}}
 function dragonBreath(e,dt){
   const dir=(e.breathDir||fwd(e.yaw,e.pitch)).clone().normalize(),mouth=eye(e).addScaledVector(dir,e===player?2.6:3.6);mouth.y-=e===player?0.5:0.6;
-  const n=Math.max(1,Math.round(12*dt*60));
+  const np=Math.max(1,Math.round(3*dt*60));
+  for(let k=0;k<np;k++){const sp=34+Math.random()*16,j=()=>(Math.random()-.5)*6;firePuff(mouth.x,mouth.y,mouth.z,dir.x*sp+j(),dir.y*sp+j(),dir.z*sp+j(),e===player);}
+  const n=Math.max(1,Math.round(3*dt*60));
   for(let k=0;k<n;k++){const sp=42+Math.random()*20,j=()=>(Math.random()-.5)*7;
-    flamePS.spawn(mouth.x+(Math.random()-.5)*.6,mouth.y+(Math.random()-.5)*.6,mouth.z+(Math.random()-.5)*.6,dir.x*sp+j(),dir.y*sp+j(),dir.z*sp+j(),.45+Math.random()*.5,DR_COLS[(Math.random()*DR_COLS.length)|0],(e===player?.22:.55)+Math.random()*(e===player?.45:1.1));}
-  if(Math.random()<.7){const t=6+Math.random()*24,c=mouth.clone().addScaledVector(dir,t);smokePS.spawn(c.x+(Math.random()-.5)*3,c.y+(Math.random()-.5)*2,c.z+(Math.random()-.5)*3,dir.x*8,2+Math.random()*3,dir.z*8,1+Math.random()*.8,DR_SMOKE[(Math.random()*4)|0],1+Math.random()*1.2);}
+    flamePS.spawn(mouth.x+(Math.random()-.5)*.6,mouth.y+(Math.random()-.5)*.6,mouth.z+(Math.random()-.5)*.6,dir.x*sp+j(),dir.y*sp+j(),dir.z*sp+j(),.45+Math.random()*.5,DR_COLS[(Math.random()*DR_COLS.length)|0],(e===player?.1:.22)+Math.random()*(e===player?.22:.4));}
+  if(Math.random()<.25){const t=6+Math.random()*24,c=mouth.clone().addScaledVector(dir,t);smokePS.spawn(c.x+(Math.random()-.5)*3,c.y+(Math.random()-.5)*2,c.z+(Math.random()-.5)*3,dir.x*8,2+Math.random()*3,dir.z*8,1+Math.random()*.8,DR_SMOKE[(Math.random()*4)|0],1+Math.random()*1.2);}
   if((e._brS=(e._brS||0)-dt)<=0){e._brS=0.13;const v=Math.max(.15,vol(e));noise(.24,.2*v,650,'lowpass',180);if(Math.random()<.3)noise(.12,.08*v,2400,'bandpass',900);}
   // burns everyone in the cone of flame (each fighter's own screen applies it to them)
   for(const o of ents){if(o===e||!o.alive||!owned(o)||sameSide(o,e))continue;
@@ -4843,7 +4855,7 @@ function render(dt){
   }
   // world
   flash.intensity*=Math.exp(-9*dt);
-  debris.update(dt);sparks.update(dt);blood.update(dt);smokePS.update(dt);flamePS.update(dt);updateZoomTrails(dt);updateFx(dt);
+  debris.update(dt);sparks.update(dt);blood.update(dt);smokePS.update(dt);flamePS.update(dt);updateZoomTrails(dt);if(FP.length)updateFirePuffs(dt);updateFx(dt);
   if(voxDirty&&vox){vox.count=count;vox.instanceMatrix.needsUpdate=true;vox.instanceColor.needsUpdate=true;voxDirty=false;}
   if(running)updateHUD();
   renderer.render(scene,camera);
