@@ -339,6 +339,7 @@ details.legend.st-card .pus{margin-top:4px}
 .gm-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .gm-top h2{flex:1;font-size:18px;font-weight:900;text-align:left}
 .gm-x{font:inherit;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff14;color:#fff;font-size:18px;cursor:pointer;flex:none}
+.slot.charging{transform:scale(1.12);box-shadow:0 0 0 3px #ffb347,0 0 18px #ffb347aa}
 .gm-slide{flex-wrap:wrap;cursor:default}.gm-slide input{flex:1 1 100%;margin:2px 0 0;accent-color:#4fc3f7}
 .gm-item{font:inherit;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin-top:8px;padding:10px 14px;border-radius:12px;border:1px solid #ffffff24;background:#ffffff0d;color:#fff;font-size:16px;font-weight:700;text-align:left;cursor:pointer}
 .gm-item i{font-style:normal;font-size:20px;width:26px;text-align:center;flex:none}
@@ -508,7 +509,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 97</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 98</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1012,6 +1013,10 @@ function dm2BaseSpot(side,y){
     p.set(side?2*C-x:x,y,side?2*C-z:z);if(freeSpot(p))return p;}
   return p;
 }
+function dm2Type(pu){if(mapKey!=='dm2')return null;const i=pus.indexOf(pu);if(i<8)return DM2_NADES[i%4];if(i>=12)return 'drone';
+  const side=i%2,taken=new Set(pus.filter((q,j)=>q!==pu&&q.active&&j>=8&&j<12&&j%2===side).map(q=>q.type)),ok=DM2_PU.filter(k=>!taken.has(k));return ok[(Math.random()*ok.length)|0]||DM2_PU[0];}
+const dm2DroneSpot=side=>{const x=133,z=147;return new THREE.Vector3(side?400-x:x,1.4,side?400-z:z);}; // the base's right-hand side, by the exit
+const dm2Gun=side=>{const have=new Set(wpns.filter(w=>(w.pos.z<200)===!side).map(w=>w.type)),ok=DM2_GUNS.filter(k=>!have.has(k));return ok[(Math.random()*ok.length)|0]||DM2_GUNS[0];};
 const DM2_GUNS=['ak47','m4','mg','bazooka','shotgun'],DM2_PU=['vest','helmet','compass'],DM2_NADES=['frag','flash','smoke','molotov'];
 // four different grenades lined up along the inside of each base's front wall (fixed spots), plus two random power-ups per base
 const dm2NadeSpot=(i,side)=>{const x=[160,172,228,240][i],z=DM2.wall0-2.2;return new THREE.Vector3(side?400-x:x,1.4,side?400-z:z);};
@@ -1616,7 +1621,7 @@ function physics(e,dt){
     if(k>=1){e.shadowMove=null;}return;}
   const drag=isDragon(e);
   const dashing0=e.dashT>0;
-  const slow=mgSlow(e)*(now<(e.zapUntil||0)?0:1)*(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1)*(now<(e.lavaSlowUntil||0)?0.8:1);
+  const slow=(now<(e.netUntil||0)?0.2:1)*mgSlow(e)*(now<(e.zapUntil||0)?0:1)*(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1)*(now<(e.lavaSlowUntil||0)?0.8:1);
   if(e.dashT>0){
     e.vel.copy(e.dashDir).multiplyScalar(DASH_SPEED*slow);
     // climbing a wall uses the zoom up more slowly, so you can scale tall buildings
@@ -1684,7 +1689,7 @@ function dashReady(e){return now>=e.cdReady&&now>=e.frozenUntil&&now>=e.stunUnti
 function tryDash(e,dir){
   if(!dashReady(e)||over||sealed(e))return false;
   if(dir.lengthSq()<1e-6)return false;
-  const slow=mgSlow(e)*(now<(e.zapUntil||0)?0:1)*(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1)*(now<(e.lavaSlowUntil||0)?0.8:1);
+  const slow=(now<(e.netUntil||0)?0.2:1)*mgSlow(e)*(now<(e.zapUntil||0)?0:1)*(now<e.slowUntil?0.45:1)*(sealed(e)?0.6:1)*(now<(e.lavaSlowUntil||0)?0.8:1);
   e.dashDir.copy(dir);if(isGiant(e)||isDragon(e)){e.dashDir.y=0;if(e.dashDir.lengthSq()<1e-4)return false;}e.dashDir.normalize();e.dashT=mapCfg().dash/(DASH_SPEED*slow);
   e.cdReady=now+(now<e.noCdUntil?0.15:COOLDOWN);
   SFX.dash(vol(e));
@@ -2361,6 +2366,7 @@ function rayMarch(o,d,maxD,ignore){
   return maxD;
 }
 function fire(e,dir,origin){
+  if(e.rc){rcFire(e.rc,dir);return;}
   if(over||now<e.frozenUntil||now<e.fireReady||now<(e.zapUntil||0))return;
   if(!origin)origin=eye(e).addScaledVector(dir,1);
   if(e.mutant){e.fireReady=now+0.65;claw(e,dir);return;}
@@ -2469,6 +2475,8 @@ function addProj(pr,style){
 }
 const fbMat=new THREE.MeshBasicMaterial({color:0xffc04a});
 function projMesh(k,st,owner){
+  if(k==='net'){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xcfe9ff});for(let i=-2;i<=2;i++){const a=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.05,0.05),m);a.position.z=i*0.5;g.add(a);const b=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.05,2.2),m);b.position.x=i*0.5;g.add(b);}
+    for(const [x,z] of [[-1.1,-1.1],[1.1,-1.1],[-1.1,1.1],[1.1,1.1]]){const w=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,0.16),new THREE.MeshBasicMaterial({color:0x445566}));w.position.set(x,0,z);g.add(w);}return g;}
   let m;
   if(k==='bullet'&&st==='fireball'){m=new THREE.Mesh(sphereGeo,fbMat);m.scale.setScalar(0.42);const g=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xff7a1a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));g.scale.set(3.4/0.42,3.4/0.42,1);m.add(g);return m;}
   if(k==='bullet'){m=new THREE.Mesh(bulletGeo,st==='sniper'?bulletMatS:st==='drone'?bulletMatD:(owner===player?bulletMatP:bulletMatA));if(st==='sniper')m.scale.set(1,1,2.5);else if(st==='pellet')m.scale.set(.7,.7,.6);return m;}
@@ -2557,9 +2565,11 @@ function updateProjs(dt){
     for(let s=0;s<n&&!dead;s++){
       pr.pos.addScaledVector(pr.vel,dt/n);
       const p=pr.pos;
-      const hr=pr.kind==='eball'?1.7:pr.bomb?0.6:0.3;let tgt=null;for(const o of ents)if(o!==pr.owner&&o.alive&&!sameSide(o,pr.owner)&&inBox(p,o,hr+(o.mutant?0.9:0))){tgt=o;break;}
+      if(rcList.length&&pr.kind!=='net'){const d=rcList.find(r=>r.owner!==pr.owner&&r.pos.distanceTo(p)<1);if(d){if(owned(d.owner)&&!pr.bomb){d.hp-=pr.dmg||10;burst(p,0x9fe8ff,6);if(d.hp<=0)endRC(d,true);}else burst(p,0x9fe8ff,4);if(pr.bomb&&!pr.ghost)boom(p);dead=true;break;}}
+      const hr=pr.kind==='eball'?1.7:pr.kind==='net'?1.1:pr.bomb?0.6:0.3;let tgt=null;for(const o of ents)if(o!==pr.owner&&o.alive&&!sameSide(o,pr.owner)&&inBox(p,o,hr+(o.mutant?0.9:0))){tgt=o;break;}
       let zt=null;if(!tgt&&zombies.length)for(const z of zombies)if(z.alive&&inBox(p,z,pr.kind==='eball'?1.7:pr.bomb?0.6:0.35)){zt=z;break;}
       if(zt){if(!pr.ghost){if(pr.bomb){pr.hitT=zt;boom(p);}else hitZombie(zt,pr.st==='pellet'&&pr.owner&&pr.owner.pos.distanceTo(zt.pos)<14?9999:pr.dmg,pr.owner);}else if(!pr.bomb)burst(p,0x7dff4d,3);dead=true;}
+      else if(tgt&&pr.kind==='net'){if(owned(tgt)){tgt.netUntil=now+4;if(tgt===player)toast('🕸 NETTED · 80% slower for 4s','#cfe9ff');}netBurst(p);dead=true;}
       else if(tgt){
         if(pr.ghost){if(!pr.bomb&&tgt!==player)burst(p,0xffe08a,4);}
         else if(pr.bomb){pr.hitT=tgt;boom(p);}else{
@@ -2590,6 +2600,7 @@ function explode(p,owner,o={},remote){
   if(remote&&o.gid)killGhost(o.gid);
   const R=o.R||11,DR=o.DR||17,DMG=o.DMG||50,KB=o.KB||48,sc=o.sc||13;
   if(xCrates.length)hitXCrate(p,0,Math.max(2.5,R*0.8));
+  for(const rc of rcList.slice())if(rc.owner!==owner&&owned(rc.owner)&&rc.pos.distanceTo(p)<DR){rc.hp-=DMG;if(rc.hp<=0)endRC(rc,true);}
   const r=Math.ceil(R/S),cx=Math.floor(p.x/S),cy=Math.floor(p.y/S),cz=Math.floor(p.z/S);let removed=0;
   for(let y=cy-r;y<=cy+r;y++)for(let z=cz-r;z<=cz+r;z++)for(let x=cx-r;x<=cx+r;x++){
     const dx=(x+.5)*S-p.x,dy=(y+.5)*S-p.y,dz=(z+.5)*S-p.z;
@@ -2982,7 +2993,9 @@ const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.6,molotov:1.4,mine:1.2,heal:1.7,
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash','molotov','mine','homing','stealth'].includes(k)); // SuperHuman: Shadow Dash replaces Stealth
 const DM_W={bomb:3,frag:2,molotov:1.5,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,drone:.3,stealth:.4};
 const PU_W={shadow:1,dragon:.6,sparkballs:.8,arrow:.7,mine:1.3,frag:1.3,molotov:1.2,compass:1,nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
-function pickType(){if(mapKey==='dm2')return DM2_PU[(Math.random()*DM2_PU.length)|0];const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')&&!(k==='compass'&&mode==='normal'&&mapKey==='col')),Wt=zm?ZM_W:dm?DM_W:PU_W,w=k=>Wt[k]??1;let t=0;for(const k of ks)t+=w(k);let r=Math.random()*t;for(const k of ks){r-=w(k);if(r<=0)return k;}return 'heal';}
+function pickType(){if(mapKey==='dm2')return DM2_PU[(Math.random()*DM2_PU.length)|0];
+  {const t=pickType0(),act=new Set(pus.filter(q=>q.active).map(q=>q.type));if(mode==='super'||!act.has(t))return t;for(let i=0;i<12;i++){const u=pickType0();if(!act.has(u))return u;}return t;}} // avoid putting out a second one of a kind that's already on the field
+function pickType0(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')&&!(k==='compass'&&mode==='normal'&&mapKey==='col')),Wt=zm?ZM_W:dm?DM_W:PU_W,w=k=>Wt[k]??1;let t=0;for(const k of ks)t+=w(k);let r=Math.random()*t;for(const k of ks){r-=w(k);if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
 // SuperHuman power-ups use painted icons (icons/pu-<key>.png); everything else keeps its emoji
@@ -3036,12 +3049,12 @@ function placePU(pu){
   const p=new THREE.Vector3();
   for(let t=0;t<60;t++){
     if(mode==='super'&&pu.cell){if(t===0&&pu.placed)moveToRandomCell(pu);cellSpot(pu,p);}
-    else if(mapKey==='dm2'){const i=pus.indexOf(pu);if(i<8){p.copy(dm2NadeSpot(i%4,i<4?0:1));break;}p.copy(dm2BaseSpot(i%2,1.4));} // grenades on their spots, two random power-ups per base, none on the field
+    else if(mapKey==='dm2'){const i=pus.indexOf(pu);if(i<8){p.copy(dm2NadeSpot(i%4,i<4?0:1));break;}if(i>=12){p.copy(dm2DroneSpot(i-12));break;}p.copy(dm2BaseSpot(i%2,1.4));} // grenades and the drone on their spots, two random power-ups per base, none on the field
     else if(mapKey!=='city'){p.copy(floorSpot(2.6));}
     else if(pu.road||mode!=='super'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
     else{const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20),y=2.6+(Math.random()<.5?jumpReach():0);if(Math.random()<.5)p.set(m,y,a);else p.set(a,y,m);} // on the street or one jump above it
     if(freeSpot(p))break;}
-  setPUType(pu,(mode==='super'&&pu.fixedType)||(mapKey==='dm2'&&pus.indexOf(pu)<8?DM2_NADES[pus.indexOf(pu)%4]:null)||pickType());pu.pos.copy(p);pu.active=true;pu.placed=true;
+  setPUType(pu,(mode==='super'&&pu.fixedType)||dm2Type(pu)||pickType());if(pu.type==='drone')pu.droneKind=RC_KINDS[(Math.random()*3)|0];pu.pos.copy(p);pu.active=true;pu.placed=true;
   pu.g.visible=true;pu.g.position.copy(p);pu.g.scale.setScalar(mapKey==='dm2'?0.5:1);
 }
 function setPUType(pu,k){
@@ -3093,6 +3106,7 @@ function applyPU(e,k,use){
   else if(k==='antigrav'){e.special='antigrav';e.specialN=1;}
   else if(k==='blackhole'||k==='mega'||k==='eball'||k==='laser'||k==='meteor'||k==='firestorm'||k==='sticky'){e.special=k;e.specialN=k==='eball'||k==='sticky'?3:1;}
   else if(k==='drone'&&mode==='super'){e.special='homing';e.specialN=1;}
+  else if(k==='drone'&&mode==='normal'&&!e.isAI&&use){launchRC(e,(e.rcKinds&&e.rcKinds.shift())||RC_KINDS[(Math.random()*3)|0]);}
   else if(k==='drone'&&mode==='normal'){e.droneN=Math.min(DRONE_MAX,(e.droneN||0)+1);e.droneUntil=Infinity;(e.droneCD||(e.droneCD=[0,0,0]))[e.droneN-1]=now+1;}
   else if(k==='drone'){e.droneUntil=Infinity;e.droneFire=now+1;}
   else if(k==='stealth'){e.stealthUntil=now+10;e.revealUntil=0;}
@@ -3119,7 +3133,7 @@ function applyPU(e,k,use){
   if(!me)return;
   const nm=near?near.name:'';
   const msg={shadow:'🌑 SHADOW DASH · fire to dash 30m ahead, fire again to snap back',dragon:'🐉 FIRE DRAGON · 20s · hold fire to breathe flames',sparkballs:'⚡ ELECTRIC BALLS · fire to hurl 30 sparking balls',nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:mode==='super'?'☣ POISON CLOUD · fire to cover a 60m square where you aim':'☣ POISON CLOUD SHOOTER · 12s',arrow:'🏹 WHIRLWIND ARROW · fire to charge for 2s, then it flies across the map',magma:mode==='super'?'🌋 MAGMA · fire to turn a 50m square of ground into lava':'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
-    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 NEXT ATTACK: MEGA SLASH',drone:mode==='normal'?'🛸 DRONE '+(e.droneN||1)+'/'+DRONE_MAX+' ONLINE':mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 10 at an enemy you can see',shield:mode==='normal'?'🛡 SHIELD · 10s or 300 damage':'🛡 SHIELD · 2s',
+    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 NEXT ATTACK: MEGA SLASH',drone:mode==='normal'?(e.rc?'🛸 '+RC_NAME[e.rc.kind]+' ONLINE · '+RC_T+'s battery':'🛸 DRONE '+(e.droneN||1)+'/'+DRONE_MAX+' ONLINE'):mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 10 at an enemy you can see',shield:mode==='normal'?'🛡 SHIELD · 10s or 300 damage':'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ TACTICAL HELMET · +25 ARMOR',
     compass:mode==='super'?'🧭 COMPASS · tracking '+((entById(e.compassTgt)||{}).name||'no one')+' until they fall':'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 TEAR GAS',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
   toast(msg,'#7dffb0');SFX.pick();
@@ -3437,7 +3451,53 @@ function spawnArrow(p,dir,owner,remote){
   wArrows.push({g,rings,tube,wind:g.children.filter(o=>o.userData.wind),p:p.clone(),dir:dir.clone().normalize(),u,w,owner,t0:now,hit:new Set(),seed:(Math.round(p.x)*7+Math.round(p.z)*13)%997});
   SFX.boom(.5,p);noise(.9,.45*Math.max(.2,vol2(p)),2600,'bandpass',500);
 }
+// ---- Remote-controlled drones (Normal Mode): you see through its camera and fly it with the stick (it goes where you look);
+// fire explodes it, shoots its pistol, or drops a net (80% slower for 4s). Enemies can shoot it down.
+const RC_KINDS=['boom','net','gun'],RC_NAME={boom:'EXPLODING DRONE',net:'NET DRONE',gun:'PISTOL DRONE'},RC_COL={boom:0xff4a3a,net:0x9fe8ff,gun:0xffd166};
+const RC_T=25,RC_HP=40,RC_SPEED=22,rcList=[];
+function rcMesh(kind){const g=new THREE.Group(),dk=new THREE.MeshLambertMaterial({color:0x2c3138}),lt=new THREE.MeshBasicMaterial({color:RC_COL[kind]});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.22,0.6),dk);g.add(body);const eye=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.12,0.06),lt);eye.position.set(0,-0.02,-0.32);g.add(eye);
+  const rot=[];for(const [x,z] of [[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]]){const arm=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.06,0.72),dk);arm.position.set(x/2,0,z/2);arm.rotation.y=Math.atan2(x,z);g.add(arm);
+    const r=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.02,0.06),new THREE.MeshBasicMaterial({color:0xdde3ea,transparent:true,opacity:.7}));r.position.set(x,0.12,z);g.add(r);rot.push(r);}
+  if(kind==='boom'){const c=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.2,0.3),new THREE.MeshLambertMaterial({color:0x8a1c12}));c.position.y=-0.2;g.add(c);}
+  if(kind==='net'){const c=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.14,0.4),new THREE.MeshLambertMaterial({color:0x5b7a8c}));c.position.y=-0.18;g.add(c);}
+  if(kind==='gun'){const c=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,0.5),dk);c.position.set(0,-0.16,-0.2);g.add(c);}
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:RC_COL[kind],blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.6}));gl.scale.set(1.4,1.4,1);g.add(gl);
+  g.userData.rot=rot;scene.add(g);return g;}
+function launchRC(e,kind){
+  if(e.rc)return;const p=eye(e).addScaledVector(fwd(e.yaw,0),1.5);p.y+=0.6;
+  const rc={owner:e,kind,pos:p,vel:new THREE.Vector3(),hp:RC_HP,until:now+RC_T,ammo:kind==='gun'?24:kind==='net'?3:1,ready:now+0.4,inX:0,inZ:0,mesh:rcMesh(kind)};
+  e.rc=rc;rcList.push(rc);tone(500,900,.25,'sawtooth',.05);
+  if(e===player)setTimeout(()=>{if(e.rc)toast('🛸 stick to fly (it goes where you look) · fire to '+(kind==='boom'?'explode':kind==='net'?'drop a net':'shoot'),'#cfe9ff');},1400);
+}
+function endRC(rc,shotDown){
+  const i=rcList.indexOf(rc);if(i>=0)rcList.splice(i,1);scene.remove(rc.mesh);if(rc.owner.rc===rc)rc.owner.rc=null;
+  if(shotDown){burst(rc.pos,0x9fe8ff,14);noise(.3,.25*Math.max(.15,vol2(rc.pos)),1400,'bandpass',300);if(rc.owner===player)toast('🛸 Your drone was shot down','#ffb0a0');}
+}
+function rcFire(rc,dir){
+  if(now<rc.ready||!running||over)return;const e=rc.owner;
+  if(rc.kind==='boom'){explode(rc.pos.clone(),e,{R:1.4,DR:8,DMG:85,KB:24,sc:6,vol:.7});endRC(rc,false);return;}
+  if(rc.ammo<=0){if(e===player)toast('🛸 Out of '+(rc.kind==='net'?'nets':'ammo'),'#ffd0c0');rc.ready=now+0.6;return;}
+  rc.ammo--;
+  if(rc.kind==='gun'){rc.ready=now+0.28;const o=rc.pos.clone().addScaledVector(dir,0.6),v=dir.clone().add(rv(0.01)).normalize().multiplyScalar(240);
+    addProj({bomb:false,kind:'bullet',dmg:12,owner:e,pos:o,vel:v,life:0.9,mesh:(()=>{const m=projMesh('bullet','',e);scene.add(m);return m;})()},'drone');SFX.gun('gun',e);}
+  else{rc.ready=now+1;const o=rc.pos.clone().addScaledVector(dir,0.8),v=dir.clone().multiplyScalar(55);
+    addProj({bomb:false,kind:'net',dmg:0,owner:e,pos:o,vel:v,life:1.4,mesh:(()=>{const m=projMesh('net','',e);m.position.copy(o);scene.add(m);return m;})()},'net');noise(.25,.2,900,'bandpass',300);}
+}
+function netBurst(p){for(let n=0;n<10;n++){tc.set(0xcfe9ff);sparks.spawn(p.x,p.y,p.z,(Math.random()-.5)*8,Math.random()*5,(Math.random()-.5)*8,.4,tc,.3);}}
+function updateRC(dt){
+  for(let i=rcList.length-1;i>=0;i--){const rc=rcList[i],e=rc.owner;
+    if(!e.alive||now>rc.until||over){if(e===player&&now>rc.until)toast('🛸 Drone battery empty','#ffd0c0');endRC(rc,false);continue;}
+    if(owned(e)){const f=fwd(e.yaw,e.pitch),r=new THREE.Vector3(Math.cos(e.yaw),0,-Math.sin(e.yaw)),want=f.multiplyScalar(rc.inZ*RC_SPEED).addScaledVector(r,rc.inX*RC_SPEED);
+      rc.vel.lerp(want,1-Math.exp(-5*dt));const n=rc.pos.clone().addScaledVector(rc.vel,dt);
+      if(solidAt(n.x,n.y,n.z)||n.y<0.6||n.y>Math.min(CEIL-1,60)||n.x<1||n.z<1||n.x>W-1||n.z>W-1){rc.vel.multiplyScalar(-0.3);}else rc.pos.copy(n);}
+    rc.mesh.position.copy(rc.pos);rc.mesh.position.y+=Math.sin(now*6)*0.04;rc.mesh.rotation.y=e.yaw;rc.mesh.visible=!(e===player);
+    for(const r of rc.mesh.userData.rot)r.rotation.y+=dt*40;
+  }
+}
 function updateArrows(dt){
+  if(rcList.length)updateRC(dt);
+  chargeFx();
   if(cityScenery.visible){shoreMat.uniforms.uT.value=now;shoreMat.uniforms.fogF.value=scene.fog.far;shoreMat.uniforms.fogN.value=scene.fog.near;}
   if(wArrows.length)WIND_TEX.offset.x-=dt*2.4;
   if(sBalls.length)updateSparkBalls(dt);
@@ -3573,7 +3633,7 @@ const SPECIAL_OF={shadow:'shadow',sparkballs:'sparkballs',blackhole:'blackhole',
 function usePU(i){
   if(!running||over||paused||!player.alive||player.mutant||i>=player.inv.length)return;
   if(sealed(player)){toast('🔮 SEALED · no skills inside the domain','#d9b8ff');return;}
-  if(mode==='normal'&&player.inv[i]==='drone'&&(player.droneN||0)>=DRONE_MAX){toast('🛸 YOU ALREADY HAVE '+DRONE_MAX+' DRONES','#ffd0c0');return;}
+  if(mode==='normal'&&player.inv[i]==='drone'&&player.rc){toast('🛸 Your drone is already up','#ffd0c0');return;}
   if(isStack(player.inv[i])){if(player.inv[i]==='mine')placeMine(player);else playerThrow(player.inv[i]);return;}
   const k=player.inv.splice(i,1)[0];applyPU(player,k,true);
 }
@@ -3597,7 +3657,7 @@ function updatePUs(dt){
 }
 // only the host (or you, in solo) hands out power-ups, so two players can't grab the same one
 function takePU(pu,e){
-  pu.active=false;pu.g.visible=false;pu.respawn=now+5;worldDirty=true;
+  pu.active=false;pu.g.visible=false;pu.respawn=now+(mapKey==='dm2'?60:5);worldDirty=true;if(pu.type==='drone'&&e)(e.rcKinds||(e.rcKinds=[])).push(pu.droneKind||RC_KINDS[(Math.random()*3)|0]);
   burst(pu.g.position,PU[pu.type].color,20);
   if(owned(e))applyPU(e,pu.type);else if(net)net.send('grant',{to:e.id,k:pu.type});
 }
@@ -3662,7 +3722,7 @@ function updateWpns(dt){
   if(mode==='super')return;
   const wMax=mode==='zombie'?24:mapKey==='dm'?16:8;
   wpnT-=dt;if(wpnT<=0){wpnT=mode==='zombie'?4:mapKey==='dm'?5:12;
-    if(mapKey==='dm2'){for(const side of [0,1]){const n=wpns.filter(w=>w.type!=='sniper'&&(w.pos.z<200)===!side).length;if(n<2){wpns.push(makeWpn(DM2_GUNS[(Math.random()*DM2_GUNS.length)|0],dm2BaseSpot(side,1)));break;}}}
+    if(mapKey==='dm2'){for(const side of [0,1]){const n=wpns.filter(w=>w.type!=='sniper'&&(w.pos.z<200)===!side).length;if(n<2){wpns.push(makeWpn(dm2Gun(side),dm2BaseSpot(side,1)));break;}}}
     else if(wpns.length<wMax||needMg())wpns.push(makeWpn(randGun(),mapKey==='col'&&mode==='normal'?colEdgeSpot(1):streetSpot(1)));}
   nearWpn=null;let nd=4.2;
   for(const it of wpns){
@@ -3683,12 +3743,12 @@ const nadeMat={flash:new THREE.MeshLambertMaterial({color:0xe8ecef,emissive:0x33
 const NADE_FUSE={flash:1.5,smoke:1.2,frag:1.8,flare:0.9,molotov:3};
 function smokeTex(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(200,204,208,1)');r.addColorStop(.6,'rgba(170,175,180,.8)');r.addColorStop(1,'rgba(160,165,170,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);}
 const SMOKE_TEX=smokeTex();
-function throwNade(e,kind,dir){
+function throwNade(e,kind,dir,power=1){
   if(over||now<e.frozenUntil||e[kind]<=0)return;
   e[kind]--;e.revealUntil=now+0.3;
   if(e===player&&e[kind]<=0&&(kind==='frag'||kind==='flare'||kind==='flash'||kind==='smoke'||(kind==='molotov'&&mode==='normal'))){const j=e.inv.indexOf(kind);if(j>=0)e.inv.splice(j,1);}
   const o=eye(e).addScaledVector(dir,1.2);
-  const v=dir.clone().multiplyScalar(36);v.y+=7;v.add(e.vel.clone().multiplyScalar(0.5));
+  const v=dir.clone().multiplyScalar(36*power);v.y+=7*(0.75+0.25*power);v.add(e.vel.clone().multiplyScalar(0.5)); // power: a long press throws harder and further
   const mesh=new THREE.Mesh(nadeGeo,nadeMat[kind]);mesh.position.copy(o);scene.add(mesh);
   nades.push({kind,owner:e,pos:o,vel:v,fuse:NADE_FUSE[kind],mesh,spin:Math.random()*6});
   if(net)net.send('nade',{o:e.id,k:kind,p:v3a(o),v:v3a(v)});
@@ -3783,7 +3843,14 @@ function updateFlares(dt){
     if(age>=15){if(f.L)f.L.intensity=0;scene.remove(f.glow);scene.remove(f.core);f.glow.material.dispose();flares.splice(i,1);}
   }
 }
-function playerThrow(kind){if(!running||over||mode==='super'||!player.alive||player.mutant)return;throwNade(player,kind,fwd(player.yaw,player.pitch));}
+function playerThrow(kind,power=1){if(!running||over||mode==='super'||!player.alive||player.mutant)return;throwNade(player,kind,fwd(player.yaw,player.pitch),power);}
+// hold a grenade / flashbang / tear gas / molotov slot to wind up: release to throw (a quick tap is the normal throw, a full 1.3s hold is about 1.8x)
+const THROW_K=['frag','flash','smoke','molotov'],TH_MAX=1.3;let throwHold=null;
+const throwPower=t=>t<0.2?1:1+Math.min(1,(t-0.2)/(TH_MAX-0.2))*0.8;
+function chargeFx(){if(!throwHold)return;const t=(performance.now()-throwHold.t0)/1000,k=Math.min(1,Math.max(0,(t-0.2)/(TH_MAX-0.2)));throwHold.el.style.background='linear-gradient(to top,#ffb347cc '+(k*100)+'%,#00000055 '+(k*100)+'%)';}
+function releaseThrow(){if(!throwHold)return;const h=throwHold;throwHold=null;h.el.style.background='';h.el.classList.remove('charging');
+  if(player.inv[h.i]===h.k)playerThrow(h.k,throwPower((performance.now()-h.t0)/1000));}
+addEventListener('pointerup',releaseThrow,true);addEventListener('pointercancel',releaseThrow,true);
 
 // ================= SHRINKING ZONE =================
 const ZSTAGES=[{wait:25,to:220,dur:25,dps:2},{wait:20,to:140,dur:25,dps:4},{wait:20,to:80,dur:20,dps:6},{wait:15,to:35,dur:20,dps:9},{wait:15,to:8,dur:25,dps:14}];
@@ -4173,7 +4240,9 @@ joy.addEventListener('pointermove',e=>{if(e.pointerId===stick.id)moveStick(e);})
 const endStick=e=>{if(e.pointerId!==stick.id)return;stick.id=null;stick.x=stick.y=0;knob.style.transform='';};
 joy.addEventListener('pointerup',endStick);joy.addEventListener('pointercancel',endStick);joy.addEventListener('lostpointercapture',endStick);
 const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
-$('inv').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot');if(!b||b.classList.contains('empty'))return;e.preventDefault();e.stopPropagation();usePU(+b.dataset.i);});
+$('inv').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot');if(!b||b.classList.contains('empty'))return;e.preventDefault();e.stopPropagation();const i=+b.dataset.i,k=player.inv[i];
+  if(THROW_K.includes(k)&&isStack(k)&&player.alive&&running&&!over&&!paused){throwHold={i,k,t0:performance.now(),el:b};b.classList.add('charging');return;}
+  usePU(i);});
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
   if(e.code==='Escape'){e.preventDefault();if(!$('gearMenu').classList.contains('hidden'))closeMenu();else if(paused)setPaused(false);else openMenu();return;}
@@ -4251,6 +4320,8 @@ function chips(e){
   if(now<e.slowUntil)a.push('🐌 '+s(e.slowUntil));
   if(now<e.frozenUntil)a.push('❄ '+s(e.frozenUntil));
   if(now<(e.zapUntil||0))a.push('⚡ '+s(e.zapUntil));
+  if(now<(e.netUntil||0))a.push('🕸 '+s(e.netUntil));
+  if(e.rc)a.push('🛸 '+e.rc.hp.toFixed(0)+'hp '+s(e.rc.until));
   if(now<e.stunUntil)a.push('🌩 '+s(e.stunUntil));
   return a.map(x=>'<span class="chip">'+x+'</span>').join('');
 }
@@ -4415,11 +4486,12 @@ function updateHUD(){
   if(sk){const key2='skill'+sk+selSlot+(isStack(sk)?player[sk]:'');if(key2!==lastWeapon){lastWeapon=key2;fb.classList.remove('bomb','slash','special','sniper','giant','gold');fb.classList.add('skill');
     $('fireIco').innerHTML=artOf(sk)?'<img src="'+artOf(sk)+'" alt="">':PU[sk].icon;const nm=PU[sk].name.replace(/^(Homing |Reverse |Time |Domain )/,m=>m==='Domain '?'':m);$('fireLab').style.fontSize=nm.length>9?'9px':'';$('fireLab').textContent=nm+(isStack(sk)?' ×'+player[sk]:'');}}
   else if(fb.classList.contains('skill')){fb.classList.remove('skill');$('fireLab').style.fontSize='';}
-  if(!sk){const wk=(isGiant(player)?'giant':'')+(isDragon(player)?'dragon':'')+(player.special||player.weapon)+(player.special?player.specialN+(player.shadowMark?'r':''):player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
+  if(!sk){const wk=(player.rc?'rc'+player.rc.kind+player.rc.ammo:'')+(isGiant(player)?'giant':'')+(isDragon(player)?'dragon':'')+(player.special||player.weapon)+(player.special?player.specialN+(player.shadowMark?'r':''):player.weapon==='bazooka'?player.ammo:'')+(usesMag(player,player.weapon)?'m'+magOf(player)+(reloading(player)?'r':''):'');
   if(wk!==lastWeapon&&!player.arrowT){lastWeapon=wk;const wn=isGiant(player)?'giant':isDragon(player)?'dragon':player.special||player.weapon;fb.classList.remove('bomb','slash','special','ak47','sniper','bazooka','poison','magma');if(player.special)fb.classList.add('special');else if(wn!=='gun')fb.classList.add(wn);
     $('fireIco').textContent={dragon:'🐉',sparkballs:'⚡',homing:'🚀',antigrav:'🌀',timefreeze:'⏸',domain:'🔮',gatling:'🔩',claw:'🩸',shotgun:'💥',sticky:'🍯',meteor:'☄',firestorm:'🌪',bomb:'💣',slash:'⚔',gun:mode==='super'&&!isGiant(player)?'🔥':'◎',mega:'🗡',giant:'⚔',blackhole:'🕳',eball:'🌕',laser:'🔴',magma:'🌋',ak47:'⁞',mg:'⫶',m4:'⌖',sniper:'⌖',bazooka:'🚀',poison:'☣',arrow:'🏹'}[wn];
     {const ak=mode==='super'&&!isGiant(player)?(isDragon(player)?'dragon':SPECIAL_ART[wn]):null;if(ak)$('fireIco').innerHTML='<img src="icons/pu-'+ak+'.png" alt="">';}
     $('fireLab').textContent=wn==='dragon'?'BREATHE':wn==='shadow'?(player.shadowMark?'RETURN':'SHADOW'):wn==='sparkballs'?'SPARKS':wn==='arrow'?'ARROW':wn==='magma'&&player.special?'MAGMA':wn==='poison'&&player.special?'POISON':wn==='mega'?'MEGA ×'+player.specialN:wn==='sticky'?'STICKY ×'+player.specialN:wn==='eball'?'BALL ×'+player.specialN:wn==='bazooka'?'ROCKET '+player.ammo:usesMag(player,wn)&&!player.special?(reloading(player)?'RELOAD':(player.mag<=0?'EMPTY':player.mag+'/'+MAGS[wn])):{homing:'MISSILES',antigrav:'GRAVITY',timefreeze:'T-FREEZE',domain:'DOMAIN',gatling:'GATLING',claw:'CLAW',shotgun:'SHOTGUN',bomb:'BOMB',slash:'SLASH',gun:'FIRE',mega:'MEGA',blackhole:'HOLE',meteor:'METEOR',firestorm:'STORM',giant:'GIANT',laser:'LASER',magma:'MAGMA',ak47:'AK-47',m4:'M4A1',sniper:'SCOPE',poison:'POISON'}[wn];}
+    if(player.rc){const r=player.rc;$('fireIco').textContent=r.kind==='boom'?'💥':r.kind==='net'?'🕸':'🔫';$('fireLab').textContent=r.kind==='boom'?'EXPLODE':r.kind==='net'?'NET '+r.ammo:'SHOOT '+r.ammo;}
   }
   $('stealthv').style.opacity=hidden(player)?1:now<player.stealthUntil?0.5:0;
   $('scope').style.opacity=scoping?1:0;$('scope').classList.toggle('holo',player.weapon==='m4');$('cross').style.opacity=scoping?0:1;
@@ -4521,7 +4593,7 @@ function resetGame(seed,roster,myId){
   resetZone(seed);
   // SuperHuman: two of every power-up type (one on the ground, one in the air), one per square of a checkerboard.
   // Freeze is the exception: only one of it, so only one freeze is ever out at a time.
-  const want=mapKey==='dm2'?12:(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU+(mode==='super'?6:0):0);
+  const want=mapKey==='dm2'?14:(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU+(mode==='super'?6:0):0);
   while(pus.length<want)pus.push(makePU(pus.length%2===0));
   for(const pu of pus){pu.cell=null;pu.fixedType=null;pu.placed=false;pu.colOff=false;}
   if(mode==='super'){
@@ -4538,7 +4610,7 @@ function resetGame(seed,roster,myId){
   if(mode!=='super'&&authority()){
     // a gun near every spawn, the rest around the city
     if(mapKey==='dm2'){ // two random guns in each base, and a sniper rifle on each wall at the top of the stairs
-      for(const side of [0,1]){for(let k=0;k<2;k++)wpns.push(makeWpn(DM2_GUNS[(Math.random()*DM2_GUNS.length)|0],dm2BaseSpot(side,1)));
+      for(const side of [0,1]){for(let k=0;k<2;k++)wpns.push(makeWpn(dm2Gun(side),dm2BaseSpot(side,1)));
         const sp=new THREE.Vector3(200,DM2.wallH+1.3,DM2.wall0+2.5);if(side){sp.x=400-sp.x;sp.z=400-sp.z;}wpns.push(makeWpn('sniper',sp));}
     }else{
     ents.forEach((e,i)=>{const SP=spawnList(),[sx,sz]=SP[i%SP.length];let p=new THREE.Vector3(sx+(sx<W/2?12:-12),1,sz);if(solidAt(p.x,1,p.z))p=new THREE.Vector3(sx,1,sz+(sz<W/2?12:-12));if(solidAt(p.x,1,p.z))p.set(sx+3,1,sz);if(mapKey==='col'&&mode==='normal')p=colEdgeSpot(1,Math.hypot(sx-COL_C,sz-COL_C)>20?Math.atan2(sz-COL_C,sx-COL_C):null);wpns.push(makeWpn(randGun(),p));});
@@ -4628,7 +4700,7 @@ const PU_INFO={
   magma:m=>m==='super'?'One cast: the ground where you aim (up to 30m away) turns into burning lava over a 50m × 50m area for 10s, burning and slowing (20%) anyone standing on it except you':'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
   laser:()=>'Your next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches and cutting into buildings',
-  drone:m=>m==='super'?'Homing missiles: your next attack launches 10 missiles that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each':(m==='normal'?'Up to 3 drones circle you. Each one shoots an enemy within 30m for 20 damage, every 10s, and lights up the dark. They stay until you die':'Auto-shoots the nearest enemy every 1s at short range. Yours for the rest of the match'),
+  drone:m=>m==='super'?'Homing missiles: your next attack launches 10 missiles that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each':(m==='normal'?'A remote-control drone (exploding, net or pistol). Using it switches your view to the drone for 25s: the walk stick flies it where you look and fire explodes it (85 damage), drops a net (enemies 80% slower for 4s, 3 nets) or shoots its pistol (24 shots). Your body stays where it is, and enemies can shoot the drone down (40 HP). (Bots still get the old drones: up to 3 drones circle you. Each one shoots an enemy within 30m for 20 damage, every 10s, and lights up the dark. They stay until you die)':'Auto-shoots the nearest enemy every 1s at short range. Yours for the rest of the match'),
   meteor:()=>'Your next attack marks the spot at your crosshair, and 20 meteors rain down on it for 5s',
   firestorm:()=>'Your next attack casts a wide fire blast at your crosshair, then the flames are sucked into a fire tornado that pulls in, lifts and burns enemies for 4s',
   sticky:()=>'Your next 3 attacks throw sticky bombs that cling to whoever or whatever they hit and explode 5s later',
@@ -4847,7 +4919,8 @@ function update(dt){
     const m=Math.hypot(ix,iz);if(m>1){ix/=m;iz/=m;}
     const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
     player.walk.set(-sy*iz+cy*ix,0,-cy*iz-sy*ix);
-    if(keys.Space||jumpHeld)jump(player);
+    if(player.rc){player.rc.inX=ix;player.rc.inZ=iz;player.walk.set(0,0,0);} // flying the drone: the stick steers it, your body stands still
+    if((keys.Space||jumpHeld)&&!player.rc)jump(player);
     const wantFire=!over&&(shooting||mouseFire||keys.KeyF);
     if(selSlot>=0&&player.inv.length&&!player.mutant){if(wantFire&&!selHeld){selHeld=true;useSelected();}else if(!wantFire)selHeld=false;scoping=false;}
     else if(selHeld&&wantFire){scoping=false;} // still holding from using a skill: don't start shooting
@@ -4959,6 +5032,7 @@ function render(dt){
   if(running&&player.alive){
     player.gk=(player.gk||0)+((isGiant(player)?1:0)-(player.gk||0))*(1-Math.exp(-5*dt));
     camera.position.set(player.pos.x,player.pos.y+0.9+player.gk*(giantH()-HY-2.4),player.pos.z);
+    if(player.rc)camera.position.copy(player.rc.pos); // looking through the drone's camera
     if(shake>0.01){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake;camera.position.z+=(Math.random()-.5)*shake;}
     shake*=Math.exp(-7*dt);
     camera.rotation.set(player.pitch,player.yaw,0);
@@ -4978,8 +5052,9 @@ function render(dt){
   }
   if(Math.abs(camera.fov-fov)>0.01){camera.fov=fov;camera.updateProjectionMatrix();}
   // viewmodel
-  const fbHand=player.weapon==='gun'&&mode==='super'&&!isGiant(player)&&!isDragon(player);vmFire.visible=fbHand;vmGun.visible=player.weapon==='gun'&&!fbHand;vmBomb.visible=player.weapon==='bomb';vmSword.visible=player.weapon==='slash'||isGiant(player);if(isGiant(player)){vmGun.visible=vmBomb.visible=false;}vm.visible=running&&player.alive&&!scoping&&!player.mutant;
+  const fbHand=player.weapon==='gun'&&mode==='super'&&!isGiant(player)&&!isDragon(player);if(player.rc){vm.visible=false;}else vm.visible=true;vmFire.visible=fbHand;vmGun.visible=player.weapon==='gun'&&!fbHand;vmBomb.visible=player.weapon==='bomb';vmSword.visible=player.weapon==='slash'||isGiant(player);if(isGiant(player)){vmGun.visible=vmBomb.visible=false;}vm.visible=running&&player.alive&&!scoping&&!player.mutant;
   for(const k in vmW)vmW[k].visible=player.weapon===k&&!isGiant(player)&&!isDragon(player);
+  if(player.rc){vmGun.visible=vmBomb.visible=vmSword.visible=vmFire.visible=false;for(const k in vmW)vmW[k].visible=false;} // flying a drone: no gun in view
   vmDragon.visible=isDragon(player);if(vmDragon.visible){vmFire.visible=vmGun.visible=vmBomb.visible=vmSword.visible=false;const br=now-(player.breathT||-9)<0.15,o=vmDragon.userData;o.op+=((br?1:0)-o.op)*Math.min(1,dt*12);o.jaw.rotation.x=0.05+o.op*0.45;o.top.rotation.x=-o.op*0.12;o.glow.material.opacity=0.2+o.op*0.8;}
   {const sp=vmW.gatling.getObjectByName('spin');gatSpin=Math.max(0,gatSpin-dt*3);if(player.weapon==='gatling'&&now-(player.lastShotT||-9)<0.12)gatSpin=Math.min(1,gatSpin+dt*8);sp.rotation.z+=gatSpin*dt*28;}
   vmSword.scale.setScalar(isGiant(player)?1.6:1);
@@ -5285,9 +5360,10 @@ const FL={stealth:1,shield:2,frozen:4,slow:8,drone:16,burn:32,dash:64,blind:128,
 function packState(e){
   let f=0;if(hidden(e))f|=FL.stealth;if(now<e.shieldUntil)f|=FL.shield;if(now<e.frozenUntil)f|=FL.frozen;if(now<e.slowUntil)f|=FL.slow;
   if(now<e.droneUntil){f|=FL.drone;if((e.droneN||0)>=2)f|=FL.d2;if((e.droneN||0)>=3)f|=FL.d3;}if(now<e.burnUntil)f|=FL.burn;if(e.dashT>0)f|=FL.dash;if(now<e.blindUntil)f|=FL.blind;if(e.torch&&e.torchOn)f|=FL.torch;if(isGiant(e))f|=FL.giant;if(isDragon(e))f|=FL.dragon;if(now-(e.breathT||-9)<0.15){f|=FL.breath;}if(e.mutant)f|=FL.mut;
-  return{p:v3a(e.pos),v:v3a(e.vel),y:+e.yaw.toFixed(3),pt:+e.pitch.toFixed(3),h:+e.hp.toFixed(1),d:e.deaths||0,a:[Math.round(e.vest),Math.round(e.helm)],w:e.weapon,b:e.base,f,al:e.alive?1:0,k:e.kills};
+  return{p:v3a(e.pos),v:v3a(e.vel),y:+e.yaw.toFixed(3),pt:+e.pitch.toFixed(3),h:+e.hp.toFixed(1),d:e.deaths||0,a:[Math.round(e.vest),Math.round(e.helm)],w:e.weapon,b:e.base,f,al:e.alive?1:0,k:e.kills,rc:e.rc?[...v3a(e.rc.pos),RC_KINDS.indexOf(e.rc.kind)]:0};
 }
 function applyNetState(id,v){
+  {const e=entById(id);if(e&&!owned(e)){if(v.rc){if(!e.rc){e.rc={owner:e,kind:RC_KINDS[v.rc[3]]||'gun',pos:new THREE.Vector3(),vel:new THREE.Vector3(),hp:RC_HP,until:now+99,ammo:0,ready:1e9,inX:0,inZ:0,mesh:rcMesh(RC_KINDS[v.rc[3]]||'gun')};rcList.push(e.rc);}e.rc.pos.set(v.rc[0],v.rc[1],v.rc[2]);e.rc.until=now+1.5;}else if(e.rc)endRC(e.rc,false);}}
   const e=entById(id);if(!e||owned(e)||!v.p)return;
   e.net={p:new THREE.Vector3(...v.p),v:new THREE.Vector3(...v.v),t:now};
   if(!e.seen){e.pos.copy(e.net.p);e.seen=true;}
@@ -5446,7 +5522,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={xCrates,placeMine,mines,get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={nades,rcList,launchRC,throwNade,get throwHold(){return throwHold},xCrates,placeMine,mines,get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
