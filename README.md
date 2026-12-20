@@ -109,6 +109,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **Self damage (Normal and Zombie):** your own bazooka rockets and bombs hurt you if you're caught in the blast. A self-kill shows in the kill feed as "<name> killed himself" ("YOU killed yourself" for you).
 - **Typing on a phone held upright:** the game turns itself sideways, so tapping the name or room-code box opens an upright typing bar at the top of the phone, right above the keyboard. DONE (or the keyboard's Enter) puts the text back; Enter in the room code also joins.
 - **Room cleanup:** the host's game checks in every 20 seconds. A room is deleted when its host leaves, and any room that hasn't checked in for 3 minutes, or has no players left, is deleted the next time anyone creates or joins a room.
+- **SuperHuman kill feed:** every kill line uses a skull-and-crossbones icon in place of the weapon or power-up icon.
 - **🧭 Compass** (Normal Mode, Deathmatch and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance.  In SuperHuman it instead locks on to one random enemy, shows their name and distance, and keeps pointing at them until they are killed or you die.
 - In Deathmatch everyone starts with a 🔦 flashlight and keeps it after respawning.
 - Player names aren't shown over fighters in any mode.

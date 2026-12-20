@@ -88,6 +88,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 #kfeed{top:calc(94px + var(--st));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;z-index:4}
 .kf{background:#000b;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:6px;transition:opacity .4s;color:#e8eefc}
 .kf.me{box-shadow:inset 0 0 0 1px #ffd16688}.kf.out{opacity:0}.kf b{font-weight:900}.kf b.you{color:#7dffb0}
+.kf-skull{width:20px;height:20px;display:inline-block;vertical-align:middle}
 .kf-gun{width:34px;height:15px;display:inline-block;color:#fff}.kf-hs{width:18px;height:18px;margin-left:-2px;display:inline-block}
 #streak{top:32%;left:50%;transform:translate(-50%,-50%) scale(.6);font-size:38px;font-weight:900;letter-spacing:.04em;white-space:nowrap;opacity:0;pointer-events:none;color:#ffd166;text-shadow:0 0 18px #ff8a00,0 3px 0 #7a3b00,0 6px 14px #000;z-index:6}
 #streak.on{opacity:1}#streak.go{animation:streakIn 2.6s ease-out forwards}
@@ -473,7 +474,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 84</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 85</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1976,6 +1977,7 @@ const GUN_SVG={
 };
 const HOW_ICON={dragon:'🐉',sparks:'⚡',frag:'🧨',mine:'🪤',molotov:'🍾',magma:'🌋',bazooka:null,boom:'💥',slash:'⚔',mega:'🗡',bomb:'💣',drone:'🛸',homing:'🚀',arrow:'🏹',claw:'🩸',poison:'☣',laser:'🔴',eball:'🌕',blackhole:'🕳',meteor:'☄',firestorm:'🌪',lightning:'🌩',sticky:'🍯',giant:'⚔',fire:'🔥'};
 function howIcon(how){
+  if(mode==='super')return '<img class="kf-skull" src="icons/kill-skull.png" alt="killed">'; // SuperHuman: one skull for every kill
   if(!how)return '💀';const hs=how.startsWith('hs:'),k=hs?how.slice(3):how;
   const g=GUN_SVG[k]?'<svg class="kf-gun" viewBox="0 0 36 16" fill="currentColor">'+GUN_SVG[k]+'</svg>':(HOW_ICON[k]||'💥');
   return g+(hs?'<img class="kf-hs" src="icons/headshot.png" alt="Headshot" title="Headshot">':'');
