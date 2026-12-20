@@ -505,7 +505,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="stickSens"><i>🕹</i><span>Joystick sensitivity<small id="sensVal">100%</small></span><input type="range" id="stickSens" min="50" max="200" step="10" value="100" aria-label="Joystick sensitivity"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 91</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 92</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1653,7 +1653,7 @@ function damage(e,amt,src,quiet){
 function killEnt(e,src){
   if(!e.alive)return;
   if(rule==='zombie'&&!e.mutant&&(!src||src.mutant)){mutate(e,src);return;}
-  e.alive=false;e.hp=0;e.dashT=0;e.giantUntil=0;e.dragonUntil=0;e.glideUntil=0;e.shadowMove=null;e.deaths=(e.deaths||0)+1;
+  e.alive=false;e.hp=0;e.dashT=0;e.giantUntil=0;e.dragonUntil=0;e.droneUntil=0;e.droneN=0;e.droneCD=null;e.glideUntil=0;e.shadowMove=null;e.deaths=(e.deaths||0)+1;
   if(respawning()&&owned(e))e.respawnAt=now+RESPAWN;
   if(src&&src!==e){src.kills++;if(rule==='zombie')src.pts=(src.pts||0)+MUT_PTS;}
   bumpStreak(e,src);
@@ -1668,7 +1668,7 @@ function respawn(e){
   const keep={pos:e.pos,vel:e.vel,dashDir:e.dashDir,walk:e.walk,wallDir:e.wallDir,stuckPos:e.stuckPos,id:e.id,name:e.name,color:e.color,slot:e.slot,local:e.local,model:e.model,spot:e.spot,lens:e.lens,kills:e.kills,deaths:e.deaths,isAI:e.isAI,torch:e.torch,torchOn:e.torchOn};
   Object.assign(e,makeEnt(e.isAI),keep);
   // timed forms and effects that makeEnt doesn't list: back to a plain fighter
-  clearShadowMark(e);Object.assign(e,{dragonUntil:0,glideUntil:0,breathT:-9,breathDir:null,shadowMove:null,smokeFollowUntil:0,zapUntil:0,lavaSlowUntil:0,compassTgt:null,fbT:-9,arrowT:0,_zt:null});
+  clearShadowMark(e);Object.assign(e,{droneUntil:0,droneN:0,droneCD:null,droneFire:0,dragonUntil:0,glideUntil:0,breathT:-9,breathDir:null,shadowMove:null,smokeFollowUntil:0,zapUntil:0,lavaSlowUntil:0,compassTgt:null,fbT:-9,arrowT:0,_zt:null});
   // the flashlight stays yours for the whole match (Deathmatch hands everyone one)
   if(mapKey==='dm'&&!e.torch){e.torch=true;e.torchOn=true;}
   let best=null,bd=-1;
@@ -1689,7 +1689,7 @@ const MUT_HP=100,CHARGE_CD=6,CHARGE_RANGE=34,MUT_PTS=500; // a mutant kill (eith
 function mutate(e,src,remote){
   if(!e||e.mutant||over||rule!=='zombie')return;
   e.mutant=true;e.alive=true;e.hp=MUT_HP;e.vest=0;e.helm=0;e.weapon='claw';e.base='claw';e.weaponUntil=0;e.special=null;e.specialN=0;e.inv=[];
-  e.torch=false;e.torchOn=false;e.nvgUntil=1e9;e.flare=0;e.frag=0;e.stealthUntil=0;e.droneUntil=0;e.burnUntil=0;e.shieldUntil=now+2;e.chargeReady=now+2;e.chargeT=0;e.fireReady=now+1;
+  e.torch=false;e.torchOn=false;e.nvgUntil=1e9;e.flare=0;e.frag=0;e.stealthUntil=0;e.droneUntil=0;e.droneN=0;e.droneCD=null;e.burnUntil=0;e.shieldUntil=now+2;e.chargeReady=now+2;e.chargeT=0;e.fireReady=now+1;
   if(src&&src.mutant&&src!==e){src.kills++;src.pts=(src.pts||0)+MUT_PTS;}
   if(!remote&&net)net.send('mutate',{id:e.id,by:src?src.id:null});
   if(e.model&&!e.model.mut){const m=e.model;m.mut=makeMutantMesh();m.g.add(m.mut);m.g.children.forEach(c=>{if(c!==m.mut)c.visible=false;});}
