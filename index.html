@@ -509,7 +509,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 98</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 99</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2366,7 +2366,7 @@ function rayMarch(o,d,maxD,ignore){
   return maxD;
 }
 function fire(e,dir,origin){
-  if(e.rc){rcFire(e.rc,dir);return;}
+  if(e.rc){if(!e.isAI)rcFire(e.rc,dir);return;} // a bot's drone goes off when it reaches someone
   if(over||now<e.frozenUntil||now<e.fireReady||now<(e.zapUntil||0))return;
   if(!origin)origin=eye(e).addScaledVector(dir,1);
   if(e.mutant){e.fireReady=now+0.65;claw(e,dir);return;}
@@ -2565,7 +2565,7 @@ function updateProjs(dt){
     for(let s=0;s<n&&!dead;s++){
       pr.pos.addScaledVector(pr.vel,dt/n);
       const p=pr.pos;
-      if(rcList.length&&pr.kind!=='net'){const d=rcList.find(r=>r.owner!==pr.owner&&r.pos.distanceTo(p)<1);if(d){if(owned(d.owner)&&!pr.bomb){d.hp-=pr.dmg||10;burst(p,0x9fe8ff,6);if(d.hp<=0)endRC(d,true);}else burst(p,0x9fe8ff,4);if(pr.bomb&&!pr.ghost)boom(p);dead=true;break;}}
+      if(rcList.length&&pr.kind!=='net'){const d=rcList.find(r=>r.owner!==pr.owner&&!r.falling&&r.pos.distanceTo(p)<1);if(d){if(owned(d.owner)&&!pr.bomb){d.hp-=pr.dmg||10;burst(p,0x9fe8ff,6);if(d.hp<=0)endRC(d,true);}else burst(p,0x9fe8ff,4);if(pr.bomb&&!pr.ghost)boom(p);dead=true;break;}}
       const hr=pr.kind==='eball'?1.7:pr.kind==='net'?1.1:pr.bomb?0.6:0.3;let tgt=null;for(const o of ents)if(o!==pr.owner&&o.alive&&!sameSide(o,pr.owner)&&inBox(p,o,hr+(o.mutant?0.9:0))){tgt=o;break;}
       let zt=null;if(!tgt&&zombies.length)for(const z of zombies)if(z.alive&&inBox(p,z,pr.kind==='eball'?1.7:pr.bomb?0.6:0.35)){zt=z;break;}
       if(zt){if(!pr.ghost){if(pr.bomb){pr.hitT=zt;boom(p);}else hitZombie(zt,pr.st==='pellet'&&pr.owner&&pr.owner.pos.distanceTo(zt.pos)<14?9999:pr.dmg,pr.owner);}else if(!pr.bomb)burst(p,0x7dff4d,3);dead=true;}
@@ -3054,7 +3054,7 @@ function placePU(pu){
     else if(pu.road||mode!=='super'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
     else{const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20),y=2.6+(Math.random()<.5?jumpReach():0);if(Math.random()<.5)p.set(m,y,a);else p.set(a,y,m);} // on the street or one jump above it
     if(freeSpot(p))break;}
-  setPUType(pu,(mode==='super'&&pu.fixedType)||dm2Type(pu)||pickType());if(pu.type==='drone')pu.droneKind=RC_KINDS[(Math.random()*3)|0];pu.pos.copy(p);pu.active=true;pu.placed=true;
+  setPUType(pu,(mode==='super'&&pu.fixedType)||dm2Type(pu)||pickType());if(pu.type==='drone')pu.droneKind=RC_KINDS[(Math.random()*RC_KINDS.length)|0];pu.pos.copy(p);pu.active=true;pu.placed=true;
   pu.g.visible=true;pu.g.position.copy(p);pu.g.scale.setScalar(mapKey==='dm2'?0.5:1);
 }
 function setPUType(pu,k){
@@ -3106,8 +3106,7 @@ function applyPU(e,k,use){
   else if(k==='antigrav'){e.special='antigrav';e.specialN=1;}
   else if(k==='blackhole'||k==='mega'||k==='eball'||k==='laser'||k==='meteor'||k==='firestorm'||k==='sticky'){e.special=k;e.specialN=k==='eball'||k==='sticky'?3:1;}
   else if(k==='drone'&&mode==='super'){e.special='homing';e.specialN=1;}
-  else if(k==='drone'&&mode==='normal'&&!e.isAI&&use){launchRC(e,(e.rcKinds&&e.rcKinds.shift())||RC_KINDS[(Math.random()*3)|0]);}
-  else if(k==='drone'&&mode==='normal'){e.droneN=Math.min(DRONE_MAX,(e.droneN||0)+1);e.droneUntil=Infinity;(e.droneCD||(e.droneCD=[0,0,0]))[e.droneN-1]=now+1;}
+  else if(k==='drone'&&mode==='normal'){if(use||e.isAI){if(e.rcKinds)e.rcKinds.shift();launchRC(e,'boom');}}
   else if(k==='drone'){e.droneUntil=Infinity;e.droneFire=now+1;}
   else if(k==='stealth'){e.stealthUntil=now+10;e.revealUntil=0;}
   else if(k==='vest'){e.vest=50;}
@@ -3453,7 +3452,7 @@ function spawnArrow(p,dir,owner,remote){
 }
 // ---- Remote-controlled drones (Normal Mode): you see through its camera and fly it with the stick (it goes where you look);
 // fire explodes it, shoots its pistol, or drops a net (80% slower for 4s). Enemies can shoot it down.
-const RC_KINDS=['boom','net','gun'],RC_NAME={boom:'EXPLODING DRONE',net:'NET DRONE',gun:'PISTOL DRONE'},RC_COL={boom:0xff4a3a,net:0x9fe8ff,gun:0xffd166};
+const RC_KINDS=['boom'],RC_NAME={boom:'EXPLODING DRONE',net:'NET DRONE',gun:'PISTOL DRONE'},RC_COL={boom:0xff4a3a,net:0x9fe8ff,gun:0xffd166};
 const RC_T=25,RC_HP=40,RC_SPEED=22,rcList=[];
 function rcMesh(kind){const g=new THREE.Group(),dk=new THREE.MeshLambertMaterial({color:0x2c3138}),lt=new THREE.MeshBasicMaterial({color:RC_COL[kind]});
   const body=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.22,0.6),dk);g.add(body);const eye=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.12,0.06),lt);eye.position.set(0,-0.02,-0.32);g.add(eye);
@@ -3466,7 +3465,7 @@ function rcMesh(kind){const g=new THREE.Group(),dk=new THREE.MeshLambertMaterial
   g.userData.rot=rot;scene.add(g);return g;}
 function launchRC(e,kind){
   if(e.rc)return;const p=eye(e).addScaledVector(fwd(e.yaw,0),1.5);p.y+=0.6;
-  const rc={owner:e,kind,pos:p,vel:new THREE.Vector3(),hp:RC_HP,until:now+RC_T,ammo:kind==='gun'?24:kind==='net'?3:1,ready:now+0.4,inX:0,inZ:0,mesh:rcMesh(kind)};
+  const rc={owner:e,kind,pos:p,vel:new THREE.Vector3(),hp:RC_HP,until:now+RC_T,falling:false,fallT:now,ammo:kind==='gun'?24:kind==='net'?3:1,ready:now+0.4,inX:0,inZ:0,mesh:rcMesh(kind)};
   e.rc=rc;rcList.push(rc);tone(500,900,.25,'sawtooth',.05);
   if(e===player)setTimeout(()=>{if(e.rc)toast('🛸 stick to fly (it goes where you look) · fire to '+(kind==='boom'?'explode':kind==='net'?'drop a net':'shoot'),'#cfe9ff');},1400);
 }
@@ -3476,7 +3475,7 @@ function endRC(rc,shotDown){
 }
 function rcFire(rc,dir){
   if(now<rc.ready||!running||over)return;const e=rc.owner;
-  if(rc.kind==='boom'){explode(rc.pos.clone(),e,{R:1.4,DR:8,DMG:85,KB:24,sc:6,vol:.7});endRC(rc,false);return;}
+  if(rc.kind==='boom'){rcBoom(rc);return;}
   if(rc.ammo<=0){if(e===player)toast('🛸 Out of '+(rc.kind==='net'?'nets':'ammo'),'#ffd0c0');rc.ready=now+0.6;return;}
   rc.ammo--;
   if(rc.kind==='gun'){rc.ready=now+0.28;const o=rc.pos.clone().addScaledVector(dir,0.6),v=dir.clone().add(rv(0.01)).normalize().multiplyScalar(240);
@@ -3484,10 +3483,31 @@ function rcFire(rc,dir){
   else{rc.ready=now+1;const o=rc.pos.clone().addScaledVector(dir,0.8),v=dir.clone().multiplyScalar(55);
     addProj({bomb:false,kind:'net',dmg:0,owner:e,pos:o,vel:v,life:1.4,mesh:(()=>{const m=projMesh('net','',e);m.position.copy(o);scene.add(m);return m;})()},'net');noise(.25,.2,900,'bandpass',300);}
 }
+function rcBoom(rc){const p=rc.pos.clone();explode(p,rc.owner,{R:1.4,DR:8,DMG:85,KB:24,sc:6,vol:.8});bigBoomFx(p);endRC(rc,false);}
+// fireball, flash, shock ring, smoke and flying sparks
+const ringMat=new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+const booms=[];
+function bigBoomFx(p){
+  for(let k=0;k<26;k++){const a=Math.random()*6.28,b=Math.random()*1.4,sp=6+Math.random()*10;firePuff(p.x,p.y,p.z,Math.cos(a)*Math.cos(b)*sp,Math.sin(b)*sp+2,Math.sin(a)*Math.cos(b)*sp,false);}
+  for(let k=0;k<14;k++)smokePS.spawn(p.x+(Math.random()-.5)*3,p.y+Math.random()*2,p.z+(Math.random()-.5)*3,(Math.random()-.5)*4,2+Math.random()*3,(Math.random()-.5)*4,1.6+Math.random(),DR_SMOKE[(Math.random()*4)|0],1.2+Math.random()*1.6);
+  for(let k=0;k<30;k++){tc.set(Math.random()<.5?0xffd060:0xff6a1a);sparks.spawn(p.x,p.y,p.z,(Math.random()-.5)*36,Math.random()*22,(Math.random()-.5)*36,.6+Math.random()*.4,tc,.25+Math.random()*.3);}
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.6,1.2,40),ringMat.clone());ring.rotation.x=-Math.PI/2;ring.position.copy(p);scene.add(ring);
+  const flash=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffe0a0,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));flash.position.copy(p);flash.scale.set(10,10,1);scene.add(flash);
+  booms.push({ring,flash,t0:now});if(p.distanceTo(camera.position)<30)shake=Math.max(shake,1.2*(1-p.distanceTo(camera.position)/30));
+}
+function updateBooms(){for(let i=booms.length-1;i>=0;i--){const b=booms[i],k=(now-b.t0)/0.7;if(k>=1){scene.remove(b.ring);scene.remove(b.flash);b.ring.geometry.dispose();b.ring.material.dispose();b.flash.material.dispose();booms.splice(i,1);continue;}
+  b.ring.scale.setScalar(1+k*12);b.ring.material.opacity=.9*(1-k);b.flash.scale.setScalar(10+k*14);b.flash.material.opacity=Math.max(0,1-k*2.2);}}
 function netBurst(p){for(let n=0;n<10;n++){tc.set(0xcfe9ff);sparks.spawn(p.x,p.y,p.z,(Math.random()-.5)*8,Math.random()*5,(Math.random()-.5)*8,.4,tc,.3);}}
 function updateRC(dt){
   for(let i=rcList.length-1;i>=0;i--){const rc=rcList[i],e=rc.owner;
-    if(!e.alive||now>rc.until||over){if(e===player&&now>rc.until)toast('🛸 Drone battery empty','#ffd0c0');endRC(rc,false);continue;}
+    if(over){endRC(rc,false);continue;}
+    if(owned(e)&&(!e.alive||rc.falling)){ // its pilot is down (or the battery died): it drops out of the sky and goes off where it lands
+      if(!rc.falling){rc.falling=true;rc.fallT=now;}if(e.rc===rc)e.rc=null; // you're out of it (and back in your own eyes)
+      rc.vel.x*=Math.exp(-dt);rc.vel.z*=Math.exp(-dt);rc.vel.y-=G*dt;const n=rc.pos.clone().addScaledVector(rc.vel,dt);rc.mesh.rotation.z+=dt*6;
+      if(solidAt(n.x,n.y-0.3,n.z)||n.y<0.4||now-rc.fallT>6){rcBoom(rc);continue;}rc.pos.copy(n);rc.mesh.position.copy(rc.pos);for(const r of rc.mesh.userData.rot)r.rotation.y+=dt*10;continue;}
+    if(now>rc.until){if(owned(e)){if(e===player)toast('🛸 Drone battery empty · it falls','#ffd0c0');rc.falling=true;rc.fallT=now;if(e.rc===rc)e.rc=null;}else endRC(rc,false);continue;}
+    if(owned(e)&&e.isAI){ // bots fly theirs straight at the nearest enemy and set it off when close
+      const t=nearestEnemy(e,false);if(t){const to=eye(t).sub(rc.pos),d=to.length();if(d<3.2){rcBoom(rc);continue;}to.normalize();e.yaw=Math.atan2(-to.x,-to.z);e.pitch=Math.asin(Math.max(-1,Math.min(1,to.y)));rc.inZ=1;rc.inX=0;}else rc.inZ=0;e.walk&&e.walk.set(0,0,0);}
     if(owned(e)){const f=fwd(e.yaw,e.pitch),r=new THREE.Vector3(Math.cos(e.yaw),0,-Math.sin(e.yaw)),want=f.multiplyScalar(rc.inZ*RC_SPEED).addScaledVector(r,rc.inX*RC_SPEED);
       rc.vel.lerp(want,1-Math.exp(-5*dt));const n=rc.pos.clone().addScaledVector(rc.vel,dt);
       if(solidAt(n.x,n.y,n.z)||n.y<0.6||n.y>Math.min(CEIL-1,60)||n.x<1||n.z<1||n.x>W-1||n.z>W-1){rc.vel.multiplyScalar(-0.3);}else rc.pos.copy(n);}
@@ -3496,7 +3516,7 @@ function updateRC(dt){
   }
 }
 function updateArrows(dt){
-  if(rcList.length)updateRC(dt);
+  if(rcList.length)updateRC(dt);if(booms.length)updateBooms();
   chargeFx();
   if(cityScenery.visible){shoreMat.uniforms.uT.value=now;shoreMat.uniforms.fogF.value=scene.fog.far;shoreMat.uniforms.fogN.value=scene.fog.near;}
   if(wArrows.length)WIND_TEX.offset.x-=dt*2.4;
@@ -3657,7 +3677,7 @@ function updatePUs(dt){
 }
 // only the host (or you, in solo) hands out power-ups, so two players can't grab the same one
 function takePU(pu,e){
-  pu.active=false;pu.g.visible=false;pu.respawn=now+(mapKey==='dm2'?60:5);worldDirty=true;if(pu.type==='drone'&&e)(e.rcKinds||(e.rcKinds=[])).push(pu.droneKind||RC_KINDS[(Math.random()*3)|0]);
+  pu.active=false;pu.g.visible=false;pu.respawn=now+(mapKey==='dm2'?60:5);worldDirty=true;if(pu.type==='drone'&&e)(e.rcKinds||(e.rcKinds=[])).push(pu.droneKind||RC_KINDS[(Math.random()*RC_KINDS.length)|0]);
   burst(pu.g.position,PU[pu.type].color,20);
   if(owned(e))applyPU(e,pu.type);else if(net)net.send('grant',{to:e.id,k:pu.type});
 }
@@ -3810,8 +3830,8 @@ function flashBang(p,remote,owner){
     const f=fwd(e.yaw,e.pitch),toP=p.clone().sub(ee).normalize(),facing=Math.max(0,f.dot(toP));
     const k=(1-d/48)*(d<7?1:0.25+0.75*facing);
     if(k<0.12)continue;
-    e.blindUntil=Math.max(e.blindUntil,now+0.6+4*k);
-    if(e===player){tone(3200,3000,2.5*k+0.5,'sine',.06);toast('💥 BLINDED','#ffffff');}
+    e.blindUntil=Math.max(e.blindUntil,now+5); // anyone caught by the flash is blind for 5s
+    if(e===player){tone(3200,3000,4.5,'sine',.06);toast('💥 BLINDED','#ffffff');}
   }
 }
 function ghostNade(d){const o=entById(d.o);if(!o)return;const mesh=new THREE.Mesh(nadeGeo,nadeMat[d.k]);scene.add(mesh);
@@ -4700,7 +4720,7 @@ const PU_INFO={
   magma:m=>m==='super'?'One cast: the ground where you aim (up to 30m away) turns into burning lava over a 50m × 50m area for 10s, burning and slowing (20%) anyone standing on it except you':'Throw blobs of magma for 12s. Each one leaves a pool on the ground or wall that burns anyone in it for 6s',
   eball:()=>'Your next 3 attacks launch a big glowing energy ball that flies to the crosshair and blasts on impact',
   laser:()=>'Your next attack fires a 3s laser beam that follows your crosshair, burning anyone it touches and cutting into buildings',
-  drone:m=>m==='super'?'Homing missiles: your next attack launches 10 missiles that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each':(m==='normal'?'A remote-control drone (exploding, net or pistol). Using it switches your view to the drone for 25s: the walk stick flies it where you look and fire explodes it (85 damage), drops a net (enemies 80% slower for 4s, 3 nets) or shoots its pistol (24 shots). Your body stays where it is, and enemies can shoot the drone down (40 HP). (Bots still get the old drones: up to 3 drones circle you. Each one shoots an enemy within 30m for 20 damage, every 10s, and lights up the dark. They stay until you die)':'Auto-shoots the nearest enemy every 1s at short range. Yours for the rest of the match'),
+  drone:m=>m==='super'?'Homing missiles: your next attack launches 10 missiles that lock on to the enemy in your view closest to your crosshair and chase them, 20 damage each':(m==='normal'?'A remote-control exploding drone. Using it switches your view to the drone for 25s: the walk stick flies it where you look and fire blows it up (85 damage). Your body stays where it is, and enemies can shoot the drone down (40 HP). If you die while flying it, or its battery runs out, it falls and explodes where it lands':'Auto-shoots the nearest enemy every 1s at short range. Yours for the rest of the match'),
   meteor:()=>'Your next attack marks the spot at your crosshair, and 20 meteors rain down on it for 5s',
   firestorm:()=>'Your next attack casts a wide fire blast at your crosshair, then the flames are sucked into a fire tornado that pulls in, lifts and burns enemies for 4s',
   sticky:()=>'Your next 3 attacks throw sticky bombs that cling to whoever or whatever they hit and explode 5s later',
@@ -5032,7 +5052,7 @@ function render(dt){
   if(running&&player.alive){
     player.gk=(player.gk||0)+((isGiant(player)?1:0)-(player.gk||0))*(1-Math.exp(-5*dt));
     camera.position.set(player.pos.x,player.pos.y+0.9+player.gk*(giantH()-HY-2.4),player.pos.z);
-    if(player.rc)camera.position.copy(player.rc.pos); // looking through the drone's camera
+    if(player.rc&&!player.rc.falling)camera.position.copy(player.rc.pos); // looking through the drone's camera
     if(shake>0.01){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake;camera.position.z+=(Math.random()-.5)*shake;}
     shake*=Math.exp(-7*dt);
     camera.rotation.set(player.pitch,player.yaw,0);
