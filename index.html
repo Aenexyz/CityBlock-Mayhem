@@ -474,7 +474,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 86</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 87</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -514,6 +514,11 @@ const RESPAWN=3;
 
 // ================= RENDERER / SCENE =================
 const renderer=new THREE.WebGLRenderer({antialias:true});
+{let lostT=null;const cv=renderer.domElement;
+ cv.addEventListener('webglcontextlost',e=>{e.preventDefault();clearTimeout(lostT);lostT=setTimeout(()=>{const d=document.createElement('div');d.id='glLost';d.textContent='The phone paused the graphics. Tap to reload the game.';
+   d.style.cssText='position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;background:#000c;color:#fff;font:800 18px system-ui,sans-serif';
+   d.onclick=()=>location.reload();document.documentElement.appendChild(d);},2500);},false);
+ cv.addEventListener('webglcontextrestored',()=>{clearTimeout(lostT);const d=document.getElementById('glLost');if(d)d.remove();},false);}
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
 renderer.setSize(innerWidth,innerHeight);
 renderer.domElement.id='c';
@@ -3102,7 +3107,7 @@ function firePuff(x,y,z,vx,vy,vz,near){
 }
 function updateFirePuffs(dt){for(const f of FP){if(!f.sp.visible)continue;const k=(now-f.t0)/f.life;if(k>=1){f.sp.visible=false;continue;}
   f.v.multiplyScalar(Math.exp(-2.2*dt));f.v.y+=5*dt;f.sp.position.addScaledVector(f.v,dt);const sc=f.s0+(f.s1-f.s0)*Math.sqrt(k);f.sp.scale.set(sc,sc,1);f.sp.material.rotation+=f.rot*dt;
-  const c=k<.25?FP_C[0].clone().lerp(FP_C[1],k/.25):k<.6?FP_C[1].clone().lerp(FP_C[2],(k-.25)/.35):FP_C[2].clone().lerp(FP_C[3],(k-.6)/.4);f.sp.material.color.copy(c);
+  const mc=f.sp.material.color;if(k<.25)mc.copy(FP_C[0]).lerp(FP_C[1],k/.25);else if(k<.6)mc.copy(FP_C[1]).lerp(FP_C[2],(k-.25)/.35);else mc.copy(FP_C[2]).lerp(FP_C[3],(k-.6)/.4);
   f.sp.material.opacity=.42*Math.min(1,k*6)*(1-k);}}
 function dragonBreath(e,dt){
   const dir=(e.breathDir||fwd(e.yaw,e.pitch)).clone().normalize(),mouth=eye(e).addScaledVector(dir,e===player?2.6:8);mouth.y-=e===player?0.5:0.6;
@@ -3958,13 +3963,14 @@ canvas.addEventListener('pointerdown',e=>{
     if(e.button===2){if(mode==='super'&&player.alive)zoomTo(gX(e),gY(e));else if(player.mutant)charge(player,fwd(player.yaw,0));return;}
     if(e.button===0&&player.alive)mouseFire=true;
   }
+  if(look&&look.id!==e.pointerId&&performance.now()-(look.last||look.t)>350)look=null; // its finger-up got lost: let this touch take over
   if(look)return;
-  look={id:e.pointerId,x:gX(e),y:gY(e),t:performance.now(),moved:0,mouse:e.pointerType==='mouse'};
+  look={id:e.pointerId,x:gX(e),y:gY(e),t:performance.now(),last:performance.now(),moved:0,mouse:e.pointerType==='mouse'};
   try{canvas.setPointerCapture(e.pointerId);}catch(_){}
 });
 canvas.addEventListener('pointermove',e=>{
   if(!look||e.pointerId!==look.id)return;
-  const dx=gX(e)-look.x,dy=gY(e)-look.y;look.x=gX(e);look.y=gY(e);look.moved+=Math.abs(dx)+Math.abs(dy);
+  const dx=gX(e)-look.x,dy=gY(e)-look.y;look.x=gX(e);look.y=gY(e);look.last=performance.now();look.moved+=Math.abs(dx)+Math.abs(dy);
   const sens=(look.mouse?0.0042:0.0055)*(scoping?(player.weapon==='m4'?0.6:0.3):1);
   if(now>=player.frozenUntil){player.yaw-=dx*sens;player.pitch=Math.max(-1.5,Math.min(1.5,player.pitch-dy*sens));}
 });
@@ -3973,7 +3979,13 @@ const endLook=e=>{
   if(look.mouse)mouseFire=false;
   look=null;
 };
-canvas.addEventListener('pointerup',endLook);canvas.addEventListener('pointercancel',endLook);
+canvas.addEventListener('pointerup',endLook);canvas.addEventListener('pointercancel',endLook);canvas.addEventListener('lostpointercapture',endLook);
+// Safety net for phones: when no finger is on the screen at all, nothing can still be held down.
+// (System gestures, notifications, rotation and app switches can swallow a finger-up and leave the stick or the view stuck.)
+const allUp=()=>{look=null;stick.id=null;stick.x=stick.y=0;knob.style.transform='';if(fireDrag.id!==null)stopFire();};
+addEventListener('touchend',e=>{if(!e.touches.length)allUp();},{passive:true,capture:true});
+addEventListener('touchcancel',e=>{if(!e.touches.length)allUp();},{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){allUp();for(const k in keys)keys[k]=false;}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function zoomTo(sx,sy){
   const v=new THREE.Vector3(sx/VW()*2-1,-(sy/VH())*2+1,0.5).unproject(camera).sub(camera.position).normalize();
@@ -3998,7 +4010,7 @@ joy.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();const r=jo
 function moveStick(e){let dx=gX(e)-stick.cx,dy=gY(e)-stick.cy;const L=Math.hypot(dx,dy),M=46;if(L>M){dx*=M/L;dy*=M/L;}stick.x=dx/M;stick.y=dy/M;knob.style.transform=`translate(${dx}px,${dy}px)`;}
 joy.addEventListener('pointermove',e=>{if(e.pointerId===stick.id)moveStick(e);});
 const endStick=e=>{if(e.pointerId!==stick.id)return;stick.id=null;stick.x=stick.y=0;knob.style.transform='';};
-joy.addEventListener('pointerup',endStick);joy.addEventListener('pointercancel',endStick);
+joy.addEventListener('pointerup',endStick);joy.addEventListener('pointercancel',endStick);joy.addEventListener('lostpointercapture',endStick);
 const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 $('inv').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot');if(!b||b.classList.contains('empty'))return;e.preventDefault();e.stopPropagation();usePU(+b.dataset.i);});
 addEventListener('keydown',e=>{
@@ -5244,7 +5256,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
