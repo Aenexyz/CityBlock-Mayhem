@@ -374,6 +374,7 @@ html.rot .lobWrap{width:min(920px,94vh)}html.rot #lobby .code{font-size:clamp(40
 .lrow.open .lopts{display:flex!important}
 .lopts button{margin:0!important;padding:8px 14px!important;font-size:14px!important}
 #lobby.guest .lhead{cursor:default}#lobby.guest .lhead i{display:none}
+.errNote{position:fixed;left:50%;bottom:calc(8px + var(--sb,0px));transform:translateX(-50%);z-index:2147483500;max-width:92%;background:#3a0b12ee;color:#ffd7dc;border:1px solid #ff5a6e;border-radius:10px;padding:8px 12px;font:600 12px system-ui,sans-serif;pointer-events:auto}
 .lobBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}
 .lobBtns .go{margin:0}
 #lobStatus{text-align:center;margin:8px 0 4px}
@@ -502,7 +503,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 88</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 89</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -4913,11 +4914,21 @@ function render(dt){
   renderer.render(scene,camera);
 }
 canvas.addEventListener('pointerdown',()=>{if(running&&!player.alive){const al=ents.filter(e=>e.alive&&e!==player);if(al.length){specTarget=al[(al.indexOf(specTarget)+1)%al.length];}}});
+let errShown={};
+function reportErr(where,err){
+  const msg=where+': '+(err&&err.message||err)+' @'+((err&&err.stack||'').split('\n')[1]||'').trim().replace(/^at\s+/,'').replace(/https?:[^ )]*\//,'').slice(0,80);
+  if(errShown[msg])return;errShown[msg]=1;console.error(msg,err);
+  const d=document.createElement('div');d.className='errNote';d.textContent='⚠ '+msg+' (tap to close · please screenshot this)';d.onclick=()=>d.remove();
+  document.body.appendChild(d);setTimeout(()=>d.remove(),20000);
+}
+addEventListener('error',e=>reportErr('script',e.error||e.message));
+addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&/permission|PERMISSION/.test(String(r.message||r)))return;reportErr('promise',r);});
 function loop(t){
   requestAnimationFrame(loop);
   const dt=Math.min(0.05,Math.max(0,(t-last)/1000));last=t;
-  if(running&&!paused)update(dt);
-  render(dt);
+  // one broken frame must never freeze the game: catch it, keep going, and show what broke so it can be reported
+  try{if(running&&!paused)update(dt);}catch(err){reportErr('update',err);}
+  try{render(dt);}catch(err){reportErr('render',err);}
 }
 addEventListener('resize',fitScreen);if(window.visualViewport)visualViewport.addEventListener('resize',fitScreen);addEventListener('orientationchange',()=>setTimeout(fitScreen,250));
 fitScreen();
