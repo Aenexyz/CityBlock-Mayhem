@@ -201,6 +201,8 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 #fire{position:fixed;right:calc(22px + var(--sr));bottom:calc(26px + var(--sb));width:96px;height:96px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 40% 35%,#ff7070,#b4152d);z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 20px #000a,inset 0 -6px 12px #0005;touch-action:none;font-weight:900;cursor:pointer}
 #fire b{font-size:30px;line-height:1}#fire span{font-size:11px;letter-spacing:.1em;margin-top:2px}
 #fire.on{transform:scale(.92);filter:brightness(1.3)}
+/* on-screen controls follow the Button size setting (each shrinks toward its own corner) */
+#joy,#fire,.btn2,#inv{zoom:var(--bs,1)}
 #fire.bomb{background:radial-gradient(circle at 40% 35%,#ffb35c,#d9480f)}
 #fire.slash{background:radial-gradient(circle at 40% 35%,#ff86b3,#c2185b)}
 </style>
@@ -503,9 +505,10 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmPause"><i>⏸</i><span>Pause<small id="gmPauseNote"></small></span></button>
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <label class="gm-item gm-slide" for="stickSens"><i>🕹</i><span>Joystick sensitivity<small id="sensVal">100%</small></span><input type="range" id="stickSens" min="50" max="200" step="10" value="100" aria-label="Joystick sensitivity"></label>
+      <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 92</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 93</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -4059,13 +4062,16 @@ const stopFire=()=>{shooting=false;fireDrag.id=null;fb.classList.remove('on');};
 fb.addEventListener('pointerup',stopFire);fb.addEventListener('pointercancel',stopFire);fb.addEventListener('lostpointercapture',stopFire);
 // walk joystick
 const joy=$('joy'),knob=$('knob'),stick={id:null,x:0,y:0,cx:0,cy:0};
+let btnSize=1;try{const v=+localStorage.getItem('cbm_bsize');if(v>=0.6&&v<=1.2)btnSize=v;}catch(_){}
+const applyBtnSize=()=>{document.documentElement.style.setProperty('--bs',btnSize);$('btnSize').value=Math.round(btnSize*100);$('bsVal').textContent=Math.round(btnSize*100)+'%';};applyBtnSize();
+$('btnSize').addEventListener('input',()=>{btnSize=+$('btnSize').value/100;applyBtnSize();try{localStorage.setItem('cbm_bsize',String(btnSize));}catch(_){}});
 let stickSens=1;try{const v=+localStorage.getItem('cbm_sens');if(v>=0.5&&v<=2)stickSens=v;}catch(_){}
 $('stickSens').value=Math.round(stickSens*100);$('sensVal').textContent=Math.round(stickSens*100)+'%';
 $('stickSens').addEventListener('input',()=>{stickSens=+$('stickSens').value/100;$('sensVal').textContent=$('stickSens').value+'%';try{localStorage.setItem('cbm_sens',String(stickSens));}catch(_){}});
 joy.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();const r=joy.getBoundingClientRect(),c={clientX:r.left+r.width/2,clientY:r.top+r.height/2};stick.id=e.pointerId;stick.cx=gX(c);stick.cy=gY(c);moveStick(e);try{joy.setPointerCapture(e.pointerId);}catch(_){}});
-function moveStick(e){let dx=gX(e)-stick.cx,dy=gY(e)-stick.cy;const L=Math.hypot(dx,dy),M=46;if(L>M){dx*=M/L;dy*=M/L;}
+function moveStick(e){let dx=gX(e)-stick.cx,dy=gY(e)-stick.cy;const L=Math.hypot(dx,dy),M=46*btnSize;if(L>M){dx*=M/L;dy*=M/L;}
   // sensitivity: above 100% you reach full speed with a shorter push; below, the same push walks slower
-  const out=Math.min(1,Math.hypot(dx,dy)/M*stickSens),dl=Math.hypot(dx,dy)||1;stick.x=dx/dl*out;stick.y=dy/dl*out;knob.style.transform=`translate(${dx}px,${dy}px)`;}
+  const out=Math.min(1,Math.hypot(dx,dy)/M*stickSens),dl=Math.hypot(dx,dy)||1;stick.x=dx/dl*out;stick.y=dy/dl*out;knob.style.transform=`translate(${dx/btnSize}px,${dy/btnSize}px)`;}
 joy.addEventListener('pointermove',e=>{if(e.pointerId===stick.id)moveStick(e);});
 const endStick=e=>{if(e.pointerId!==stick.id)return;stick.id=null;stick.x=stick.y=0;knob.style.transform='';};
 joy.addEventListener('pointerup',endStick);joy.addEventListener('pointercancel',endStick);joy.addEventListener('lostpointercapture',endStick);
