@@ -505,7 +505,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="stickSens"><i>🕹</i><span>Joystick sensitivity<small id="sensVal">100%</small></span><input type="range" id="stickSens" min="50" max="200" step="10" value="100" aria-label="Joystick sensitivity"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 90</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 91</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2121,7 +2121,7 @@ const vmMag=new THREE.Mesh(new THREE.BoxGeometry(.1,.26,.16),new THREE.MeshLambe
 const vmGun=new THREE.Group(),vmBomb=new THREE.Group(),vmSword=new THREE.Group();vm.add(vmGun,vmBomb,vmSword);
 // ---- ground weapons: models shared by the viewmodel and the pickups ----
 const GM={dark:new THREE.MeshLambertMaterial({color:0x2a2f38}),wood:new THREE.MeshLambertMaterial({color:0x8a5a2b}),olive:new THREE.MeshLambertMaterial({color:0x5c6b3a}),
-  khaki:new THREE.MeshLambertMaterial({color:0x8d8a5a}),lens:new THREE.MeshBasicMaterial({color:0x7fd3ff}),red:new THREE.MeshBasicMaterial({color:0xff5a3c}),cy:new THREE.MeshBasicMaterial({color:0x3ef0ff})};
+  khaki:new THREE.MeshLambertMaterial({color:0x8d8a5a}),brass:new THREE.MeshLambertMaterial({color:0xd9a93a,emissive:0x2a1800}),tip:new THREE.MeshLambertMaterial({color:0xb87333}),lens:new THREE.MeshBasicMaterial({color:0x7fd3ff}),red:new THREE.MeshBasicMaterial({color:0xff5a3c}),cy:new THREE.MeshBasicMaterial({color:0x3ef0ff})};
 function gunModel(type){
   const g=new THREE.Group(),b=(w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o);return o;};
   if(type==='ak47'){b(.14,.18,.66,0,0,-.05,GM.dark);b(.06,.06,.42,0,.03,-.58,GM.dark);b(.12,.15,.36,0,-.02,.44,GM.wood);b(.13,.12,.22,0,-.01,-.32,GM.wood);
@@ -2129,7 +2129,17 @@ function gunModel(type){
   else if(type==='mg'){ // belt-fed light machine gun: long barrel, box mag, carry handle, bipod
     b(.16,.2,.62,0,0,-.02,GM.dark);b(.06,.06,.62,0,.03,-.62,GM.dark);b(.1,.1,.3,0,.02,-.42,GM.olive);b(.05,.09,.22,0,.16,-.12,GM.dark);
     b(.16,.18,.2,.02,-.2,-.05,GM.olive);b(.08,.2,.1,0,-.17,.15,GM.dark);b(.1,.15,.34,0,-.02,.42,GM.dark);b(.12,.18,.06,0,-.03,.6,GM.dark);
-    const l1=b(.025,.24,.025,.05,-.12,-.72,GM.dark);l1.rotation.z=.35;const l2=b(.025,.24,.025,-.05,-.12,-.72,GM.dark);l2.rotation.z=-.35;b(.03,.06,.03,0,.1,-.86,GM.dark);}
+    const l1=b(.025,.24,.025,.05,-.12,-.72,GM.dark);l1.rotation.z=.35;const l2=b(.025,.24,.025,-.05,-.12,-.72,GM.dark);l2.rotation.z=-.35;b(.03,.06,.03,0,.1,-.86,GM.dark);
+    // feed tray cover, heat shield and ejection port
+    b(.17,.04,.26,0,.115,-.05,GM.olive);b(.07,.07,.36,0,.03,-.5,GM.olive);b(.012,.05,.1,.085,.03,-.06,GM.cy).name='port';
+    // ammo belt: rounds in a sagging loop from the box into the left side of the gun
+    const belt=new THREE.Group();g.add(belt);const N=9;
+    for(let i=0;i<N;i++){const t=i/(N-1),x=-.1-Math.sin(t*Math.PI)*.07,y=-.17+t*.21-Math.sin(t*Math.PI)*.05,z=-.02-t*.06,r=new THREE.Group();
+      const cs=new THREE.Mesh(new THREE.CylinderGeometry(.016,.016,.07,6),GM.brass);cs.rotation.z=Math.PI/2;r.add(cs);
+      const tp=new THREE.Mesh(new THREE.ConeGeometry(.016,.035,6),GM.tip);tp.rotation.z=-Math.PI/2;tp.position.x=.052;r.add(tp);
+      const lk=new THREE.Mesh(new THREE.BoxGeometry(.02,.012,.04),GM.dark);lk.position.set(-.01,-.012,0);r.add(lk);
+      r.position.set(x,y,z);r.rotation.y=Math.PI/2;r.rotation.x=-t*1.1;belt.add(r);}
+    g.userData.belt=belt;}
   else if(type==='m4'){b(.13,.17,.6,0,0,-.02,GM.dark);b(.05,.05,.4,0,.03,-.5,GM.dark);b(.1,.1,.26,0,.01,-.38,GM.dark);b(.04,.04,.5,0,.11,-.05,GM.dark);
     b(.08,.08,.16,0,.17,-.02,GM.dark);b(.085,.085,.02,0,.17,-.11,GM.lens);b(.08,.28,.1,0,-.22,-.12,GM.dark).rotation.x=.12;b(.08,.2,.1,0,-.17,.14,GM.dark);
     b(.06,.12,.3,0,-.01,.38,GM.dark);b(.1,.16,.06,0,-.03,.54,GM.dark);b(.03,.08,.03,0,.1,-.68,GM.dark);}
@@ -2194,6 +2204,17 @@ vmW.bazooka.position.set(0.12,-0.05,0.15);vmW.bazooka.scale.setScalar(0.72);
   vmSword.rotation.x=-0.6;vmSword.position.set(0,-0.05,0);
 }
 let vmKick=0,swing=0;
+// spent brass flying out of the machine gun's right side
+const BRASS=new THREE.Color(0xe0b040),_ej=new THREE.Vector3(),_er=new THREE.Vector3();
+function ejectShell(e){
+  if(e===player){const vg=vmW.mg,port=vg&&vg.getObjectByName('port');if(!port||!vg.visible)return;port.getWorldPosition(_ej);
+    _er.set(1,0,0).applyQuaternion(camera.quaternion);const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
+    debris.spawn(_ej.x,_ej.y,_ej.z,_er.x*(3+Math.random()*2)+up.x*2.5+e.vel.x,_er.y*3+up.y*(2.5+Math.random()*1.5)+e.vel.y*0.5,_er.z*(3+Math.random()*2)+up.z*2.5+e.vel.z,1.1,BRASS,.05);
+    const bl=vg.userData.belt;if(bl){bl.position.y=.012;bl.position.z=-.01;}return;}
+  if(!e.alive||e.pos.distanceTo(camera.position)>60)return;
+  const r=_er.set(Math.cos(e.yaw),0,-Math.sin(e.yaw));_ej.copy(e.pos).addScaledVector(r,0.55);_ej.y+=0.2;
+  debris.spawn(_ej.x,_ej.y,_ej.z,r.x*(4+Math.random()*2)+e.vel.x,3+Math.random()*2,r.z*(4+Math.random()*2)+e.vel.z,1.1,BRASS,.12);
+}
 
 // ================= PROJECTILES =================
 const projs=[];
@@ -2308,7 +2329,7 @@ function fire(e,dir,origin){
     if(w==='sniper')mesh.scale.set(1,1,2.5);
     scene.add(mesh);
     addProj({bomb:false,kind:'bullet',dmg,owner:e,pos:origin.clone(),vel:d.multiplyScalar(gs.speed),life:gs.life,mesh},w==='sniper'?'sniper':'');
-    SFX.gun(w,e);
+    SFX.gun(w,e);if(w==='mg')ejectShell(e);
     if(!e.isAI)vmKick=w==='sniper'?0.2:w==='ak47'?0.05:0.06;
     return;
   }
@@ -2369,6 +2390,7 @@ function projMesh(k,st,owner){
 }
 function spawnGhost(d){
   const o=entById(d.o);if(!o)return;
+  if(d.k==='bullet'&&o.weapon==='mg')ejectShell(o);
   const mesh=projMesh(d.k,d.st,o);scene.add(mesh);
   projs.push({ghost:true,st:d.st,homing:d.k==='missile'&&d.st&&d.st.startsWith('h:')?d.st.slice(2):'',id:d.i,bomb:d.k!=='bullet',kind:d.k,owner:o,pos:new THREE.Vector3(...d.p),vel:new THREE.Vector3(...d.v),life:d.l,mesh});
   if(d.st!=='pellet'||!projs.some(q=>q.ghost&&q.owner===o&&q.st==='pellet'&&q.life>d.l-0.05))SFX.gun(d.k==='magma'?'magma':d.k==='eball'?'eball':d.k==='rocket'?'bazooka':d.k==='bomb'||d.k==='sticky'?'bomb':d.k==='glob'?'poison':d.st==='sniper'?'sniper':d.st==='drone'?'drone':d.st==='pellet'?'shotgun':GUNS[o.weapon]?o.weapon:'gun',o);
@@ -4856,6 +4878,7 @@ function render(dt){
   vmKick*=Math.exp(-14*dt);swing=Math.max(0,swing-dt*5);
   const bob=player.bob||0;vm.position.z=-0.85+vmKick;vm.rotation.x=vmKick*2;vm.position.y=-0.4+Math.abs(Math.sin(bob*0.55))*0.03;vm.position.x=0.42+Math.sin(bob*0.275)*0.02;
   vm.rotation.z=0;vm.rotation.y=0;
+  {const bl=vmW.mg&&vmW.mg.userData.belt;if(bl){bl.position.y*=Math.exp(-18*dt);bl.position.z*=Math.exp(-18*dt);bl.rotation.x=Math.sin(now*7)*0.03*(vmW.mg.visible&&player.walk&&player.walk.lengthSq()>0.01?1:0.2);}}
   if(vmFire.visible){ // 1s cast: throw forward, then the flame grows back in the palm
     const k=Math.min(1,(now-(player.fbT||-9))/FB_T),ball=vmFire.getObjectByName('ball'),gl=vmFire.getObjectByName('glow');
     const thrust=k<0.25?Math.sin(k/0.25*Math.PI):0,grow=k<0.2?1-k/0.2:k<0.3?0:Math.min(1,(k-0.3)/0.6),fl=0.9+0.15*Math.sin(now*31)+0.08*Math.sin(now*17);
