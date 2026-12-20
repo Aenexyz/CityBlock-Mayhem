@@ -39,7 +39,7 @@ There are no health bars over other fighters in either rule; only their name tag
 |---|---|---|
 | **City** | Both | Tall breakable blocks under open sky, with streets between them. |
 | **Tunnels** | Both | Walled pathways traced from the Tunnels floor plan: B site, CT spawn, A site, the tunnel, upper tunnel, the bridge, underpass, main corridor and T spawn, with breakable crates for cover. The walls can't be destroyed and reach the 30m ceiling, and zoom distance and jump height are halved. Eight narrow crawl tunnels run straight through the middle of the big wall blocks, from one open area to another. Each opening just fits a player (2.2m wide, 3m high, lit by a strip along the ceiling), so you can't jump or zoom sideways inside. |
-| **Deathmatch** | Normal only | A dark warehouse with a low roof, concrete walls with doorways, pillars and crates. It's lit by about a dozen lamps placed differently each match. It has twice as many guns as the other maps (snipers, AK-47s, bazookas), bombs and grenades come up most often, 🥽 night vision goggles are common pickups that let you see in the dark and make other fighters glow for 30s, and a 🔦 flashlight is yours for the rest of the match once you pick it up (switch it with the 🔦 button or L). |
+| **Warehouse** | Normal only | A dark warehouse with a low roof, concrete walls with doorways, pillars and crates. It's lit by about a dozen lamps placed differently each match. It has twice as many guns as the other maps (snipers, AK-47s, bazookas), bombs and grenades come up most often, 🥽 night vision goggles are common pickups that let you see in the dark and make other fighters glow for 30s, and a 🔦 flashlight is yours for the rest of the match once you pick it up (switch it with the 🔦 button or L). |
 | **Colosseum** | SuperHuman and Normal | A hexagon of sand, 200m across, ringed by Greek columns with stone stands behind them. The columns are the edge of the arena: nobody can zoom, jump or walk past them. In SuperHuman it's wide open, with one of each power-up (half on the sand, half one jump up) and the shrinking zone starting just around the ring. In Normal Mode about 40 unbreakable crates (1 or 2 blocks high, never on a spawn) are scattered over the sand for cover, different each match. |
 | **Zombie Facility** | Zombie only | A new layout every match: rooms with open entrances and exits (no doors), linked by hallways and low tunnels, with crates, barricades and pillars in the way. Walls and the 30m block ceiling can't be destroyed. Lamps hang from the ceiling at intervals with gaps between them, so some areas stay pitch dark, and about half of them are old and dim. |
 
@@ -90,7 +90,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **Illustrated icons** (Normal and Zombie): bombs, sword, drone, mega slash, shield, heal, stealth, compass, landmines, grenades, molotovs, kevlar vest, helmet, flashbang and tear gas use painted icons (`icons/n-*.png`) on the floating pickups, the item slots, the FIRE button and the power-up list. Zombie-only pickups without a tile (night vision, shotgun, flares, sticky bombs) keep their emoji.
 - **Drones** (Normal Mode): use up to 3 (a 4th stays in its slot). They circle above you; each one shoots an enemy within 30m of you for 20 damage, then waits 10s before its next shot. On dark maps they light up the area around you. You keep them until you die.
 - **Shield** (Normal Mode): lasts 10s and soaks up to 300 damage in total (the remaining amount shows next to the timer). When it has taken 300 it breaks, and any damage left over goes through.
-- **No Mega Slash** in Normal Mode (the plain sword stays).
+- **No Mega Slash** in Normal Mode (the plain sword stays). You can only carry one sword: while you hold one, you walk past other sword pickups.
 - **Easy AI** (Normal Mode): bots only use the sword, the pistol, tear gas, flashbangs, kevlar and helmets; they never pick up other power-ups or ground guns, and they aim at your body, so they never land headshots.
 - **Grenades hurt everyone in the blast**, including whoever threw them (and teammates in Zombie Mode). Rockets, mines and other explosions still spare their owner.
 - **Item slots:** 🧨 frag grenades, 💥 flashbangs, 💨 tear gas, 🪤 landmines and 🍾 molotovs (a fire that burns anyone in it but you for 8s) go into the 4 slots at the bottom as stacks (×2, ×3…). Tap a slot or press 1–4 to throw one, or tap the gold ⟳ button (Q) to pick a slot: FIRE then throws that grenade until the stack runs out. Every other power-up (heal, bomb, sword, compass, drone, shield, stealth, 🦺 kevlar, ⛑ tactical helmet…) also waits in a slot until you use it: nothing triggers on pickup.
@@ -99,7 +99,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **Pistol in the ⟳ rotation** (Normal and Zombie): when you carry another gun, ⟳ steps through your gun → pistol → item slots → back to your gun. Each gun keeps its own magazine, so switching doesn't refill or empty anything.
 - **SWAP button:** when you stand by a gun on the ground, the SWAP button shows in the middle of the screen, just above the item slots.
 - **Minimap:** the round map under your health bar (same as SuperHuman) shows where you are and any enemy you can currently see.
-- **🪤 Landmines** (Normal Mode, Deathmatch and Zombie Mode pickup): +3 mines (carry up to 6). Drop one at your feet with B or from its item slot. It arms after 1.5 seconds and explodes when an enemy, a mutant or a zombie steps near it; never on you or your teammates. Only 5 of your mines can be out at once.
+- **🪤 Landmines** (Normal Mode, Warehouse and Zombie Mode pickup): +3 mines (carry up to 6, no limit on how many are out; each lasts 60 seconds). Drop one at your feet with B or from its item slot. It arms after 1.5 seconds and explodes when an enemy, a mutant or a zombie steps near it; never on you or your teammates. Only 5 of your mines can be out at once.
 - **🔥 SuperHuman fireballs:** in SuperHuman the pistol is replaced by a flame in your open hand. Each attack throws a small fireball (24 damage) with a whoosh and a 1-second cast: the right hand thrusts forward, then a new flame grows back in your palm.
 - **City surroundings:** outside the see-through cage the City map is ringed by blocky woods, then a ragged sandy beach with waves and foam rolling in, then open sea that fades away into the haze.
 - **More power-ups in the city:** every mode puts 5 extra power-ups around the City map (11 in SuperHuman). Every power-up sits on the ground or one jump above it.
@@ -116,8 +116,8 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 - **Staying connected:** a phone that drops its connection for a moment (switching apps, locking the screen, weak signal) keeps its seat: when the connection comes back the game puts you straight back in the room. Other players are only counted as gone after 20 seconds without a connection, and if that's the host, the room closes.
 - **Room cleanup:** the host's game checks in every 20 seconds, using the database's clock. A room is deleted when its host leaves from the menu, and any room that hasn't checked in for 3 minutes, or has no players left, is deleted the next time anyone creates or joins a room.
 - **SuperHuman kill feed:** every kill line uses a skull-and-crossbones icon in place of the weapon or power-up icon.
-- **🧭 Compass** (Normal Mode, Deathmatch and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance.  In SuperHuman it instead locks on to one random enemy, shows their name and distance, and keeps pointing at them until they are killed or you die.
-- In Deathmatch everyone starts with a 🔦 flashlight and keeps it after respawning.
+- **🧭 Compass** (Normal Mode, Warehouse and SuperHuman pickup): for 15 seconds a compass at the top of the screen points to the nearest player, with their distance.  In SuperHuman it instead locks on to one random enemy, shows their name and distance, and keeps pointing at them until they are killed or you die.
+- On the Warehouse map everyone starts with a 🔦 flashlight and keeps it after respawning.
 - Player names aren't shown over fighters in any mode.
 - Guns lie on the streets and can be swapped for the one you're holding. In Normal and Zombie Mode guns have magazines: pistol 8 rounds, AK-47 30, shotgun 6, sniper 5 (spare ammo is unlimited). When a magazine runs dry you reload automatically (with an animation: the gun tips down, the magazine drops out and slides back in, then the slide or pump is worked); reload early with R or the ⟳ button.
   - **AK-47:** fast and a little inaccurate.
@@ -187,7 +187,7 @@ All sound effects are synthesized in the browser, with no audio files:
 - **Weapons:** each one has its own sound.
 - **Around you:** bullets whizzing past your head, bullet impacts (not in Normal Mode), explosions and building collapses.
 - **Alerts:** kill and elimination cues, a siren when the zone starts shrinking, a buzz while you're outside it.
-- **Background:** sound for each map (wind in the City, a low rumble in Tunnels, a humming, dripping warehouse in Deathmatch).
+- **Background:** sound for each map (wind in the City, a low rumble in Tunnels, a humming, dripping Warehouse).
 - **Direction and echo:** other fighters' sounds come from their direction, and there's more echo indoors.
 - **Mute:** ⚙ › Sound, or M, mutes everything, and the setting is remembered.
 
@@ -207,7 +207,7 @@ In a match, ⚙ › Info lists just the power-ups that can show up in the mode y
 | 🏹 Whirlwind arrow | Fire to charge for 2s: a magic rune circle hangs in front of you, wind rings spin around you, and a CHANNELING gauge fills under the crosshair. Then a round, 10m-wide whirlwind arrow wrapped in spiralling blue wind flies straight across the whole map in the direction you are aiming. The first breakable block or building it hits is blown away completely (everything within about 18m of its path). After that the hole shrinks and gets more ragged the further it flies, down to roughly the arrow's own width. Anyone it touches takes 45 damage and is blown along with it (SuperHuman only) |
 | 💣 Bombs | Explosives that break buildings, 12s |
 | ⚔ Sword | Slashes that carve buildings. Kept until another weapon replaces it (not in SuperHuman) |
-| 🗡 Mega slash | 3 charges: each of your next 3 attacks is a 110m slash that cuts through buildings |
+| 🗡 Mega slash | Your next attack is a 110m slash that cuts through buildings |
 | 🕳 Black hole | Next attack opens a giant black hole that pulls everything in (SuperHuman only) |
 | 🌕 Energy ball | 3 charges: each attack launches a big bright white ball with a yellow aura that flies to the crosshair and blasts on impact (SuperHuman only) |
 | 👺 Giant samurai | For 10s you become a samurai as tall as a building: giant slashes (half Mega slash range, one every 1.5s), 80% less damage taken, zooms stay on the ground (no flying over buildings) and slam the ground where they end. No power-ups while giant (SuperHuman only) |

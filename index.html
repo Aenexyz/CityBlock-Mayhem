@@ -481,7 +481,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
     <div class="lobR">
       <p class="lcap">MATCH SETTINGS <span id="lobHint"></span></p>
       <div id="hostCtl">
-      <div class="lrow" data-row="Map"><button class="lhead" type="button"><span>Map</span><b id="lvMap"></b><i>▾</i></button><div class="diff lopts" id="lobMap"><button data-k="city">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Deathmatch</button><button data-k="col">Colosseum</button></div></div>
+      <div class="lrow" data-row="Map"><button class="lhead" type="button"><span>Map</span><b id="lvMap"></b><i>▾</i></button><div class="diff lopts" id="lobMap"><button data-k="city">City</button><button data-k="tunnels">Tunnels</button><button data-k="dm">Warehouse</button><button data-k="col">Colosseum</button></div></div>
       <div class="lrow" data-row="Mode"><button class="lhead" type="button"><span>Mode</span><b id="lvMode"></b><i>▾</i></button><div class="diff lopts" id="lobMode"><button data-m="super">SuperHuman</button><button data-m="normal">Normal</button><button data-m="zombie">Zombie</button></div></div>
       <div class="lrow" data-row="Rule"><button class="lhead" type="button"><span>Win by</span><b id="lvRule"></b><i>▾</i></button><div class="diff lopts" id="lobRule"><button data-r="time">Time limit</button><button data-r="score">Score goal</button><button data-t="180">3 min</button><button data-t="300">5 min</button><button data-t="600">10 min</button><span class="sgwrap" id="lobSg"><input type="range" id="lobSgIn" min="10" max="100" step="5" value="20" aria-label="Score goal"><b id="lobSgVal">20</b></span></div></div>
       <div class="lrow" data-row="Bots"><button class="lhead" type="button"><span>AI bots</span><b id="lvBots"></b><i>▾</i></button><div class="diff lopts" id="lobBots"><button data-n="0">0</button><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div></div>
@@ -508,7 +508,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 93</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 94</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -744,7 +744,7 @@ let mapKey='city';
 const MAPS={
   city:{name:'City',ceil:W,dash:30,jump:17},
   tunnels:{name:'Tunnels',ceil:30,dash:15,jump:12},   // half the zoom distance and jump height; walls reach the 30m ceiling
-  dm:{name:'Deathmatch',ceil:25,dash:30,jump:15,dark:true,normalOnly:true},
+  dm:{name:'Warehouse',ceil:25,dash:30,jump:15,dark:true,normalOnly:true},
   zm:{name:'Zombie Facility',ceil:30,dash:0,jump:15,dark:true,zombieOnly:true},
   col:{name:'Colosseum',ceil:W,dash:30,jump:17}   // open hexagon ringed by Greek columns (Normal Mode adds crates)
 };
@@ -1772,11 +1772,11 @@ function updateScent(dt){
     const sc=1.5+0.7*Math.sin(now*1.3+i*0.9);sp.scale.set(sc,sc,1);sp.visible=true;
   }
 }
-const mines=[],MINE_MAX=5;let mineSeq=0;
+let swordT=0;
+const mines=[],MINE_T=60;let mineSeq=0; // Normal Mode: no limit on how many are out; each one lasts 60s
 const mineGeo=new THREE.CylinderGeometry(.55,.65,.22,14),mineMat=new THREE.MeshLambertMaterial({color:0x4a4f36}),mineCap=new THREE.CylinderGeometry(.18,.18,.12,10);
 function placeMine(e){
   if(!running||over||!e.alive||e.mutant||mode==='super'||!(e.mine>0))return;
-  if(mines.filter(m=>m.owner===e).length>=MINE_MAX){if(e===player)toast('🪤 You already have '+MINE_MAX+' mines out','#ffb84d');return;}
   // drop it to the floor under your feet
   const p=e.pos.clone();p.y-=HY;for(let k=0;k<60&&p.y>0.05&&!solidAt(p.x,p.y-0.3,p.z);k++)p.y-=0.5;p.y=Math.max(0.05,p.y);
   e.mine--;if(e===player&&e.mine<=0){const j=e.inv.indexOf('mine');if(j>=0)e.inv.splice(j,1);}
@@ -1797,6 +1797,8 @@ function updateMines(){
   for(const m of [...mines]){
     const armed=now>=m.armAt;
     m.led.material.color.setHex(armed?0xff2a2a:0x5dff6a);m.led.material.opacity=armed?(Math.sin(now*6+m.p.x)>0.3?1:0.15):0.8;
+    if(now-m.armAt>MINE_T-1.5){removeMine(m.id);continue;} // fizzles out after 60s
+    if(m.armAt-now<-(MINE_T-6.5))m.led.material.opacity*=0.5+0.5*Math.sin(now*20); // flickers in its last 5s
     if(!armed||over)continue;
     let hit=false;
     for(const e of ents){
@@ -2997,7 +2999,7 @@ function applyPU(e,k,use){
   else if(k==='slow'){e.special='domain';e.specialN=1;}
   else if(k==='freeze'){e.special='timefreeze';e.specialN=1;}
   else if(k==='antigrav'){e.special='antigrav';e.specialN=1;}
-  else if(k==='blackhole'||k==='mega'||k==='eball'||k==='laser'||k==='meteor'||k==='firestorm'||k==='sticky'){e.special=k;e.specialN=k==='mega'||k==='eball'||k==='sticky'?3:1;}
+  else if(k==='blackhole'||k==='mega'||k==='eball'||k==='laser'||k==='meteor'||k==='firestorm'||k==='sticky'){e.special=k;e.specialN=k==='eball'||k==='sticky'?3:1;}
   else if(k==='drone'&&mode==='super'){e.special='homing';e.specialN=1;}
   else if(k==='drone'&&mode==='normal'){e.droneN=Math.min(DRONE_MAX,(e.droneN||0)+1);e.droneUntil=Infinity;(e.droneCD||(e.droneCD=[0,0,0]))[e.droneN-1]=now+1;}
   else if(k==='drone'){e.droneUntil=Infinity;e.droneFire=now+1;}
@@ -3025,7 +3027,7 @@ function applyPU(e,k,use){
   if(!me)return;
   const nm=near?near.name:'';
   const msg={shadow:'🌑 SHADOW DASH · fire to dash 30m ahead, fire again to snap back',dragon:'🐉 FIRE DRAGON · 20s · hold fire to breathe flames',sparkballs:'⚡ ELECTRIC BALLS · fire to hurl 30 sparking balls',nocd:'⚡ NO COOLDOWN · 10s',bomb:'💣 BOMBS · 12s',poison:mode==='super'?'☣ POISON CLOUD · fire to cover a 60m square where you aim':'☣ POISON CLOUD SHOOTER · 12s',arrow:'🏹 WHIRLWIND ARROW · fire to charge for 2s, then it flies across the map',magma:mode==='super'?'🌋 MAGMA · fire to turn a 50m square of ground into lava':'🌋 MAGMA · 12s · pools burn for 6s',giant:'👺 GIANT SAMURAI · 10s · giant slashes, 80% less damage',slash:'⚔ SWORD (until replaced)',slow:'🔮 DOMAIN EXPANSION · fire to expand it where you stand',freeze:'⏸ TIME FREEZE · fire to stop time where you aim (up to 80m)',antigrav:'🌀 REVERSE GRAVITY · fire to lift everyone where you aim (up to 80m)',
-    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 MEGA SLASH ×3 · your next 3 attacks',drone:mode==='normal'?'🛸 DRONE '+(e.droneN||1)+'/'+DRONE_MAX+' ONLINE':mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 10 at an enemy you can see',shield:mode==='normal'?'🛡 SHIELD · 10s or 300 damage':'🛡 SHIELD · 2s',
+    blackhole:'🕳 NEXT ATTACK: BLACK HOLE',eball:'🌕 ENERGY BALL ×3 · your next 3 attacks',laser:'🔴 NEXT ATTACK: LASER BEAM · 3s',mega:'🗡 NEXT ATTACK: MEGA SLASH',drone:mode==='normal'?'🛸 DRONE '+(e.droneN||1)+'/'+DRONE_MAX+' ONLINE':mode!=='super'?'🛸 DRONE ONLINE · PERMANENT':'🚀 HOMING MISSILES · fire to launch 10 at an enemy you can see',shield:mode==='normal'?'🛡 SHIELD · 10s or 300 damage':'🛡 SHIELD · 2s',
     meteor:'☄ METEOR SHOWER · fire to call it down where you aim',firestorm:'🌪 FIRESTORM · fire to cast where you aim',sticky:'🍯 STICKY BOMBS ×3 · they stick and blow after 5s',lightning:'🌩 LIGHTNING STRIKES AHEAD',heal:'💚 +35 HP',stealth:'👻 STEALTH · 10s',vest:'🦺 KEVLAR VEST · +50 ARMOR',helmet:'⛑ TACTICAL HELMET · +25 ARMOR',
     compass:mode==='super'?'🧭 COMPASS · tracking '+((entById(e.compassTgt)||{}).name||'no one')+' until they fall':'🧭 COMPASS · points to the nearest player · 15s',flash:'💥 FLASHBANG',smoke:'💨 TEAR GAS',nova:'🌟 SUPERNOVA!',nvg:'🥽 NIGHT VISION · '+(mode==='zombie'?15:30)+'s',frag:'🧨 +2 GRENADES · '+(isTouch?'tap the slot to throw':'press T'),molotov:'🍾 +2 MOLOTOVS · '+(isTouch?'tap 🍾 to throw':'press X'),flare:'🎆 +3 FLARES · '+(isTouch?'tap 🎆 to throw':'press V'),shotgun:'🔫 SHOTGUN',torch:'🔦 FLASHLIGHT · '+(isTouch?'tap 🔦 to switch':'press L to switch')}[k];
   toast(msg,'#7dffb0');SFX.pick();
@@ -3493,6 +3495,7 @@ function updatePUs(dt){
     for(const e of ents){
       if(!e.alive||!owned(e)||isGiant(e)||isDragon(e)||e.mutant||e.pos.distanceTo(pu.g.position)>=3.8)continue;
       if(easyBot(e)&&!EASY_OK.has(pu.type))continue;
+      if(pu.type==='slash'&&(e.weapon==='slash'||(e.inv||[]).includes('slash'))){if(e===player&&!(swordT>now)){swordT=now+3;toast('⚔ You already have a sword','#ffd0c0');}continue;} // one sword at a time
       if(e===player&&player.inv.length>=INV_MAX&&(mode==='super'||(mode==='zombie'&&pu.type!=='molotov'&&!(isStack(pu.type)&&player.inv.includes(pu.type)))||(mode==='normal'&&!(isStack(pu.type)&&player.inv.includes(pu.type))))){if(!(invFullT>now)){invFullT=now+3;toast('📦 SLOTS FULL · use a power-up to make room','#ffb84d');}continue;}
       if(authority())takePU(pu,e);
       else if(e===player&&!(pu.claimT>now)){pu.claimT=now+1;net.send('claim',{i:pus.indexOf(pu),id:player.id,t:pu.type});}
@@ -4514,7 +4517,7 @@ const PU_INFO={
   stealth:()=>'Turn nearly invisible for 10s. Firing briefly gives you away',
   bomb:()=>'Explosives that blow holes in buildings, 12s',
   slash:()=>'Slashes that carve buildings. Kept until another weapon replaces it',
-  mega:()=>'Your next 3 attacks are 110m slashes that cut through buildings',
+  mega:()=>'Your next attack is a 110m slash that cuts through buildings',
   blackhole:()=>'Next attack opens a giant black hole at the crosshair that pulls everything in',
   nova:()=>'Explodes around you, hurting and burning every enemy within 50m',
   poison:m=>m==='super'?'One cast: a poison cloud covers a 60m × 60m area where you aim (up to 30m away) for 8s, hurting everyone inside but you':'Fires globs that leave a toxic cloud for 5s, 12s',
@@ -4532,7 +4535,7 @@ const PU_INFO={
   sticky:()=>'Your next 3 attacks throw sticky bombs that cling to whoever or whatever they hit and explode 5s later',
   lightning:()=>'Up to 10 lightning bolts march out in front of you, 20m apart, reaching 200m. Each blasts a crater, hurts and slams anyone near it, and stops them zooming for 5s',
   nvg:m=>'See in the dark and make others glow, '+(m==='zombie'?15:30)+'s',
-  torch:()=>'Yours for the rest of the match. Switch it with the 🔦 button or L. In Deathmatch and Zombie Mode everyone starts with one',
+  torch:()=>'Yours for the rest of the match. Switch it with the 🔦 button or L. On the Warehouse map and in Zombie Mode everyone starts with one',
   vest:()=>'+50 armor that soaks up most of the damage you take',
   helmet:()=>'+25 armor that soaks up most of the damage you take',
   flash:()=>'Throwable. Blinds anyone looking at it. '+(mode==='normal'?'Up to 3 stack in one item slot: tap it, or pick it with ⟳ and press FIRE':'💥 button, 1 or Q'),
@@ -5344,7 +5347,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={placeMine,mines,get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
