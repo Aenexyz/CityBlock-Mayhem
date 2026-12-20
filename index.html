@@ -473,7 +473,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 83</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 84</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1562,7 +1562,7 @@ function tryDash(e,dir){
   return true;
 }
 function vol(e){return e===player?1:Math.max(0,1-e.pos.distanceTo(player.pos)/260);}
-function inBox(p,e,r){if(isDragon(e))return Math.abs(p.x-e.pos.x)<2.4+r&&Math.abs(p.z-e.pos.z)<2.4+r&&Math.abs(p.y-e.pos.y)<2+r;if(isGiant(e)){const b=e.pos.y-HY;return Math.abs(p.x-e.pos.x)<GIANT_W+r&&Math.abs(p.z-e.pos.z)<GIANT_W+r&&p.y>b-r&&p.y<b+giantH()+r;}return Math.abs(p.x-e.pos.x)<HX+r&&Math.abs(p.y-e.pos.y)<HY+r&&Math.abs(p.z-e.pos.z)<HX+r;}
+function inBox(p,e,r){if(isDragon(e))return Math.abs(p.x-e.pos.x)<4.8+r&&Math.abs(p.z-e.pos.z)<4.8+r&&Math.abs(p.y-e.pos.y)<3.5+r;if(isGiant(e)){const b=e.pos.y-HY;return Math.abs(p.x-e.pos.x)<GIANT_W+r&&Math.abs(p.z-e.pos.z)<GIANT_W+r&&p.y>b-r&&p.y<b+giantH()+r;}return Math.abs(p.x-e.pos.x)<HX+r&&Math.abs(p.y-e.pos.y)<HY+r&&Math.abs(p.z-e.pos.z)<HX+r;}
 function clearLine(a,b){if(smokeBlocks(a,b))return false;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,n=Math.ceil(Math.hypot(dx,dy,dz)/2);for(let i=1;i<n;i++){const t=i/n;if(solidAt(a.x+dx*t,a.y+dy*t,a.z+dz*t))return false;}return true;}
 // a line of sight is blocked if it passes through any smoke cloud
 function smokeBlocks(a,b){
@@ -1616,7 +1616,7 @@ function damage(e,amt,src,quiet){
 function killEnt(e,src){
   if(!e.alive)return;
   if(rule==='zombie'&&!e.mutant&&(!src||src.mutant)){mutate(e,src);return;}
-  e.alive=false;e.hp=0;e.dashT=0;e.giantUntil=0;e.deaths=(e.deaths||0)+1;
+  e.alive=false;e.hp=0;e.dashT=0;e.giantUntil=0;e.dragonUntil=0;e.glideUntil=0;e.shadowMove=null;e.deaths=(e.deaths||0)+1;
   if(respawning()&&owned(e))e.respawnAt=now+RESPAWN;
   if(src&&src!==e){src.kills++;if(rule==='zombie')src.pts=(src.pts||0)+MUT_PTS;}
   bumpStreak(e,src);
@@ -1630,6 +1630,8 @@ function killEnt(e,src){
 function respawn(e){
   const keep={pos:e.pos,vel:e.vel,dashDir:e.dashDir,walk:e.walk,wallDir:e.wallDir,stuckPos:e.stuckPos,id:e.id,name:e.name,color:e.color,slot:e.slot,local:e.local,model:e.model,spot:e.spot,lens:e.lens,kills:e.kills,deaths:e.deaths,isAI:e.isAI,torch:e.torch,torchOn:e.torchOn};
   Object.assign(e,makeEnt(e.isAI),keep);
+  // timed forms and effects that makeEnt doesn't list: back to a plain fighter
+  clearShadowMark(e);Object.assign(e,{dragonUntil:0,glideUntil:0,breathT:-9,breathDir:null,shadowMove:null,smokeFollowUntil:0,zapUntil:0,lavaSlowUntil:0,compassTgt:null,fbT:-9,arrowT:0,_zt:null});
   // the flashlight stays yours for the whole match (Deathmatch hands everyone one)
   if(mapKey==='dm'&&!e.torch){e.torch=true;e.torchOn=true;}
   let best=null,bd=-1;
@@ -3101,7 +3103,7 @@ function updateFirePuffs(dt){for(const f of FP){if(!f.sp.visible)continue;const 
   const c=k<.25?FP_C[0].clone().lerp(FP_C[1],k/.25):k<.6?FP_C[1].clone().lerp(FP_C[2],(k-.25)/.35):FP_C[2].clone().lerp(FP_C[3],(k-.6)/.4);f.sp.material.color.copy(c);
   f.sp.material.opacity=.42*Math.min(1,k*6)*(1-k);}}
 function dragonBreath(e,dt){
-  const dir=(e.breathDir||fwd(e.yaw,e.pitch)).clone().normalize(),mouth=eye(e).addScaledVector(dir,e===player?2.6:3.6);mouth.y-=e===player?0.5:0.6;
+  const dir=(e.breathDir||fwd(e.yaw,e.pitch)).clone().normalize(),mouth=eye(e).addScaledVector(dir,e===player?2.6:8);mouth.y-=e===player?0.5:0.6;
   const np=Math.max(1,Math.round(3*dt*60));
   for(let k=0;k<np;k++){const sp=34+Math.random()*16,j=()=>(Math.random()-.5)*6;firePuff(mouth.x,mouth.y,mouth.z,dir.x*sp+j(),dir.y*sp+j(),dir.z*sp+j(),e===player);}
   const n=Math.max(1,Math.round(3*dt*60));
@@ -3131,12 +3133,12 @@ function makeDragon(){
   const tail=[];let par=g,z=2.75;for(let i=0;i<5;i++){const t=new THREE.Group();t.position.set(0,i?0:-.2,i?1.3:z);par.add(t);const s=1-i*.17;bx(1.6*s,1.3*s,1.5,0,0,.6,M.scale,t);bx(.25,.4*s,.4,0,.75*s,.6,M.dark,t);tail.push(t);par=t;}
   bx(.9,.15,.9,0,0,1.5,M.dark,tail[4]);
   for(const [x,z] of [[-.9,-1.5],[.9,-1.5],[-.9,1.6],[.9,1.6]])bx(.5,1.2,.6,x,-1.3,z,M.dark);
-  g.userData={wings,tail,jaw,neck};g.scale.setScalar(1.15);scene.add(g);return g;
+  g.userData={wings,tail,jaw,neck};g.scale.setScalar(2.3);scene.add(g);return g;
 }
 function animateDragon(d,e){const u=d.userData,t=now+(e._ph||(e._ph=Math.random()*10)),br=now-(e.breathT||-9)<0.15;
   for(const [w,sd] of u.wings)w.rotation.z=sd*(0.25+Math.sin(t*4.2)*0.55);
   u.tail.forEach((s,i)=>{s.rotation.y=Math.sin(t*2.4-i*.7)*0.22;s.rotation.x=Math.sin(t*1.6-i*.5)*0.08;});
-  u.jaw.rotation.x=br?.5:.05;u.neck.rotation.x=-(e.pitch||0)*0.6;d.position.y+=Math.sin(t*2.1)*0.35;
+  u.jaw.rotation.x=br?.5:.05;u.neck.rotation.x=-(e.pitch||0)*0.6;d.position.y+=Math.sin(t*2.1)*0.6;
 }
 // ---- Shadow dash (SuperHuman, replaces Stealth): dash 30m ahead leaving smoke and your shadow; use it again to snap back
 const SD_RANGE=30,SD_HOLD=10;
@@ -3163,8 +3165,8 @@ function shadowDash(e,dir){
   e.shadowMove={from:a,to:b,t0:now,dur:0.2};if(!e.isAI){e.special='shadow';e.specialN=1;}else e.shadowMark.armed=false; // kept for the snap back (bots just dash in)
   shadowFx(e,a,b,false,false);if(e===player)toast('🌑 SHADOW DASH · fire again within '+SD_HOLD+'s to snap back','#c9b8ff');
 }
-// ---- Zoom trail (SuperHuman): a glowing streak that fades over 3s
-const ZT_N=220,ZT_LIFE=3,zTrail=[];let ztI=0;
+// ---- Zoom trail (SuperHuman): a glowing streak that fades over 5s
+const ZT_N=360,ZT_LIFE=5,zTrail=[];let ztI=0;
 for(let i=0;i<ZT_N;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x7fd8ff,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0}));sp.visible=false;scene.add(sp);zTrail.push({sp,t0:-99});}
 function zoomTrailAt(e){const p=e.pos;if(e._zt&&e._zt.distanceTo(p)<0.9)return;
   const a=e._zt&&e._zt.distanceTo(p)<12?e._zt.clone():p.clone();e._zt=p.clone();
@@ -4685,6 +4687,9 @@ function update(dt){
     if(owned(e)&&e.dragonUntil&&now>=e.dragonUntil){e.dragonUntil=0;e.glideUntil=now+6;if(e===player)toast('🐉 DRAGON FORM ENDS','#ffb08a');}
     if(e.alive&&isDragon(e)&&now-(e.breathT||-9)<0.15)dragonBreath(e,dt);
     if(e.shadowMark&&Math.random()<.35){const p=e.shadowMark.p;shadowPuff(p.x,p.y-.6,p.z,false);}
+    if(e.shadowMark&&e.alive){const a=e.shadowMark.p,L=a.distanceTo(e.pos),n=Math.min(8,1+Math.ceil(L/6)); // a wisp of shadow smoke tying your shadow to you
+      for(let k=0;k<n;k++){const t=Math.random(),x=a.x+(e.pos.x-a.x)*t,y=a.y+(e.pos.y-a.y)*t-0.3,z=a.z+(e.pos.z-a.z)*t;
+        smokePS.spawn(x+(Math.random()-.5)*.4,y+(Math.random()-.5)*.4,z+(Math.random()-.5)*.4,(Math.random()-.5)*.5,.2+Math.random()*.4,(Math.random()-.5)*.5,.6+Math.random()*.5,SD_SMOKE[(Math.random()*SD_SMOKE.length)|0],.35+Math.random()*.35);}}
     if(now<(e.smokeFollowUntil||0)&&e.alive)for(let k=0;k<3;k++)shadowPuff(e.pos.x,e.pos.y,e.pos.z,true);
     if(mode==='super'&&e.alive&&e.dashT>0)zoomTrailAt(e);else if(e._zt&&e.dashT<=0)e._zt=null;
     if(e.shadowMark&&(now-e.shadowMark.t0>SD_HOLD||!e.alive)){if(owned(e)&&e.special==='shadow'&&e.shadowMark.armed){e.special=null;e.specialN=0;}clearShadowMark(e);}
@@ -4855,7 +4860,7 @@ function render(dt){
     const f=Math.max(0.001,e.hp/100);m.fg.scale.x=f;m.fg.position.x=-1.5*(1-f);
     const hid=hidden(e);
     m.g.visible=running&&e.alive&&(!hid||(e.pos.distanceTo(camera.position)<8&&Math.random()<.15));
-    {const dr=e.alive&&isDragon(e);if(dr){const d=e.dragM||(e.dragM=makeDragon());d.visible=running;d.position.copy(e.pos);d.position.y-=0.6;d.rotation.y=e.yaw;animateDragon(d,e);m.g.visible=false;}else if(e.dragM)e.dragM.visible=false;}
+    {const dr=e.alive&&isDragon(e);if(dr){const d=e.dragM||(e.dragM=makeDragon());d.visible=running;d.position.copy(e.pos);d.position.y-=1.2;d.rotation.y=e.yaw;animateDragon(d,e);m.g.visible=false;}else if(e.dragM)e.dragM.visible=false;}
     m.hb.visible=false; // no names over players
   }
   // world
