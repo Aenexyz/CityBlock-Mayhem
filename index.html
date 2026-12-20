@@ -508,7 +508,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 95</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 96</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -707,7 +707,7 @@ const I=(x,y,z)=>x+NX*(z+NZ*y);
 function isSolid(x,y,z){if(y<0)return 1;if(x<0||z<0||x>=NX||z>=NZ||y>=NY)return 0;return solid[x+NX*(z+NZ*y)];}
 // extra collision boxes in metres [x0,x1,y0,y1,z0,z1] (Death Match), with a per-column mask to skip quickly
 const xBoxes=[],xMask=new Uint8Array(NX*NZ),xNav=new Uint8Array(NX*NZ),ladders=[];
-function addXBox(b,nav){xBoxes.push(b);for(let x=Math.floor(b[0]/S);x<=Math.floor((b[1]-1e-3)/S);x++)for(let z=Math.floor(b[4]/S);z<=Math.floor((b[5]-1e-3)/S);z++){if(x<0||z<0||x>=NX||z>=NZ)continue;xMask[x+NX*z]=1;if(nav&&b[2]<1&&b[3]>2)xNav[x+NX*z]=1;}}
+function addXBox(b,nav){xBoxes.push(b);for(let x=Math.floor(b[0]/S);x<=Math.floor((b[1]-1e-3)/S);x++)for(let z=Math.floor(b[4]/S);z<=Math.floor((b[5]-1e-3)/S);z++){if(x<0||z<0||x>=NX||z>=NZ)continue;xMask[x+NX*z]=1;if(nav&&b[2]<1&&b[3]>1)xNav[x+NX*z]=1;}}
 function xHit(x0,x1,y0,y1,z0,z1){for(const b of xBoxes)if(x1>b[0]&&x0<b[1]&&y1>b[2]&&y0<b[3]&&z1>b[4]&&z0<b[5])return true;return false;}
 function solidAt(px,py,pz){
   if(py<0)return 1;
@@ -989,24 +989,45 @@ function genCol(seed){
   const sandIn=new THREE.Mesh(new THREE.ShapeGeometry(hs),new THREE.MeshLambertMaterial({map:colSandTex(true)}));sandIn.rotation.x=-Math.PI/2;sandIn.position.set(COL_C,0.04,COL_C);mapDecor.add(sandIn);
   const ring=new THREE.Mesh(new THREE.RingGeometry(18,19.2,6,1,Math.PI/6*0),new THREE.MeshBasicMaterial({color:0x9c7a4a,transparent:true,opacity:.5}));ring.rotation.x=-Math.PI/2;ring.position.set(COL_C,0.06,COL_C);mapDecor.add(ring);
 }
-// Death Match: a 220m square. Two bases face each other across a field of breakable crates (point-symmetric).
-// Each base: a long front wall with windows and an exit on its right, stairs in the middle up to a walkway with a
+// Death Match: a 150m square. Two bases face each other across a field of small breakable crates (point-symmetric).
+// Each base: a long front wall with big windows and an exit on its right, stairs in the middle up to a walkway with a
 // low concrete fence, and a watch tower by the exit with a door and a ladder inside up to a fenced lookout.
-const DM2={x0:90,x1:310,z0:90,z1:310,wall0:144,wall1:150,wallH:8};
+const DM2={x0:125,x1:275,z0:125,z1:275,wall0:158,wall1:164,wallH:8,EX0:131,EX1:145,T:{x0:147,x1:157,z0:134,z1:144}};
+// small breakable crates (metres): shot or blown up, they break
+const xCrates=[];
+function hitXCrate(p,dmg,blast){
+  for(let i=xCrates.length-1;i>=0;i--){const c=xCrates[i],b=c.b,m=blast?blast:0.35;
+    if(p.x>b[0]-m&&p.x<b[1]+m&&p.y>b[2]-m&&p.y<b[3]+m&&p.z>b[4]-m&&p.z<b[5]+m){c.hp-=blast?999:dmg;
+      if(c.hp<=0){const k=xBoxes.indexOf(b);if(k>=0)xBoxes.splice(k,1);mapDecor.remove(c.m);xCrates.splice(i,1);
+        for(let n=0;n<14;n++)debris.spawn(b[0]+Math.random()*(b[1]-b[0]),b[2]+Math.random()*(b[3]-b[2]),b[4]+Math.random()*(b[5]-b[4]),(Math.random()-.5)*14,Math.random()*10+3,(Math.random()-.5)*14,1.4,c.col,.5+Math.random()*.5);
+        noise(.3,.25*Math.max(.15,vol2(p)),900,'lowpass',200);}
+      if(!blast)return true;}}
+  return false;
+}
+// a random free spot inside one base (side 0 = south, 1 = north), away from the stairs, the tower and the walls
+function dm2BaseSpot(side,y){
+  const {x0,x1,z0,wall0,T}=DM2,C=200,p=new THREE.Vector3();
+  for(let t=0;t<80;t++){const x=x0+5+Math.random()*(x1-x0-10),z=z0+5+Math.random()*(wall0-z0-10);
+    if(Math.abs(x-C)<8&&z>wall0-17)continue;if(x>T.x0-4&&x<T.x1+4&&z>T.z0-4&&z<T.z1+4)continue;
+    p.set(side?2*C-x:x,y,side?2*C-z:z);if(freeSpot(p))return p;}
+  return p;
+}
+const DM2_GUNS=['ak47','m4','mg','bazooka'],DM2_PU=['shotgun','flash','smoke','frag','vest','helmet','compass'];
 function genDM2(seed){
   const R=mulberry(seed),C=200,mir=b=>[2*C-b[1],2*C-b[0],b[2],b[3],2*C-b[5],2*C-b[4]];
+  xCrates.length=0;
   const conc=new THREE.MeshLambertMaterial({color:0x9b9fa6}),concD=new THREE.MeshLambertMaterial({color:0x7d8189}),concL=new THREE.MeshLambertMaterial({color:0xb9bcc2}),
     towerM=new THREE.MeshLambertMaterial({color:0x6e5a44}),roofM=new THREE.MeshLambertMaterial({color:0x4a3a2c}),metal=new THREE.MeshLambertMaterial({color:0x3a3f46});
   const box=(b,mat,nav=true)=>{addXBox(b,nav);const m=new THREE.Mesh(new THREE.BoxGeometry(b[1]-b[0],b[3]-b[2],b[5]-b[4]),mat);m.position.set((b[0]+b[1])/2,(b[2]+b[3])/2,(b[4]+b[5])/2);mapDecor.add(m);return m;};
   const both=(b,mat,nav)=>{box(b,mat,nav);box(mir(b),mat,nav);};
-  const {x0,x1,z0,z1,wall0,wall1,wallH}=DM2;
+  const {x0,x1,z0,z1,wall0,wall1,wallH,EX0,EX1,T}=DM2;
   // the square's outer wall
   box([x0-5,x1+5,0,16,z0-5,z0],concD);box([x0-5,x1+5,0,16,z1,z1+5],concD);box([x0-5,x0,0,16,z0,z1],concD);box([x1,x1+5,0,16,z0,z1],concD);
-  // front wall: solid below the windows, piers between them, solid above; an exit on the defenders' right (low x for the south base)
-  const EX0=96,EX1=110,WIN0=1.6,WIN1=3.6,EXH=4.2;
+  // front wall: solid below the windows, piers between them, solid above; an exit on the defenders' right
+  const WIN0=1.2,WIN1=4.4,EXH=4.6,WW=7,PIER=5;
   both([x0,EX0,0,wallH,wall0,wall1],conc);both([EX0,EX1,EXH,wallH,wall0,wall1],conc); // lintel over the exit
   both([EX1,x1,0,WIN0,wall0,wall1],conc);both([EX1,x1,WIN1,wallH,wall0,wall1],conc,false);
-  for(let x=EX1;x<x1;){const pier=Math.min(x1,x+10);both([x,pier,WIN0,WIN1,wall0,wall1],conc,false);x=pier+4;} // 4m windows every 14m
+  for(let x=EX1;x<x1;){const pier=Math.min(x1,x+PIER);both([x,pier,WIN0,WIN1,wall0,wall1],conc,false);x=pier+WW;} // 7m windows, 3.2m tall
   both([x0,x1,wallH,wallH+0.3,wall0,wall1],concL,false);
   // walkway fence: field side all along; back side except where the stairs arrive
   both([x0,x1,wallH+0.3,wallH+1.7,wall1-0.5,wall1],concD,false);
@@ -1014,16 +1035,15 @@ function genDM2(seed){
   // stairs in the middle of the base, 1m steps up to the walkway
   for(let i=0;i<wallH;i++)both([C-4,C+4,0,i+1,wall0-1.8*(wallH-i),wall0-1.8*(wallH-i-1)],i%2?conc:concL);
   // watch tower by the exit: walls with a door facing the exit, a ladder inside, a fenced lookout and a roof on posts
-  const T={x0:112,x1:122,z0:124,z1:134,top:21},th=0.6,DZ0=127.5,DZ1=130.5,DH=3.5;
-  both([T.x0,T.x1,0,T.top,T.z0,T.z0+th],towerM);both([T.x0,T.x1,0,T.top,T.z1-th,T.z1],towerM);both([T.x1-th,T.x1,0,T.top,T.z0,T.z1],towerM);
-  both([T.x0,T.x0+th,0,T.top,T.z0,DZ0],towerM);both([T.x0,T.x0+th,0,T.top,DZ1,T.z1],towerM);both([T.x0,T.x0+th,DH,T.top,DZ0,DZ1],towerM,false);
-  const LX0=T.x1-th-2.6,LX1=T.x1-th;
-  both([T.x0,T.x1,T.top,T.top+1,T.z0,DZ0],concD,false);both([T.x0,T.x1,T.top,T.top+1,DZ1,T.z1],concD,false);both([T.x0,LX0,T.top,T.top+1,DZ0,DZ1],concD,false); // floor with a hatch over the ladder
-  const F=T.top+1;both([T.x0,T.x1,F,F+1.6,T.z0,T.z0+0.4],concD,false);both([T.x0,T.x1,F,F+1.6,T.z1-0.4,T.z1],concD,false);both([T.x0,T.x0+0.4,F,F+1.6,T.z0,T.z1],concD,false);both([T.x1-0.4,T.x1,F,F+1.6,T.z0,T.z1],concD,false);
-  for(const [px,pz] of [[T.x0,T.z0],[T.x1-0.5,T.z0],[T.x0,T.z1-0.5],[T.x1-0.5,T.z1-0.5]])both([px,px+0.5,F+1.3,F+4.5,pz,pz+0.5],towerM,false);
+  const th=0.6,DZ0=T.z0+3.5,DZ1=T.z0+6.5,DH=3.5,TOP=21;
+  both([T.x0,T.x1,0,TOP,T.z0,T.z0+th],towerM);both([T.x0,T.x1,0,TOP,T.z1-th,T.z1],towerM);both([T.x1-th,T.x1,0,TOP,T.z0,T.z1],towerM);
+  both([T.x0,T.x0+th,0,TOP,T.z0,DZ0],towerM);both([T.x0,T.x0+th,0,TOP,DZ1,T.z1],towerM);both([T.x0,T.x0+th,DH,TOP,DZ0,DZ1],towerM,false);
+  const LX0=T.x1-th-2.6,LX1=T.x1-th,F=TOP+1;
+  both([T.x0,T.x1,TOP,F,T.z0,DZ0],concD,false);both([T.x0,T.x1,TOP,F,DZ1,T.z1],concD,false);both([T.x0,LX0,TOP,F,DZ0,DZ1],concD,false); // floor with a hatch over the ladder
+  both([T.x0,T.x1,F,F+1.6,T.z0,T.z0+0.4],concD,false);both([T.x0,T.x1,F,F+1.6,T.z1-0.4,T.z1],concD,false);both([T.x0,T.x0+0.4,F,F+1.6,T.z0,T.z1],concD,false);both([T.x1-0.4,T.x1,F,F+1.6,T.z0,T.z1],concD,false);
+  for(const [px,pz] of [[T.x0,T.z0],[T.x1-0.5,T.z0],[T.x0,T.z1-0.5],[T.x1-0.5,T.z1-0.5]])both([px,px+0.5,F+1.6,F+4.5,pz,pz+0.5],towerM,false);
   both([T.x0-1,T.x1+1,F+4.5,F+5.2,T.z0-1,T.z1+1],roofM,false);
-  for(const L of [[LX0,LX1,DZ0,DZ1,F],mir([LX0,LX1,0,F,DZ0,DZ1])])ladders.push(L.length===5?{x0:L[0],x1:L[1],z0:L[2],z1:L[3],top:L[4]}:{x0:L[0],x1:L[1],z0:L[4],z1:L[5],top:F});
-  // ladder looks: two rails and rungs on the inside of the tower's back wall
+  ladders.push({x0:LX0,x1:LX1,z0:DZ0,z1:DZ1,top:F});{const m=mir([LX0,LX1,0,F,DZ0,DZ1]);ladders.push({x0:m[0],x1:m[1],z0:m[4],z1:m[5],top:F});}
   for(const L of ladders){const wx=L.x1>C?L.x1-0.25:L.x0+0.25,xr=L.x1>C?-1:1;
     for(const zz of [L.z0+0.4,L.z1-0.4]){const r=new THREE.Mesh(new THREE.BoxGeometry(0.15,L.top+1.2,0.15),metal);r.position.set(wx+xr*0.35,(L.top+1.2)/2,zz);mapDecor.add(r);}
     const n=Math.floor(L.top/0.45),im=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.1,L.z1-L.z0-0.8),metal,n),mt=new THREE.Matrix4();
@@ -1032,16 +1052,18 @@ function genDM2(seed){
   const pl=(xa,xb,za,zb,col,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(xb-xa,zb-za),new THREE.MeshLambertMaterial({color:col,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.rotation.x=-Math.PI/2;m.position.set((xa+xb)/2,y,(za+zb)/2);mapDecor.add(m);};
   pl(x0,x1,wall1,2*C-wall1,0x5f8a3c,0.06);pl(x0,x1,z0,wall0,0x8c8f93,0.06);pl(x0,x1,2*C-wall0,z1,0x8c8f93,0.06);
   pl(x0,x1,C-0.4,C+0.4,0xe8e8e0,0.1);
-  // breakable crates scattered over the field
-  const fz0=Math.ceil((wall1+8)/S),fz1=Math.floor((2*C-wall1-8)/S),fx0=Math.ceil((x0+6)/S),fx1=Math.floor((x1-6)/S);
-  for(let n=0,t=0;n<46&&t<500;t++){
-    const x=fx0+((R()*(fx1-fx0))|0),z=fz0+((R()*(fz1-fz0))|0),w=R()<.35?2:1,d=R()<.35?2:1,h=R()<.4?2:1;
-    let ok=true;for(let a=0;a<w&&ok;a++)for(let b=0;b<d;b++)if(solid[I(x+a,0,z+b)]||x+a>fx1||z+b>fz1){ok=false;break;}
-    if(!ok)continue;const id=newBid(CRATE_COLS[(R()*4)|0],false,[x,x+w-1,z,z+d-1]);
-    for(let a=0;a<w;a++)for(let b=0;b<d;b++)for(let y=0;y<h;y++)put(x+a,y,z+b,id);n++;
+  // a few small breakable crates on the field (2.4m cubes and low 1.2m ones)
+  const fz0=wall1+8,fz1=2*C-wall1-8,fx0=x0+6,fx1=x1-6,placed=[];
+  for(let n=0,t=0;n<18&&t<400;t++){
+    const x=fx0+R()*(fx1-fx0),z=fz0+R()*(fz1-fz0),low=R()<.35,sz=2.4,h=low?1.2:2.4;
+    if(placed.some(([a,b])=>Math.hypot(a-x,b-z)<7))continue;placed.push([x,z]);
+    const b=[x-sz/2,x+sz/2,0,h,z-sz/2,z+sz/2],col=new THREE.Color(CRATE_COLS[(R()*4)|0]);
+    const m=box(b,new THREE.MeshLambertMaterial({color:col}));
+    const band=new THREE.Mesh(new THREE.BoxGeometry(sz+0.04,0.18,sz+0.04),new THREE.MeshLambertMaterial({color:col.clone().multiplyScalar(0.7)}));band.position.y=h/2-0.25;m.add(band);
+    xCrates.push({b,m,hp:60,col});n++;
   }
   // spawns: four in each base
-  const A=[[150,112],[200,104],[250,112],[285,128]];mapSpawns=[];A.forEach(([x,z],i)=>{mapSpawns.push([x,z]);mapSpawns.push([2*C-x,2*C-z]);});
+  const A=[[172,136],[200,140],[232,138],[262,150]];mapSpawns=[];A.forEach(([x,z])=>{mapSpawns.push([x,z]);mapSpawns.push([2*C-x,2*C-z]);});
 }
 function colSandTex(inner){
   const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
@@ -2547,6 +2569,7 @@ function updateProjs(dt){
           if(tgt!==player)burst(p,0xffe08a,6);}
         dead=true;
       }else if(p.y<0||solidAt(p.x,p.y,p.z)||p.x<0||p.z<0||p.x>W||p.z>W||p.y>W){
+        if(xCrates.length&&!pr.bomb)hitXCrate(p,pr.dmg||10);
         if(pr.bomb&&!pr.ghost){p.addScaledVector(pr.vel,-dt/n*0.5);boom(p);}else{burst(p,pr.st==='fireball'?0xff7a1a:0xffe08a,pr.st==='fireball'?12:4);if(pr.kind==='bullet'&&mode!=='normal')SFX.impact(p);} // Normal Mode: bullets hit walls and crates silently
         dead=true;
       }
@@ -2564,6 +2587,7 @@ function explode(p,owner,o={},remote){
   if(!remote&&net&&owner&&owned(owner))net.send('boom',{p:v3a(p),o:owner.id,op:o});
   if(remote&&o.gid)killGhost(o.gid);
   const R=o.R||11,DR=o.DR||17,DMG=o.DMG||50,KB=o.KB||48,sc=o.sc||13;
+  if(xCrates.length)hitXCrate(p,0,Math.max(2.5,R*0.8));
   const r=Math.ceil(R/S),cx=Math.floor(p.x/S),cy=Math.floor(p.y/S),cz=Math.floor(p.z/S);let removed=0;
   for(let y=cy-r;y<=cy+r;y++)for(let z=cz-r;z<=cz+r;z++)for(let x=cx-r;x<=cx+r;x++){
     const dx=(x+.5)*S-p.x,dy=(y+.5)*S-p.y,dz=(z+.5)*S-p.z;
@@ -2956,7 +2980,7 @@ const ZM_W={vest:1.2,helmet:1.2,slash:.8,frag:1.6,molotov:1.4,mine:1.2,heal:1.7,
 const SUPER_PU=PU_KEYS.filter(k=>!GEAR.includes(k)&&!['frag','flare','shotgun','nvg','torch','slash','molotov','mine','homing','stealth'].includes(k)); // SuperHuman: Shadow Dash replaces Stealth
 const DM_W={bomb:3,frag:2,molotov:1.5,flash:3,smoke:2.5,heal:1.1,vest:1,helmet:1,nvg:4,compass:1.2,mine:1,shield:.35,slash:.3,drone:.3,stealth:.4};
 const PU_W={shadow:1,dragon:.6,sparkballs:.8,arrow:.7,mine:1.3,frag:1.3,molotov:1.2,compass:1,nocd:1,bomb:1,slash:1,slow:1,freeze:.8,drone:1,blackhole:.7,mega:1.1,shield:1,meteor:.8,firestorm:.7,sticky:.9,lightning:.7,heal:1.2,stealth:.9,vest:1.3,helmet:1.3,flash:1.2,smoke:1.2,nova:.7,poison:.9,eball:.8,laser:.7,magma:.9,giant:.6};
-function pickType(){const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')&&!(k==='compass'&&mode==='normal'&&mapKey==='col')),Wt=zm?ZM_W:dm?DM_W:PU_W,w=k=>Wt[k]??1;let t=0;for(const k of ks)t+=w(k);let r=Math.random()*t;for(const k of ks){r-=w(k);if(r<=0)return k;}return 'heal';}
+function pickType(){if(mapKey==='dm2')return DM2_PU[(Math.random()*DM2_PU.length)|0];const zm=mode==='zombie',dm=mapKey==='dm',oneFreeze=pus.some(q=>q.active&&q.type==='freeze'),ks=(zm?Object.keys(ZM_W):dm?Object.keys(DM_W):mode!=='super'?NORMAL_PU:SUPER_PU).filter(k=>!(oneFreeze&&k==='freeze')&&!(k==='compass'&&mode==='normal'&&mapKey==='col')),Wt=zm?ZM_W:dm?DM_W:PU_W,w=k=>Wt[k]??1;let t=0;for(const k of ks)t+=w(k);let r=Math.random()*t;for(const k of ks){r-=w(k);if(r<=0)return k;}return 'heal';}
 const STREETS=[1.5,12.5,23.5,34.5,45.5,56.5,67.5,78.5].map(c=>c*S);
 const iconTex={};
 // SuperHuman power-ups use painted icons (icons/pu-<key>.png); everything else keeps its emoji
@@ -3010,12 +3034,13 @@ function placePU(pu){
   const p=new THREE.Vector3();
   for(let t=0;t<60;t++){
     if(mode==='super'&&pu.cell){if(t===0&&pu.placed)moveToRandomCell(pu);cellSpot(pu,p);}
+    else if(mapKey==='dm2'){p.copy(dm2BaseSpot(pus.indexOf(pu)%2,1.4));} // five in each base, none on the field
     else if(mapKey!=='city'){p.copy(floorSpot(2.6));}
     else if(pu.road||mode!=='super'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
     else{const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20),y=2.6+(Math.random()<.5?jumpReach():0);if(Math.random()<.5)p.set(m,y,a);else p.set(a,y,m);} // on the street or one jump above it
     if(freeSpot(p))break;}
   setPUType(pu,(mode==='super'&&pu.fixedType)||pickType());pu.pos.copy(p);pu.active=true;pu.placed=true;
-  pu.g.visible=true;pu.g.position.copy(p);
+  pu.g.visible=true;pu.g.position.copy(p);pu.g.scale.setScalar(mapKey==='dm2'?0.5:1);
 }
 function setPUType(pu,k){
   if(pu.type===k&&pu.icon.material.map===getIcon(k))return;
@@ -3634,7 +3659,9 @@ let nearWpn=null;
 function updateWpns(dt){
   if(mode==='super')return;
   const wMax=mode==='zombie'?24:mapKey==='dm'?16:8;
-  wpnT-=dt;if(wpnT<=0){wpnT=mode==='zombie'?4:mapKey==='dm'?5:12;if(wpns.length<wMax||needMg())wpns.push(makeWpn(randGun(),mapKey==='col'&&mode==='normal'?colEdgeSpot(1):streetSpot(1)));}
+  wpnT-=dt;if(wpnT<=0){wpnT=mode==='zombie'?4:mapKey==='dm'?5:12;
+    if(mapKey==='dm2'){for(const side of [0,1]){const n=wpns.filter(w=>w.type!=='sniper'&&(w.pos.z<200)===!side).length;if(n<2){wpns.push(makeWpn(DM2_GUNS[(Math.random()*DM2_GUNS.length)|0],dm2BaseSpot(side,1)));break;}}}
+    else if(wpns.length<wMax||needMg())wpns.push(makeWpn(randGun(),mapKey==='col'&&mode==='normal'?colEdgeSpot(1):streetSpot(1)));}
   nearWpn=null;let nd=4.2;
   for(const it of wpns){
     it.ph+=dt;it.model.rotation.y+=dt*1.2;it.model.position.y=Math.sin(it.ph*2)*0.15;it.ring.material.opacity=.5+.3*Math.sin(it.ph*4);
@@ -4492,7 +4519,7 @@ function resetGame(seed,roster,myId){
   resetZone(seed);
   // SuperHuman: two of every power-up type (one on the ground, one in the air), one per square of a checkerboard.
   // Freeze is the exception: only one of it, so only one freeze is ever out at a time.
-  const want=(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU+(mode==='super'?6:0):0);
+  const want=mapKey==='dm2'?10:(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU+(mode==='super'?6:0):0);
   while(pus.length<want)pus.push(makePU(pus.length%2===0));
   for(const pu of pus){pu.cell=null;pu.fixedType=null;pu.placed=false;pu.colOff=false;}
   if(mode==='super'){
@@ -4508,8 +4535,13 @@ function resetGame(seed,roster,myId){
   for(const it of wpns)scene.remove(it.g);wpns.length=0;nearWpn=null;wpnT=12;
   if(mode!=='super'&&authority()){
     // a gun near every spawn, the rest around the city
+    if(mapKey==='dm2'){ // two random guns in each base, and a sniper rifle on each wall at the top of the stairs
+      for(const side of [0,1]){for(let k=0;k<2;k++)wpns.push(makeWpn(DM2_GUNS[(Math.random()*DM2_GUNS.length)|0],dm2BaseSpot(side,1)));
+        const sp=new THREE.Vector3(200,DM2.wallH+1.3,DM2.wall0+2.5);if(side){sp.x=400-sp.x;sp.z=400-sp.z;}wpns.push(makeWpn('sniper',sp));}
+    }else{
     ents.forEach((e,i)=>{const SP=spawnList(),[sx,sz]=SP[i%SP.length];let p=new THREE.Vector3(sx+(sx<W/2?12:-12),1,sz);if(solidAt(p.x,1,p.z))p=new THREE.Vector3(sx,1,sz+(sz<W/2?12:-12));if(solidAt(p.x,1,p.z))p.set(sx+3,1,sz);if(mapKey==='col'&&mode==='normal')p=colEdgeSpot(1,Math.hypot(sx-COL_C,sz-COL_C)>20?Math.atan2(sz-COL_C,sx-COL_C):null);wpns.push(makeWpn(randGun(),p));});
     for(let i=0;i<(mode==='zombie'?16:mapKey==='dm'?12:6);i++)wpns.push(makeWpn(randGun(),mapKey==='col'&&mode==='normal'?colEdgeSpot(1):streetSpot(1)));
+    }
   }
   $('elim').style.display='none';
 }
@@ -4676,7 +4708,7 @@ $('gmLeave').addEventListener('click',()=>{
 $('resumeBtn').addEventListener('click',()=>setPaused(false));
 // solo: pause when the app goes to the background
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&inMatch()&&!net)setPaused(true);});
-const MAP_DESC={dm2:'Normal Mode only: two bases face each other across a field of breakable crates. Each has a long wall with windows, stairs up to a walkway on top, an exit on its right, and a watch tower with a ladder.',zm:'Zombie Mode only: a dark facility with rooms, hallways and low tunnels under a 30m ceiling, lit by lamps placed with gaps so some areas stay pitch black.',city:'A city of tall blocks under open sky.',tunnels:'Walled pathways from the Tunnels floor plan, with crates for cover. Half the zoom and jump height; walls go up to the ceiling.',
+const MAP_DESC={dm2:'Normal Mode only: a 150m square. Two bases face each other across a field of small breakable crates. Each has a long wall with big windows, stairs up to a walkway on top, an exit on its right, and a watch tower with a ladder.',zm:'Zombie Mode only: a dark facility with rooms, hallways and low tunnels under a 30m ceiling, lit by lamps placed with gaps so some areas stay pitch black.',city:'A city of tall blocks under open sky.',tunnels:'Walled pathways from the Tunnels floor plan, with crates for cover. Half the zoom and jump height; walls go up to the ceiling.',
   col:'A hexagonal arena of sand, 200m across, ringed by Greek columns and stone stands. Wide open in SuperHuman; Normal Mode scatters breakable crates for cover.',
   dm:'Normal Mode only. A dark, roofed warehouse lit by scattered lamps, with extra guns, bombs and grenades, and night vision goggles.'};
 function syncPickers(){
@@ -5412,7 +5444,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={placeMine,mines,get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={xCrates,placeMine,mines,get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
