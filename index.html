@@ -551,7 +551,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 104</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 105</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -2368,6 +2368,21 @@ for(const c of vmW.magma.children.slice(1))c.material=new THREE.MeshBasicMateria
 for(const k in vmW)vm.add(vmW[k]);
 // first-person dragon snout (fire dragon form): upper jaw + lower jaw that drops open while breathing
 const vmDragon=new THREE.Group();camera.add(vmDragon);vmDragon.visible=false;
+// flying a drone: its two front propellers sit at the top corners of the view, spinning
+const vmDrone=(()=>{const g=new THREE.Group(),M=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o==null?1:o,depthTest:false,depthWrite:false}),dk=M(0x23272d),dk2=M(0x343a42);
+  const disc=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),gr=x.createRadialGradient(64,64,8,64,64,62);
+    gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(.5,'rgba(220,228,236,.3)');gr.addColorStop(.92,'rgba(240,244,248,.6)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.beginPath();x.arc(64,64,62,0,Math.PI*2);x.fill();return new THREE.CanvasTexture(c);})();
+  const blades=[];
+  for(const sx of [-1,1]){const hub=new THREE.Vector3(sx*0.8,0.42,-1.05);
+    const from=new THREE.Vector3(sx*0.62,0.16,-0.62),len=from.distanceTo(hub),arm=new THREE.Mesh(new THREE.BoxGeometry(0.045,0.035,len),dk);
+    arm.position.copy(from).add(hub).multiplyScalar(0.5);arm.lookAt(hub.clone().applyMatrix4(new THREE.Matrix4()));g.add(arm);
+    const motor=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.07,0.1,12),dk2);motor.position.copy(hub);motor.position.y-=0.03;g.add(motor);
+    const blur=new THREE.Mesh(new THREE.CircleGeometry(0.38,32),new THREE.MeshBasicMaterial({map:disc,transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));
+    blur.rotation.x=-Math.PI/2;blur.position.copy(hub);blur.position.y+=0.03;g.add(blur);
+    const bl=new THREE.Group();bl.position.copy(hub);bl.position.y+=0.035;
+    const b=new THREE.Mesh(new THREE.BoxGeometry(0.74,0.012,0.06),M(0x15181c,0.55));bl.add(b);g.add(bl);blades.push([bl,sx]);
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(0.035,8,6),M(0xd23a2a));cap.position.copy(hub);cap.position.y+=0.05;g.add(cap);}
+  g.traverse(o=>{o.renderOrder=30;});g.userData.blades=blades;g.visible=false;camera.add(g);return g;})();
 {const red=new THREE.MeshBasicMaterial({color:0xa8160f}),dk=new THREE.MeshBasicMaterial({color:0x5e0a07}),tooth=new THREE.MeshBasicMaterial({color:0xf3ead2}),gold=new THREE.MeshBasicMaterial({color:0xffc23a});
  const bx=(w,h,d,x,y,z,m,par)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);(par||vmDragon).add(o);return o;};
  const top=new THREE.Group();top.position.set(0,-0.36,-0.5);vmDragon.add(top);
@@ -5224,7 +5239,9 @@ function render(dt){
   }
   if(Math.abs(camera.fov-fov)>0.01){camera.fov=fov;camera.updateProjectionMatrix();}
   // viewmodel
-  const fbHand=player.weapon==='gun'&&mode==='super'&&!isGiant(player)&&!isDragon(player);if(player.rc){vm.visible=false;}else vm.visible=true;vmFire.visible=fbHand;vmGun.visible=player.weapon==='gun'&&!fbHand;vmBomb.visible=player.weapon==='bomb';vmSword.visible=player.weapon==='slash'||isGiant(player);if(isGiant(player)){vmGun.visible=vmBomb.visible=false;}vm.visible=running&&player.alive&&!scoping&&!player.mutant;
+  const fbHand=player.weapon==='gun'&&mode==='super'&&!isGiant(player)&&!isDragon(player);if(player.rc){vm.visible=false;}else vm.visible=true;
+  {const fly=!!(player.rc&&!player.rc.falling);vmDrone.visible=fly;if(player.rc&&player.rc.mesh)player.rc.mesh.visible=!fly;
+   if(fly)for(const [bl,sx] of vmDrone.userData.blades)bl.rotation.y+=sx*0.9;}vmFire.visible=fbHand;vmGun.visible=player.weapon==='gun'&&!fbHand;vmBomb.visible=player.weapon==='bomb';vmSword.visible=player.weapon==='slash'||isGiant(player);if(isGiant(player)){vmGun.visible=vmBomb.visible=false;}vm.visible=running&&player.alive&&!scoping&&!player.mutant;
   for(const k in vmW)vmW[k].visible=player.weapon===k&&!isGiant(player)&&!isDragon(player);
   if(player.rc){vmGun.visible=vmBomb.visible=vmSword.visible=vmFire.visible=false;for(const k in vmW)vmW[k].visible=false;} // flying a drone: no gun in view
   vmDragon.visible=isDragon(player);if(vmDragon.visible){vmFire.visible=vmGun.visible=vmBomb.visible=vmSword.visible=false;const br=now-(player.breathT||-9)<0.15,o=vmDragon.userData;o.op+=((br?1:0)-o.op)*Math.min(1,dt*12);o.jaw.rotation.x=0.05+o.op*0.45;o.top.rotation.x=-o.op*0.12;o.glow.material.opacity=0.2+o.op*0.8;}
