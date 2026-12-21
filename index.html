@@ -296,7 +296,13 @@ details.legend[open] summary::after{content:' ▴'}
 .tgrid{display:none;grid-template-columns:1fr 1fr;gap:10px;width:100%}.tgrid.on{display:grid}
 .tcol{display:flex;flex-direction:column;gap:4px;border:2px solid var(--tc);border-radius:12px;padding:6px;background:color-mix(in srgb,var(--tc) 14%,#0b1730)}
 .tcol h4{margin:0;font-size:12px;letter-spacing:1px;color:var(--tc);display:flex;justify-content:space-between}.tcol h4 span{color:#ffffffaa;font-weight:700}
-.tslot{width:100%;height:27px;border-radius:8px;border:1px solid #ffffff33;background:#0b1730;color:#fff;font:700 12.5px inherit;font-family:inherit;padding:0 6px;min-width:0}
+.tgrid{position:relative}
+.tslot{width:100%;height:27px;border-radius:8px;border:1px solid #ffffff33;background:#0b1730;color:#fff;font:700 12.5px inherit;font-family:inherit;padding:0 8px;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;cursor:pointer}
+.tslot span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tslot i{font-style:normal;opacity:.7;font-size:11px}
+.tslot.empty{color:#ffffff88}.tslot.on{border-color:var(--tc);box-shadow:0 0 0 2px color-mix(in srgb,var(--tc) 45%,transparent)}.tslot:disabled{cursor:default}
+.ddMenu{position:absolute;z-index:40;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:10px;background:#0e1d3a;border:2px solid var(--tc);box-shadow:0 8px 24px #000a}
+.ddMenu button{height:28px;border:0;border-radius:7px;background:transparent;color:#fff;font:700 12.5px inherit;font-family:inherit;text-align:left;padding:0 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ddMenu button.b{color:#ffd166}.ddMenu button.sel{background:color-mix(in srgb,var(--tc) 35%,transparent)}.ddMenu button:active{background:#ffffff22}
 .tslot.you{display:flex;align-items:center;justify-content:center;background:var(--tc);color:#0b1730;font-weight:900}
 .tslot.bot{border-color:#ffd16699;color:#ffd166}.tslot.hum{border-color:#7be0a0;color:#c8ffd8}.tslot:disabled{opacity:1}
 #online .tgrid,#menu .tgrid{max-width:520px;margin:0 auto}
@@ -533,7 +539,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 101</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 102</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -585,8 +591,19 @@ function slotGridHTML(sl,humans,editable,solo){const P=planSlots(sl,humans).out,
   return [0,1].map(t=>'<div class="tcol" style="--tc:'+TEAM_CSS[t]+'"><h4>'+TEAM_NAME[t]+' <span>'+P.filter(x=>x.t===t).length+'/5</span></h4>'+[0,1,2,3,4].map(k=>{
     if(solo&&t===0&&k===0)return '<div class="tslot you">YOU</div>';
     const hx=who(t,k),h=hx&&hx.h,v=sl[t][k];
-    return '<select class="tslot'+(DIFF[v]?' bot':h?' hum':'')+'" data-t="'+t+'" data-k="'+k+'"'+(editable?'':' disabled')+'><option value="open"'+(DIFF[v]?'':' selected')+'>'+(h?'👤 '+escH(h.name):solo?'— Empty —':'Open slot')+'</option>'
-      +SLOT_BOTS.map(([d,l])=>'<option value="'+d+'"'+(v===d?' selected':'')+'>'+l+'</option>').join('')+'</select>';}).join('')+'</div>').join('');}
+    const open=h?'👤 '+escH(h.name):solo?'Empty':'Open slot',lab=DIFF[v]?(SLOT_BOTS.find(x=>x[0]===v)||[,''])[1]:open;
+    return '<button type="button" class="tslot dd'+(DIFF[v]?' bot':h?' hum':' empty')+'" data-v="'+(DIFF[v]?v:'open')+'" data-t="'+t+'" data-k="'+k+'" data-open="'+escH(open)+'"'+(editable?'':' disabled')+'><span>'+lab+'</span>'+(editable?'<i>▾</i>':'')+'</button>';}).join('')+'</div>').join('');}
+// our own dropdown for the slots (the phone's built-in picker ignores the turned-sideways layout)
+function openSlotMenu(btn,onPick){closeSlotMenu();const g=btn.closest('.tgrid'),t=+btn.dataset.t,k=+btn.dataset.k;
+  const m=document.createElement('div');m.className='ddMenu';m.style.setProperty('--tc',TEAM_CSS[t]);
+  const opts=[['open',btn.dataset.open]].concat(SLOT_BOTS);
+  m.innerHTML=opts.map(([v,l])=>'<button type="button" data-v="'+v+'" class="'+(v==='open'?'':'b ')+(v===btn.dataset.v?'sel':'')+'">'+escH(l)+'</button>').join('');
+  g.appendChild(m);const H=m.offsetHeight,below=btn.offsetTop+btn.offsetHeight+2,top=below+H<=g.offsetHeight+40?below:Math.max(0,btn.offsetTop-H-2);
+  m.style.left=btn.offsetLeft+'px';m.style.top=top+'px';m.style.width=btn.offsetWidth+'px';btn.classList.add('on');
+  m.addEventListener('pointerdown',e=>e.stopPropagation());
+  m.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;closeSlotMenu();onPick(t,k,b.dataset.v);});}
+function closeSlotMenu(){document.querySelectorAll('.ddMenu').forEach(m=>m.remove());document.querySelectorAll('.tslot.on').forEach(b=>b.classList.remove('on'));}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.ddMenu')&&!e.target.closest('.tslot.dd'))closeSlotMenu();},true);
 const teamKills=t=>ents.reduce((n,e)=>n+(e.team===t?e.kills||0:0),0);
 const respawning=()=>rule==='time'||rule==='score';
 const RESPAWN=3;
@@ -5000,10 +5017,11 @@ $('botsSolo').addEventListener('click',e=>{const b=e.target.closest('button');if
 $('goBtn').addEventListener('click',startGame);
 function renderSoloSlots(){const tv=teamsOn(),g=$('slotGrid');g.classList.toggle('on',tv);
   for(const id of ['botsSolo','diff'])$(id).closest('.srow').style.display=tv?'none':'';
-  if(tv)g.innerHTML=slotGridHTML(teamSlots,[],true,true);}
-$('slotGrid').addEventListener('change',e=>{const x=e.target.closest('select');if(!x)return;teamSlots[+x.dataset.t][+x.dataset.k]=x.value;renderSoloSlots();});
-$('lobSlots').addEventListener('change',e=>{const x=e.target.closest('select');if(!x||!net||!net.isHost)return;x.blur();
-  const sl=normSlots((net.meta||{}).slots);sl[+x.dataset.t][+x.dataset.k]=x.value;net.R.child('meta').update({slots:sl});});
+  if(tv)g.innerHTML=slotGridHTML(teamSlots,[{id:'p0',name:'YOU'}],true,true);}
+$('slotGrid').addEventListener('click',e=>{const x=e.target.closest('.tslot.dd');if(!x||x.disabled)return;if(x.classList.contains('on')){closeSlotMenu();return;}
+  openSlotMenu(x,(t,k,v)=>{teamSlots[t][k]=v;renderSoloSlots();});});
+$('lobSlots').addEventListener('click',e=>{const x=e.target.closest('.tslot.dd');if(!x||x.disabled||!net||!net.isHost)return;if(x.classList.contains('on')){closeSlotMenu();return;}
+  openSlotMenu(x,(t,k,v)=>{const sl=normSlots((net.meta||{}).slots);sl[t][k]=v;net.R.child('meta').update({slots:sl});});});
 $('againBtn').addEventListener('click',()=>{if(net){$('end').classList.add('hidden');hideHud();showLobby();}else startGame();});
 
 // ================= MAIN LOOP =================
@@ -5424,7 +5442,7 @@ function renderLobby(){
   {const tv=!!m.teams&&m.mode!=='zombie',g=$('lobSlots');g.classList.toggle('on',tv);$('lobList').style.display=tv?'none':'';
    for(const k of ['Bots','Diff'])document.querySelector('#lobby .lrow[data-row="'+k+'"]').style.display=tv?'none':'';
    if(tv){const hum=ids.map(id=>({id,name:(net.players[id].name||'PLAYER')+(id===net.me?' (you)':'')+(id===m.host?' ★':'')})),sl=normSlots(m.slots),P=planSlots(sl,hum);
-     if(!g.contains(document.activeElement))g.innerHTML=slotGridHTML(sl,hum,net.isHost,false);
+     if(!g.querySelector('.ddMenu'))g.innerHTML=slotGridHTML(sl,hum,net.isHost,false);
      const nbt=P.out.filter(x=>x.bot).length;$('lobCount').textContent=(P.out.length)+(nbt?' (incl. '+nbt+' AI)':'')+' · max '+MAX_PLAYERS+(P.left.length?' · '+P.left.length+' waiting for a slot':'');}}
   {const tv=!!m.teams&&m.mode!=='zombie';$('lvTeams').textContent=tv?'Team vs Team':'Free for all';document.querySelector('#lobby .lrow[data-row="Teams"]').style.display=m.mode==='zombie'?'none':'';
    for(const b of $('lobTeams').children)b.classList.toggle('sel',(b.dataset.tm==='1')===tv);
