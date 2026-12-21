@@ -1,6 +1,6 @@
 // CityBlock Mayhem service worker: keeps the game on the device so solo mode works offline.
 // Bump CACHE when releasing so players pick up the new version.
-const CACHE = 'cbm-v103';
+const CACHE = 'cbm-v104';
 const CORE = ['./', './index.html', './three.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-maskable-192.png', './icon-maskable-512.png', './favicon-32.png',
   './icons/pu-arrow.png', './icons/pu-shadow.png', './icons/pu-dragon.png', './icons/pu-sparkballs.png', './icons/pu-blackhole.png', './icons/pu-eball.png', './icons/pu-laser.png', './icons/pu-meteor.png', './icons/pu-firestorm.png', './icons/pu-mega.png', './icons/pu-sticky.png', './icons/pu-drone.png', './icons/pu-freeze.png', './icons/pu-slow.png', './icons/pu-antigrav.png', './icons/pu-lightning.png', './icons/pu-nova.png', './icons/pu-giant.png', './icons/pu-bomb.png', './icons/pu-poison.png', './icons/pu-magma.png', './icons/pu-nocd.png', './icons/pu-shield.png', './icons/pu-heal.png', './icons/pu-stealth.png',
   './art/mode-super.jpg', './art/mode-normal.jpg', './art/mode-zombie.jpg', './art/map-city.jpg', './art/map-tunnels.jpg', './art/map-dm.jpg', './art/map-col.jpg', './art/map-dm2.jpg', './art/map-zm.jpg',

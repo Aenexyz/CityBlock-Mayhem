@@ -551,7 +551,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 103</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 104</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1087,10 +1087,16 @@ function dm2BaseSpot(side,y){
     p.set(side?2*C-x:x,y,side?2*C-z:z);if(freeSpot(p))return p;}
   return p;
 }
-function dm2Type(pu){if(mapKey!=='dm2')return null;const i=pus.indexOf(pu);if(i<8)return DM2_NADES[i%4];if(i>=12)return 'drone';
+function dm2Type(pu){if(mapKey!=='dm2')return null;const i=pus.indexOf(pu);if(i<8)return DM2_NADES[i%4];if(i>=14)return DM2_NADES[(Math.random()*4)|0];if(i>=12)return 'drone';
   const side=i%2,taken=new Set(pus.filter((q,j)=>q!==pu&&q.active&&j>=8&&j<12&&j%2===side).map(q=>q.type)),ok=DM2_PU.filter(k=>!taken.has(k));return ok[(Math.random()*ok.length)|0]||DM2_PU[0];}
 const dm2DroneSpot=side=>{const x=133,z=147;return new THREE.Vector3(side?400-x:x,1.4,side?400-z:z);}; // the base's right-hand side, by the exit
-const dm2Gun=side=>{const have=new Set(wpns.filter(w=>(w.pos.z<200)===!side).map(w=>w.type)),ok=DM2_GUNS.filter(k=>!have.has(k));return ok[(Math.random()*ok.length)|0]||DM2_GUNS[0];};
+const dm2Gun=side=>{const have=new Set(wpns.filter(w=>(w.pos.z<200)===!side).map(w=>w.type)),ok=DM2_GUNS.filter(k=>!have.has(k));return ok[(Math.random()*ok.length)|0]||DM2_GUNS[(Math.random()*DM2_GUNS.length)|0];};
+// extras that scale with the teams: per base, one more gun by the back wall for each fighter after the first and one more
+// grenade per fighter; plus 4 grenades out on the field
+let DM2X={n:[1,1]};
+const dm2Side=e=>e.pos.z<200?0:1;
+const dm2FieldSpot=()=>{const p=new THREE.Vector3();for(let t=0;t<60;t++){p.set(150+Math.random()*100,1.4,186+Math.random()*28);if(freeSpot(p))break;}return p;};
+const dm2BackSpot=(side,k)=>{const x=150+k*25+(Math.random()-.5)*4,z=DM2.z0+2.6;return new THREE.Vector3(side?400-x:x,1,side?400-z:z);};
 const DM2_GUNS=['ak47','m4','mg','bazooka','shotgun'],DM2_PU=['vest','helmet','compass'],DM2_NADES=['frag','flash','smoke','molotov'];
 // four different grenades lined up along the inside of each base's front wall (fixed spots), plus two random power-ups per base
 const dm2NadeSpot=(i,side)=>{const x=[160,172,228,240][i],z=DM2.wall0-2.2;return new THREE.Vector3(side?400-x:x,1.4,side?400-z:z);};
@@ -1131,9 +1137,9 @@ function genDM2(seed){
     for(const xx of [L.x0+0.4,L.x1-0.4]){const r=new THREE.Mesh(new THREE.BoxGeometry(0.15,L.top+1.2,0.15),metal);r.position.set(xx,(L.top+1.2)/2,wz);mapDecor.add(r);}
     const n=Math.floor(L.top/0.45),im=new THREE.InstancedMesh(new THREE.BoxGeometry(L.x1-L.x0-0.8,0.1,0.12),metal,n),mt=new THREE.Matrix4();
     for(let i=0;i<n;i++){mt.makeTranslation((L.x0+L.x1)/2,0.4+i*0.45,wz);im.setMatrixAt(i,mt);}mapDecor.add(im);}
-  // floors: concrete in the bases, grass on the field
+  // floors: concrete everywhere (the field a lighter concrete)
   const pl=(xa,xb,za,zb,col,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(xb-xa,zb-za),new THREE.MeshLambertMaterial({color:col,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.rotation.x=-Math.PI/2;m.position.set((xa+xb)/2,y,(za+zb)/2);mapDecor.add(m);};
-  pl(x0,x1,wall1,2*C-wall1,0x5f8a3c,0.06);pl(x0,x1,z0,wall0,0x8c8f93,0.06);pl(x0,x1,2*C-wall0,z1,0x8c8f93,0.06);
+  pl(x0,x1,wall1,2*C-wall1,0x7f8286,0.06); // the field is concrete toopl(x0,x1,z0,wall0,0x8c8f93,0.06);pl(x0,x1,2*C-wall0,z1,0x8c8f93,0.06);
   pl(x0,x1,C-0.4,C+0.4,0xe8e8e0,0.1);
   // a few small breakable crates on the field (2.4m cubes and low 1.2m ones)
   const fz0=wall1+8,fz1=2*C-wall1-8,fx0=x0+6,fx1=x1-6,placed=[];
@@ -3138,7 +3144,7 @@ function placePU(pu){
   const p=new THREE.Vector3();
   for(let t=0;t<60;t++){
     if(mode==='super'&&pu.cell){if(t===0&&pu.placed)moveToRandomCell(pu);cellSpot(pu,p);}
-    else if(mapKey==='dm2'){const i=pus.indexOf(pu);if(i<8){p.copy(dm2NadeSpot(i%4,i<4?0:1));break;}if(i>=12){p.copy(dm2DroneSpot(i-12));break;}p.copy(dm2BaseSpot(i%2,1.4));} // grenades and the drone on their spots, two random power-ups per base, none on the field
+    else if(mapKey==='dm2'){const i=pus.indexOf(pu);if(i<8){p.copy(dm2NadeSpot(i%4,i<4?0:1));break;}if(i>=14){const j=i-14,[a,b]=DM2X.n;if(j<a+b)p.copy(dm2BaseSpot(j<a?0:1,1.4));else p.copy(dm2FieldSpot());}else if(i>=12){p.copy(dm2DroneSpot(i-12));break;}else p.copy(dm2BaseSpot(i%2,1.4));} // grenades and the drone on their spots, two random power-ups per base, none on the field
     else if(mapKey!=='city'){p.copy(floorSpot(2.6));}
     else if(pu.road||mode!=='super'){const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20);if(Math.random()<.5)p.set(m,2.6,a);else p.set(a,2.6,m);}
     else{const m=STREETS[(Math.random()*STREETS.length)|0],a=10+Math.random()*(W-20),y=2.6+(Math.random()<.5?jumpReach():0);if(Math.random()<.5)p.set(m,y,a);else p.set(a,y,m);} // on the street or one jump above it
@@ -3831,7 +3837,7 @@ function updateWpns(dt){
   if(mode==='super')return;
   const wMax=mode==='zombie'?24:mapKey==='dm'?16:8;
   wpnT-=dt;if(wpnT<=0){wpnT=mode==='zombie'?4:mapKey==='dm'?5:12;
-    if(mapKey==='dm2'){for(const side of [0,1]){const n=wpns.filter(w=>w.type!=='sniper'&&(w.pos.z<200)===!side).length;if(n<2){wpns.push(makeWpn(dm2Gun(side),dm2BaseSpot(side,1)));break;}}}
+    if(mapKey==='dm2'){for(const side of [0,1]){const n=wpns.filter(w=>w.type!=='sniper'&&(w.pos.z<200)===!side).length;if(n<2+Math.max(0,DM2X.n[side]-1)){wpns.push(makeWpn(dm2Gun(side),dm2BaseSpot(side,1)));break;}}}
     else if(wpns.length<wMax||needMg())wpns.push(makeWpn(randGun(),mapKey==='col'&&mode==='normal'?colEdgeSpot(1):streetSpot(1)));}
   nearWpn=null;let nd=4.2;
   for(const it of wpns){
@@ -4021,6 +4027,27 @@ function groundLine(ax,az,bx,bz){
     for(const o of [-1,1]){const ox=x+o*(bz-az)/L*1,oz=z-o*(bx-ax)/L*1;if(!walkable(Math.floor(ox/S),Math.floor(oz/S)))return false;}}
   return true;
 }
+// Death Match: the walkway on top of each front wall is only reachable by the stairs, which the ground grid can't see.
+// Bots heading up there (the sniper rifle, or an enemy on the wall) walk to the foot of the stairs and straight up;
+// bots up there heading anywhere else walk along the walkway to the top of the stairs and straight down.
+// (Before this they piled up in the corners beside the stairs, as close as the grid could get them to the walkway.)
+function dm2Stairs(a,goal){
+  const side=a.pos.z<200?0:1,m=z=>side?400-z:z,sg=side?-1:1,ax=a.pos.x,az=m(a.pos.z),feet=a.pos.y-HY,{wall0,wall1,wallH}=DM2,onTop=feet>wallH-1&&az>wall0-0.5;
+  const gs=goal[1]<200?0:1,gzz=gs?400-goal[1]:goal[1];
+  if((goal[2]||0)>4&&gzz>wall0-1&&gzz<wall1+1&&gs!==side&&!onTop)return {goal:[200,gs?400-(wall0-17):wall0-17]}; // the other base's walkway: head for its stairs first
+  const gz=m(goal[1]),gHigh=(goal[2]||0)>4&&gz>wall0-1&&gz<wall1+1&&gs===side;
+  const onStairs=Math.abs(ax-200)<5.6&&az>wall0-15.5&&az<wall0+0.6;
+  const dirTo=(x,z)=>{const v=new THREE.Vector3(x-a.pos.x,0,z-a.pos.z);return v.lengthSq()>0.01?v.normalize():v;};
+  if(gHigh){
+    if(onTop||(onStairs&&feet>0.5)){if(az<wall0+0.4)return {walk:new THREE.Vector3((200-ax)*0.25,0,sg).normalize()};return {walk:dirTo(goal[0],goal[1])};}
+    const foot=m(wall0-17);if(Math.hypot(ax-200,az-(wall0-17))<3)return {walk:new THREE.Vector3((200-ax)*0.25,0,sg).normalize()};
+    return {goal:[200,foot]};}
+  if(onTop){ // on the walkway: get to the stairs, then down
+    if(Math.abs(ax-200)>2.5)return {walk:new THREE.Vector3(Math.sign(200-ax),0,(m(wall0+2.5)-a.pos.z)*0.2).normalize()};
+    return {walk:new THREE.Vector3((200-ax)*0.25,0,-sg).normalize()};}
+  if(feet>0.5&&onStairs)return {walk:new THREE.Vector3((200-ax)*0.25,0,-sg).normalize()};
+  return null;}
+function dm2Unstick(a,dt){a.stuckT+=dt;if(a.stuckT>0.8){if(a.pos.distanceTo(a.stuckPos)<1.2)jump(a);a.stuckPos.copy(a.pos);a.stuckT=0;}}
 function aiNormal(a,dt,T,to,dist){
   const w=a.weapon,gs=GUNS[w];
   if(a.los)a.lastSeen=T.pos.clone();
@@ -4054,13 +4081,14 @@ function aiNormal(a,dt,T,to,dist){
     // grab a better gun or a power-up, otherwise hunt the player
     let bw=null,bd=1e9;
     if(a.base==='gun'||WRANK[a.base]<2)for(const it of wpns){if(WRANK[it.type]<=WRANK[a.base]||(it.lockE===a&&now<it.lockUntil))continue;const d=it.pos.distanceTo(a.pos);if(d<bd&&d<160){bd=d;bw=it;}}
-    if(bw)goal=[bw.pos.x,bw.pos.z];
+    if(bw)goal=[bw.pos.x,bw.pos.z,bw.pos.y];
     else{
       let bp=null,pd=1e9;for(const pu of pus)if(pu.active){const d=pu.pos.distanceTo(a.pos);if(d<pd&&d<70){pd=d;bp=pu;}}
       if(bp&&(a.hp<60||Math.random()<.5||a.goalKey==='pu'))goal=[bp.pos.x,bp.pos.z],a.goalKey='pu';
-      else{const t=(hidden(T)?a.lastSeen:null)||T.pos;goal=[t.x,t.z];a.goalKey='hunt';}
+      else{const t=(hidden(T)?a.lastSeen:null)||T.pos;goal=[t.x,t.z,t.y];a.goalKey='hunt';}
     }
   }
+  if(mapKey==='dm2'){const v=dm2Stairs(a,goal);if(v){if(v.walk){a.walk.copy(v.walk);a.path=null;dm2Unstick(a,dt);return;}goal=v.goal;}}
   const sx=Math.floor(a.pos.x/S),sz=Math.floor(a.pos.z/S),tx=Math.floor(goal[0]/S),tz=Math.floor(goal[1]/S);
   a.navT-=dt;
   if(a.navT<=0||!a.path){a.path=navPath(sx,sz,tx,tz);a.pi=0;a.navT=0.6;}
@@ -4712,7 +4740,8 @@ function resetGame(seed,roster,myId){
   resetZone(seed);
   // SuperHuman: two of every power-up type (one on the ground, one in the air), one per square of a checkerboard.
   // Freeze is the exception: only one of it, so only one freeze is ever out at a time.
-  const want=mapKey==='dm2'?14:(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU+(mode==='super'?6:0):0);
+  if(mapKey==='dm2'){DM2X={n:[0,0]};for(const e of ents)DM2X.n[dm2Side(e)]++;}
+  const want=mapKey==='dm2'?14+DM2X.n[0]+DM2X.n[1]+4:(mode==='zombie'?14:mode==='super'?SUPER_PU.length*2-1:16)+(mapKey==='city'?CITY_EXTRA_PU+(mode==='super'?6:0):0);
   while(pus.length<want)pus.push(makePU(pus.length%2===0));
   for(const pu of pus){pu.cell=null;pu.fixedType=null;pu.placed=false;pu.colOff=false;}
   if(mode==='super'){
@@ -4730,6 +4759,7 @@ function resetGame(seed,roster,myId){
     // a gun near every spawn, the rest around the city
     if(mapKey==='dm2'){ // two random guns in each base, and a sniper rifle on each wall at the top of the stairs
       for(const side of [0,1]){for(let k=0;k<2;k++)wpns.push(makeWpn(dm2Gun(side),dm2BaseSpot(side,1)));
+        for(let k=0;k<Math.min(4,DM2X.n[side]-1);k++)wpns.push(makeWpn(dm2Gun(side),dm2BackSpot(side,k))); // one more gun per extra fighter, by the back wall
         const sp=new THREE.Vector3(200,DM2.wallH+1.3,DM2.wall0+2.5);if(side){sp.x=400-sp.x;sp.z=400-sp.z;}wpns.push(makeWpn('sniper',sp));}
     }else{
     ents.forEach((e,i)=>{const SP=spawnList(),[sx,sz]=SP[i%SP.length];let p=new THREE.Vector3(sx+(sx<W/2?12:-12),1,sz);if(solidAt(p.x,1,p.z))p=new THREE.Vector3(sx,1,sz+(sz<W/2?12:-12));if(solidAt(p.x,1,p.z))p.set(sx+3,1,sz);if(mapKey==='col'&&mode==='normal')p=colEdgeSpot(1,Math.hypot(sx-COL_C,sz-COL_C)>20?Math.atan2(sz-COL_C,sx-COL_C):null);wpns.push(makeWpn(randGun(),p));});
