@@ -293,6 +293,13 @@ details.legend[open] summary::after{content:' ▴'}
 .cinfo{text-align:center;margin-top:4px;min-height:38px}.cinfo b{display:block;font-size:20px;font-weight:900;letter-spacing:.04em}.cinfo small{color:#b9cbe8;font-size:13px}
 #start .stepnav.cnav{display:flex;gap:10px;justify-content:center}
 .stn:empty{display:none}
+.tgrid{display:none;grid-template-columns:1fr 1fr;gap:10px;width:100%}.tgrid.on{display:grid}
+.tcol{display:flex;flex-direction:column;gap:4px;border:2px solid var(--tc);border-radius:12px;padding:6px;background:color-mix(in srgb,var(--tc) 14%,#0b1730)}
+.tcol h4{margin:0;font-size:12px;letter-spacing:1px;color:var(--tc);display:flex;justify-content:space-between}.tcol h4 span{color:#ffffffaa;font-weight:700}
+.tslot{width:100%;height:27px;border-radius:8px;border:1px solid #ffffff33;background:#0b1730;color:#fff;font:700 12.5px inherit;font-family:inherit;padding:0 6px;min-width:0}
+.tslot.you{display:flex;align-items:center;justify-content:center;background:var(--tc);color:#0b1730;font-weight:900}
+.tslot.bot{border-color:#ffd16699;color:#ffd166}.tslot.hum{border-color:#7be0a0;color:#c8ffd8}.tslot:disabled{opacity:1}
+#online .tgrid,#menu .tgrid{max-width:520px;margin:0 auto}
 .score .tsum{display:flex;gap:14px;justify-content:space-between;font-weight:900;font-size:13px;border-bottom:1px solid #ffffff22;padding-bottom:3px;margin-bottom:2px}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .modes .tmArt{display:flex;align-items:center;justify-content:center;width:100%;height:min(260px,calc(var(--vh,100vh) - 300px));min-height:110px;font-size:64px;margin-bottom:6px;letter-spacing:6px}
@@ -471,6 +478,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
   <section class="step" data-s="ai">
     <h2 class="stp"><span class="stn"></span> <span id="aiTitle">AI opponents</span></h2>
     <section class="st-card">
+      <div id="slotGrid" class="tgrid"></div>
       <div class="srow"><span class="rl" id="aiLab">How many</span><div class="diff" id="botsSolo"><button data-n="1" class="sel">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
       <div class="srow"><span class="rl">Difficulty</span><div class="diff" id="diff"><button data-d="easy">Easy</button><button data-d="normal" class="sel">Normal</button><button data-d="hard">Hard</button></div></div>
     </section>
@@ -492,7 +500,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <p class="olst lcap">ROOM CODE</p>
       <div id="lobCode" class="code">----</div>
       <p class="lcap lpl">PLAYERS <span id="lobCount"></span></p>
-      <div id="lobList" class="loblist"></div>
+      <div id="lobList" class="loblist"></div><div id="lobSlots" class="tgrid"></div>
     </div>
     <div class="lobR">
       <p class="lcap">MATCH SETTINGS <span id="lobHint"></span></p>
@@ -525,7 +533,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 100</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 101</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -557,12 +565,28 @@ const EASY_OK=new Set(['slash','smoke','flash','helmet','vest']);
 const easyBot=e=>!!e&&e.isAI&&mode==='normal'&&diffKey==='easy';
 const DIFF={easy:{spread:.09,rate:.36,think:.95,react:.7,dmg:4},normal:{spread:.05,rate:.24,think:.6,react:.4,dmg:5},hard:{spread:.025,rate:.17,think:.35,react:.2,dmg:6}};
 let diffKey='normal',diff=DIFF.normal,mode='super';
+const dOf=e=>(e&&e.dk&&DIFF[e.dk])||diff; // each bot can have its own difficulty (team slots)
 // match rules: 'time' = time limit, respawns, most eliminations wins; 'score' = respawns, first to scoreGoal eliminations wins
 // ('zone', the old shrinking zone, is no longer offered)
 let rule='time',timeLimit=300,scoreGoal=20;
 // play style for Normal and SuperHuman: free for all, or two teams (Blue and Red) with no friendly fire from guns or powers
 let teams=false,winTeam=null;const TEAM_COL=[0x31a8ff,0xff3b4f],TEAM_NAME=['BLUE','RED'],TEAM_CSS=['#31a8ff','#ff3b4f'];
 const teamsOn=()=>teams&&mode!=='zombie';
+// Team vs Team slots: 5 per team. Each is a bot (easy/normal/hard) or left open (online players fill open slots,
+// alternating Blue, Red, Blue... so the teams stay even). In solo the first Blue slot is you.
+const SLOT_BOTS=[['easy','AI · Easy'],['normal','AI · Normal'],['hard','AI · Hard']];
+let teamSlots=[['you','normal','open','open','open'],['normal','normal','open','open','open']];
+const blankSlots=()=>[['open','open','open','open','open'],['open','open','open','open','open']];
+function normSlots(sl){const d=blankSlots();for(let t=0;t<2;t++)for(let k=0;k<5;k++){const v=sl&&sl[t]&&sl[t][k];if(v)d[t][k]=v;}return d;}
+function planSlots(sl,humans){const hs=[...humans],out=[];
+  for(let k=0;k<5;k++)for(let t=0;t<2;t++){const v=sl[t][k];if(DIFF[v])out.push({t,k,bot:v});else if(hs.length)out.push({t,k,h:hs.shift()});}
+  return {out,left:hs};}
+function slotGridHTML(sl,humans,editable,solo){const P=planSlots(sl,humans).out,who=(t,k)=>P.find(x=>x.t===t&&x.k===k&&x.h);
+  return [0,1].map(t=>'<div class="tcol" style="--tc:'+TEAM_CSS[t]+'"><h4>'+TEAM_NAME[t]+' <span>'+P.filter(x=>x.t===t).length+'/5</span></h4>'+[0,1,2,3,4].map(k=>{
+    if(solo&&t===0&&k===0)return '<div class="tslot you">YOU</div>';
+    const hx=who(t,k),h=hx&&hx.h,v=sl[t][k];
+    return '<select class="tslot'+(DIFF[v]?' bot':h?' hum':'')+'" data-t="'+t+'" data-k="'+k+'"'+(editable?'':' disabled')+'><option value="open"'+(DIFF[v]?'':' selected')+'>'+(h?'👤 '+escH(h.name):solo?'— Empty —':'Open slot')+'</option>'
+      +SLOT_BOTS.map(([d,l])=>'<option value="'+d+'"'+(v===d?' selected':'')+'>'+l+'</option>').join('')+'</select>';}).join('')+'</div>').join('');}
 const teamKills=t=>ents.reduce((n,e)=>n+(e.team===t?e.kills||0:0),0);
 const respawning=()=>rule==='time'||rule==='score';
 const RESPAWN=3;
@@ -1095,7 +1119,7 @@ function genDM2(seed){
     xCrates.push({b,m,hp:60,col});n++;
   }
   // spawns: four in each base
-  const A=[[172,136],[200,140],[232,138],[262,150]];mapSpawns=[];A.forEach(([x,z])=>{mapSpawns.push([x,z]);mapSpawns.push([2*C-x,2*C-z]);});
+  const A=[[172,136],[200,140],[232,138],[262,150],[186,148]];mapSpawns=[];A.forEach(([x,z])=>{mapSpawns.push([x,z]);mapSpawns.push([2*C-x,2*C-z]);});
 }
 function colSandTex(inner){
   const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
@@ -2435,7 +2459,7 @@ function fire(e,dir,origin){
   const w=e.weapon,slowM=now<e.slowUntil?1.8:1;
   if(w==='gun'&&mode==='super'&&!isGiant(e)){castFireball(e,dir,origin,slowM);return;}
   if(GUNS[w]){
-    const gs=GUNS[w];let rate=gs.rate();if(e.isAI)rate*=diff.rate/0.11;
+    const gs=GUNS[w];let rate=gs.rate();if(e.isAI)rate*=dOf(e).rate/0.11;
     if(usesMag(e,w)){
       if(reloading(e))return;
       e.lastShotT=now;
@@ -2444,7 +2468,7 @@ function fire(e,dir,origin){
     }
     e.fireReady=now+rate*slowM;
     const d=dir.clone();if(gs.spread&&!(e===player&&scoping&&w==='m4'))d.add(rv(gs.spread)).normalize();
-    const dmg=gs.dmg()*(e.isAI?diff.dmg/6:1);
+    const dmg=gs.dmg()*(e.isAI?dOf(e).dmg/6:1);
     if(gs.rocket){
       const mesh=new THREE.Mesh(rocketGeo,GM.khaki);
       const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xff8a3c,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));gl.scale.set(4,4,1);gl.position.z=-0.8;mesh.add(gl);
@@ -2490,7 +2514,7 @@ function fire(e,dir,origin){
   const mesh=bomb?new THREE.Mesh(sphereGeo,bombMat):new THREE.Mesh(bulletGeo,e.isAI?bulletMatA:bulletMatP);
   if(bomb){mesh.scale.setScalar(0.55);const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xff7a1a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));gl.scale.set(5,5,1);mesh.add(gl);}
   scene.add(mesh);
-  addProj({bomb,kind:bomb?'bomb':'bullet',dmg:e.isAI?diff.dmg:6,owner:e,pos:origin.clone(),vel:dir.clone().multiplyScalar(bomb?115:230),life:bomb?5:1.6,mesh});
+  addProj({bomb,kind:bomb?'bomb':'bullet',dmg:e.isAI?dOf(e).dmg:6,owner:e,pos:origin.clone(),vel:dir.clone().multiplyScalar(bomb?115:230),life:bomb?5:1.6,mesh});
   SFX.gun(bomb?'bomb':'gun',e);
   if(!e.isAI)vmKick=bomb?0.16:0.06;
 }
@@ -2499,7 +2523,7 @@ const FB_T=1,FB_DMG=24,FB_SPEED=120;
 function castFireball(e,dir,origin,slowM){
   e.fireReady=now+FB_T*slowM;e.fbT=now;
   const d=dir.clone();if(e.isAI)d.add(rv(0.02)).normalize();
-  addProj({bomb:false,kind:'bullet',dmg:FB_DMG*(e.isAI?diff.dmg/6:1),owner:e,pos:origin.clone(),vel:d.multiplyScalar(FB_SPEED),life:2.2,mesh:(()=>{const m=projMesh('bullet','fireball',e);scene.add(m);return m;})()},'fireball');
+  addProj({bomb:false,kind:'bullet',dmg:FB_DMG*(e.isAI?dOf(e).dmg/6:1),owner:e,pos:origin.clone(),vel:d.multiplyScalar(FB_SPEED),life:2.2,mesh:(()=>{const m=projMesh('bullet','fireball',e);scene.add(m);return m;})()},'fireball');
   SFX.gun('fireball',e);
 }
 const v3a=v=>[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];
@@ -2704,7 +2728,7 @@ function updateLasers(dt){
     if(e===player)shake=Math.max(shake,0.12);
     // damage, a tick every 0.1s, by whoever controls the shooter
     L.tick+=dt;
-    if(L.tick>=0.1){const amt=LASER_DPS*L.tick*(e.isAI?diff.dmg/6:1);L.tick=0;
+    if(L.tick>=0.1){const amt=LASER_DPS*L.tick*(e.isAI?dOf(e).dmg/6:1);L.tick=0;
       if(owned(e)){
         for(const q of ents)if(q!==e&&q.alive&&inBox(end,q,1.6)){damage(q,amt,e);if(q!==player)burst(end,0xff5a6a,5);}
         for(const z of zombies)if(z.alive&&inBox(end,z,1.6))hitZombie(z,amt,e);
@@ -4154,7 +4178,7 @@ function aiUpdate(a,dt){
   const w=a.weapon,gs=GUNS[w];
   if(a.los){
     a.seenT+=dt;
-    if(a.seenT>diff.react){
+    if(a.seenT>dOf(a).react){
       if(a.mutant){if(dist<5)fire(a,to.clone().normalize(),ea);else if(dist<CHARGE_RANGE-2&&dist>7&&Math.abs(to.y)<4)charge(a,to);}
       else if(isDragon(a)){if(dist<DR_RANGE+6)fire(a,to.clone().normalize(),ea);}
       else if(isGiant(a)){if(dist<52)fire(a,to.clone().normalize(),ea);}
@@ -4163,7 +4187,7 @@ function aiUpdate(a,dt){
       else if(dist<((w==='bomb'||w==='poison'||w==='magma')?150:gs?gs.range():190)){
         const spd=w==='bomb'?115:(w==='poison'||w==='magma')?90:gs.speed,tt=dist/spd,d=to.clone().addScaledVector(p.vel,tt*0.55);
         if(w==='bomb')d.y+=0.5*22*tt*tt;else if(w==='poison'||w==='magma')d.y+=0.5*14*tt*tt;
-        d.normalize().add(rv(diff.spread*(w==='sniper'?0.5:1))).normalize();
+        d.normalize().add(rv(dOf(a).spread*(w==='sniper'?0.5:1))).normalize();
         fire(a,d,ea.clone().addScaledVector(d,1.6));
       }
     }
@@ -4176,7 +4200,7 @@ function aiUpdate(a,dt){
   }
   a.think-=dt;
   if(a.think<=0){
-    a.think=diff.think*(0.6+Math.random()*0.8);
+    a.think=dOf(a).think*(0.6+Math.random()*0.8);
     if(!dashReady(a)){
       // can't zoom: walk instead (toward when far, away when too close, else strafe)
       const h=new THREE.Vector3(to.x,0,to.z).normalize();
@@ -4624,12 +4648,12 @@ let soloBots=1,specTarget=null,matchSeed=0;
 function buildRoster(roster,myId){
   for(const e of ents){dropSpot(e);if(e!==player)dropAvatar(e);}
   for(const [e,D] of drones)for(const d of D)scene.remove(d);drones.clear();
-  ents=[];bots=[];
+  ents=[];bots=[];const tCount=[0,0];
   roster.forEach((r,i)=>{
     const e=r.id===myId?player:makeEnt(!!r.isAI);
     Object.assign(e,makeEnt(!!r.isAI));
-    e.id=r.id;e.name=r.name;e.color=COLORS[i%COLORS.length];e.slot=i;e.local=e===player;e.team=teamsOn()?i%2:null;if(e.team!=null)e.color=TEAM_COL[e.team];
-    const ti=e.team!=null?i>>1:i,SP=e.team!=null?teamSpawns(e.team):spawnList(),lap=Math.floor(ti/SP.length);let [sx,sz]=SP[ti%SP.length];
+    e.id=r.id;e.name=r.name;e.color=COLORS[i%COLORS.length];e.slot=i;e.local=e===player;e.team=teamsOn()?(r.t!=null?r.t:i%2):null;e.dk=r.dk||null;if(e.team!=null)e.color=TEAM_COL[e.team];
+    const ti=e.team!=null?(tCount[e.team]++):i,SP=e.team!=null?teamSpawns(e.team):spawnList(),lap=Math.floor(ti/SP.length);let [sx,sz]=SP[ti%SP.length];
     if(lap){const cx=mapKey==='col'?COL_C:W/2,dx=cx-sx,dz=cx-sz,L=Math.hypot(dx,dz)||1;sx+=dx/L*8*lap;sz+=dz/L*8*lap;} // more fighters than spawn points: step the extras in towards the middle
     e.pos.set(sx,HY+0.01,sz);e.yaw=Math.atan2(-(W/2-sx),-(W/2-sz));e.pitch=e===player?0.15:0;e.think=1.2+i*0.2;
     e.charKey=r.c&&charKeys().includes(r.c)?r.c:charKeys()[(i*3+1)%charKeys().length]; // AI bots get a mix of characters
@@ -4701,7 +4725,10 @@ function startGame(){
   initAudio();if(AC&&AC.state==='suspended')AC.resume();
   if(net)leaveRoom();
   const roster=[{id:'p0',name:'YOU',c:myChar}];
-  {const K=charKeys(),me=K.indexOf(myChar);for(let i=1;i<=soloBots;i++)roster.push({id:'b'+i,name:soloBots>1?'AI-'+i:'AI',isAI:true,c:K[(me+i)%K.length]});} // bots wear the other characters
+  if(teamsOn()){const K=charKeys(),me=K.indexOf(myChar),P=planSlots(teamSlots,[{id:'p0'}]).out;let n=0;
+    if(!P.some(x=>x.t===1)){toast('Add at least one AI to the Red team','#ff8a8a');return;}
+    roster[0].t=0;for(const x of P)if(x.bot){n++;roster.push({id:'b'+n,name:'AI-'+n,isAI:true,c:K[(me+n)%K.length],t:x.t,dk:x.bot});}}
+  else{const K=charKeys(),me=K.indexOf(myChar);for(let i=1;i<=soloBots;i++)roster.push({id:'b'+i,name:soloBots>1?'AI-'+i:'AI',isAI:true,c:K[(me+i)%K.length]});} // bots wear the other characters
   resetGame((Math.random()*1e9)|0,roster,'p0');running=true;showHud();lockMouse();
   SFX.start();startAmb();checkSound();
   if(mode==='zombie')toast('🧟 CO-OP: SURVIVE 10 MINUTES TOGETHER · 🔦 '+(isTouch?'TAP 🔦':'PRESS L'),'#9dff6a');else if(teamsOn())toast('TEAM VS TEAM · YOU ARE '+TEAM_NAME[player.team]+' · '+(rule==='score'?'FIRST TEAM TO '+scoreGoal+' ELIMINATIONS WINS':'MOST TEAM ELIMINATIONS IN '+timeLimit/60+' MIN WINS'),TEAM_CSS[player.team]);else toast(soloBots>1?'FREE-FOR-ALL · '+(rule==='score'?'FIRST TO '+scoreGoal+' ELIMINATIONS WINS':'MOST ELIMINATIONS IN '+timeLimit/60+' MIN WINS'):(mode==='super'?'FIND AND DEFEAT THE AI':'NORMAL MODE · GRAB A GUN AND HUNT THE AI'),'#fff');
@@ -4861,7 +4888,8 @@ function syncPickers(){
   for(const x of $('modes').children)x.classList.toggle('sel',x.dataset.m===mode);
   for(const x of $('teamPick').children)x.classList.toggle('sel',(x.dataset.t==='tvt')===teams);
   
-  $('aiTitle').textContent=zm?'AI teammates':teamsOn()?'AI players (split between the teams)':'AI opponents';
+  $('aiTitle').textContent=zm?'AI teammates':teamsOn()?'Teams · pick AI for each slot':'AI opponents';
+  if(typeof renderSoloSlots==='function')renderSoloSlots();
   if(typeof syncRules==='function')syncRules();
 }
 // Zombie Mode has its own map and rules (10 minutes, last one standing, no zone)
@@ -4970,6 +4998,12 @@ $('menuBtn').addEventListener('click',()=>{if(net)leaveRoom();$('end').classList
 $('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;diffKey=b.dataset.d;diff=DIFF[diffKey];for(const x of $('diff').children)x.classList.toggle('sel',x===b);});
 $('botsSolo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;soloBots=+b.dataset.n;for(const x of $('botsSolo').querySelectorAll('button'))x.classList.toggle('sel',x===b);});
 $('goBtn').addEventListener('click',startGame);
+function renderSoloSlots(){const tv=teamsOn(),g=$('slotGrid');g.classList.toggle('on',tv);
+  for(const id of ['botsSolo','diff'])$(id).closest('.srow').style.display=tv?'none':'';
+  if(tv)g.innerHTML=slotGridHTML(teamSlots,[],true,true);}
+$('slotGrid').addEventListener('change',e=>{const x=e.target.closest('select');if(!x)return;teamSlots[+x.dataset.t][+x.dataset.k]=x.value;renderSoloSlots();});
+$('lobSlots').addEventListener('change',e=>{const x=e.target.closest('select');if(!x||!net||!net.isHost)return;x.blur();
+  const sl=normSlots((net.meta||{}).slots);sl[+x.dataset.t][+x.dataset.k]=x.value;net.R.child('meta').update({slots:sl});});
 $('againBtn').addEventListener('click',()=>{if(net){$('end').classList.add('hidden');hideHud();showLobby();}else startGame();});
 
 // ================= MAIN LOOP =================
@@ -5312,7 +5346,7 @@ async function createRoom(){
   initAudio();const db=await withDb();if(!db)return;sweepRooms(db);
   let code='';for(let i=0;i<5;i++){code=rid(4);const s=await db.ref('rooms/'+code+'/meta').once('value');if(!s.exists())break;}
   const me=rid(6);
-  await db.ref('rooms/'+code).set({meta:{host:me,mode,map:mapKey,rule,tl:timeLimit,sg:scoreGoal,teams:mode!=='zombie'&&teams,diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now(),hb:SRV_TS},players:{[me]:{name:myName(),c:myChar,j:Date.now()}}});
+  await db.ref('rooms/'+code).set({meta:{host:me,mode,map:mapKey,rule,tl:timeLimit,sg:scoreGoal,teams:mode!=='zombie'&&teams,slots:blankSlots(),diff:diffKey,bots:0,state:'lobby',round:0,t:Date.now(),hb:SRV_TS},players:{[me]:{name:myName(),c:myChar,j:Date.now()}}});
   enterRoom(db,code,me,true);startHeartbeat();
 }
 async function joinRoom(){
@@ -5387,11 +5421,16 @@ function renderLobby(){
   $('lvMode').textContent=m.mode==='zombie'?'Zombie':m.mode==='normal'?'Normal':'SuperHuman';
   $('lvRule').textContent=m.mode==='zombie'?'10 min · last one standing':m.rule==='score'?'First to '+(m.sg||20)+' kills':(m.tl||300)/60+'-min time limit';
   $('lvBots').textContent=nb?String(nb):'None';
+  {const tv=!!m.teams&&m.mode!=='zombie',g=$('lobSlots');g.classList.toggle('on',tv);$('lobList').style.display=tv?'none':'';
+   for(const k of ['Bots','Diff'])document.querySelector('#lobby .lrow[data-row="'+k+'"]').style.display=tv?'none':'';
+   if(tv){const hum=ids.map(id=>({id,name:(net.players[id].name||'PLAYER')+(id===net.me?' (you)':'')+(id===m.host?' ★':'')})),sl=normSlots(m.slots),P=planSlots(sl,hum);
+     if(!g.contains(document.activeElement))g.innerHTML=slotGridHTML(sl,hum,net.isHost,false);
+     const nbt=P.out.filter(x=>x.bot).length;$('lobCount').textContent=(P.out.length)+(nbt?' (incl. '+nbt+' AI)':'')+' · max '+MAX_PLAYERS+(P.left.length?' · '+P.left.length+' waiting for a slot':'');}}
   {const tv=!!m.teams&&m.mode!=='zombie';$('lvTeams').textContent=tv?'Team vs Team':'Free for all';document.querySelector('#lobby .lrow[data-row="Teams"]').style.display=m.mode==='zombie'?'none':'';
    for(const b of $('lobTeams').children)b.classList.toggle('sel',(b.dataset.tm==='1')===tv);
    if(tv)[...$('lobList').children].forEach((d,i)=>{const dot=d.querySelector('i');if(dot)dot.style.background=TEAM_CSS[i%2];if(!d.querySelector('.tmn')){const t=document.createElement('small');t.className='tmn';t.textContent=TEAM_NAME[i%2];t.style.color=TEAM_CSS[i%2];d.appendChild(t);}});}
   $('lvDiff').textContent=nb?({easy:'Easy',normal:'Normal',hard:'Hard'}[m.diff]||'Normal'):'—';
-  document.querySelector('#lobby .lrow[data-row="Diff"]').style.display=nb?'':'none';
+  document.querySelector('#lobby .lrow[data-row="Diff"]').style.display=nb&&!(m.teams&&m.mode!=='zombie')?'':'none';
   for(const b of $('lobMode').children){b.classList.toggle('sel',b.dataset.m===m.mode);b.classList.toggle('off',b.dataset.m==='super'&&m.map==='dm');}
   for(const b of $('lobMap').children){b.classList.toggle('sel',b.dataset.k===(m.map||'city'));b.classList.toggle('off',m.mode==='zombie');}
   {const lr=m.rule==='score'?'score':'time';
@@ -5415,9 +5454,15 @@ function startNetMatch(m){
 function hostStart(){
   if(!net||!net.isHost)return;
   const m=net.meta||{};const ids=Object.keys(net.players).sort((a,b)=>(net.players[a].j||0)-(net.players[b].j||0));
+  const tv=!!m.teams&&m.mode!=='zombie';let roster;
+  if(tv){const P=planSlots(normSlots(m.slots),ids),K=charKeys();let n=0;
+    if(P.left.length){$('lobStatus').textContent='Not enough open slots: open '+P.left.length+' more so everyone can play.';return;}
+    if(!P.out.some(x=>x.t===0)||!P.out.some(x=>x.t===1)){$('lobStatus').textContent='Both teams need at least one player or AI.';return;}
+    roster=P.out.map(x=>x.h?{id:x.h,name:(net.players[x.h].name||'PLAYER').slice(0,12),c:net.players[x.h].c||'soldier',t:x.t}:(n++,{id:'b'+n,name:'BOT-'+n,isAI:true,c:K[(n*2)%K.length],t:x.t,dk:x.bot}));}
+  else{
   if(ids.length+(m.bots||0)<2){$('lobStatus').textContent='Add an AI bot or wait for another player.';return;}
-  const roster=ids.map(id=>({id,name:(net.players[id].name||'PLAYER').slice(0,12),c:net.players[id].c||'soldier'}));
-  for(let i=1;i<=(m.bots||0);i++)roster.push({id:'b'+i,name:'BOT-'+i,isAI:true,c:charKeys()[(i*2)%charKeys().length]});
+  roster=ids.map(id=>({id,name:(net.players[id].name||'PLAYER').slice(0,12),c:net.players[id].c||'soldier'}));
+  for(let i=1;i<=(m.bots||0);i++)roster.push({id:'b'+i,name:'BOT-'+i,isAI:true,c:charKeys()[(i*2)%charKeys().length]});}
   net.R.child('ev').remove();net.seen.clear();net.evKeys=[];
   net.R.child('st').remove();net.R.child('world').remove();net.R.child('zs').remove();
   net.R.child('meta').update({state:'play',seed:(Math.random()*1e9)|0,roster,round:(m.round||0)+1});
@@ -5604,7 +5649,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={enemiesOf,teamKills,get teams(){return teams},nades,rcList,launchRC,throwNade,get throwHold(){return throwHold},xCrates,placeMine,mines,get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={planSlots,slotGridHTML,blankSlots,get teamSlots(){return teamSlots},enemiesOf,teamKills,get teams(){return teams},nades,rcList,launchRC,throwNade,get throwHold(){return throwHold},xCrates,placeMine,mines,get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
