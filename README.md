@@ -61,6 +61,7 @@ When the game is updated, the next time you open it online it loads the new vers
 - **Solo:** pick 1 to 4 AI players. With more than one it's a free-for-all, or teams if you picked Team vs Team.
 - **Online:** up to 10 players, free for all or Team vs Team (a **Play** row in the lobby), in either mode, with 0 to 3 AI bots added if the host wants.
   - One player creates a room and shares the 4-letter code. The others join with it.
+  - On phones and tablets, tapping **Your name** or the **room code** opens the game's own keyboard (numbers and letters, ⌫, and DONE / JOIN) along the bottom of the game, so it stays in the sideways layout even when the phone is held upright. Desktop uses the normal keyboard.
   - The host picks the mode, the number of bots and the AI difficulty, then starts the match.
   - When you're eliminated you spectate a player who is still in. Tap to switch who you're watching.
   - **How it stays in sync:** each player controls their own fighter. The host's game also runs the AI bots, power-ups, ground weapons, the zone and building collapses, and shares them with everyone. So everyone sees the same city, the same rubble and the same pickups.
