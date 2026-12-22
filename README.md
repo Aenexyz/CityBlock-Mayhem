@@ -55,7 +55,7 @@ When the game is updated, the next time you open it online it loads the new vers
 
 ## Solo and online
 
-- **Jumping and bullets:** jumps are about half as high as before (about 3m in the City in Normal and Zombie, about 4.3m in SuperHuman, lower on the smaller maps). Gun bullets now drop with gravity (9.8 m/s²: roughly 0.2m at 50m and 0.7m at 100m for rifles, less for the fast sniper), so aim a little high far away. AI bots allow for the drop when they shoot.
+- **Jumping and bullets:** in Normal Mode jumps are about half as high as before (about 3m in the City, lower on the smaller maps); SuperHuman and Zombie keep the full jump. Gun bullets now drop with gravity (9.8 m/s²: roughly 0.2m at 50m and 0.7m at 100m for rifles, less for the fast sniper), so aim a little high far away. AI bots allow for the drop when they shoot.
 
 - Players have no glowing aura round them any more, characters have broader shoulders, AI bots walk 30% slower than players, and remote-control drones fly 20% slower (17.6 m/s).
 
