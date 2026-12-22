@@ -148,6 +148,7 @@ html.w820 #streak{font-size:28px}html.w820 #streak.s10{font-size:32px}
 .arm{height:7px;margin-top:3px;border-width:1px;display:none}
 .arm .fill{background:linear-gradient(#8ec5ff,#2f6fd6)}
 #aBar .arm{display:none}
+.nade .nico{width:30px;height:30px;object-fit:contain;display:block;filter:drop-shadow(0 1px 2px #000a)}
 .nade{right:calc(214px + var(--sr));width:58px;height:58px;border-radius:50%;font-size:11px;flex-direction:column;line-height:1.1}
 .nade b{font-size:20px}
 #gMine{bottom:calc(166px + var(--sb));background:radial-gradient(circle at 40% 35%,#c9cf8a,#5a5f2e)}
@@ -261,12 +262,12 @@ html.tui #swap,html.tui #climbBtn{bottom:calc(22px + var(--sb))}html.tui #climbB
 <div id="edge" class="hud"><div class="arr"></div><span id="edgeTxt">AI</span></div>
 <div id="hint" class="hud" style="display:none"><span id="hintMain">ZOOM button to zoom · Drag to look</span><br><span id="hintPc">WASD walk · Hold Space/F to fire · E zooms at crosshair</span></div>
 <div id="jump" class="btn2 rb">JUMP</div>
-<div id="gFlash" class="btn2 nade"><b>💥</b><span>×0</span></div>
-<div id="gMine" class="btn2 nade"><b>🪤</b><span>×0</span></div>
-<div id="gSmoke" class="btn2 nade"><b>💨</b><span>×0</span></div>
-<div id="gFrag" class="btn2 nade"><b>🧨</b><span>×0</span></div>
+<div id="gFlash" class="btn2 nade"><b><img class="nico" src="icons/n-flash.png" alt="💥"></b><span>×0</span></div>
+<div id="gMine" class="btn2 nade"><b><img class="nico" src="icons/n-mine.png" alt="🪤"></b><span>×0</span></div>
+<div id="gSmoke" class="btn2 nade"><b><img class="nico" src="icons/n-smoke.png" alt="💨"></b><span>×0</span></div>
+<div id="gFrag" class="btn2 nade"><b><img class="nico" src="icons/n-frag.png" alt="🧨"></b><span>×0</span></div>
 <div id="gFlare" class="btn2 nade"><b>🎆</b><span>×0</span></div>
-<div id="gMolo" class="btn2 nade"><b>🍾</b><span>×0</span></div>
+<div id="gMolo" class="btn2 nade"><b><img class="nico" src="icons/n-molotov.png" alt="🍾"></b><span>×0</span></div>
 <div id="gTorch" class="btn2 rb nade"><b>🔦</b><span>ON</span></div>
 <div id="swap" class="btn2">SWAP</div><div id="climbBtn" class="btn2">⬆ CLIMB UP</div>
 <div id="rotBtn" class="btn2 rb" style="display:none" aria-label="Select a skill"><b>⟳</b></div>
@@ -575,7 +576,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="65" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 111</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 112</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1994,7 +1995,7 @@ function placeMine(e){
   e.mine--;if(e===player&&e.mine<=0){const j=e.inv.indexOf('mine');if(j>=0)e.inv.splice(j,1);}
   const id=e.id+'m'+(mineSeq++);addMine(id,e,p);
   if(net)net.send('mine',{o:e.id,i:id,p:v3a(p)});
-  if(e===player)toast('🪤 Mine placed · arms in 1.5s'+(e.mine>0?' · '+e.mine+' left':''),'#d6dca0');
+  if(e===player)puToast('mine','🪤 Mine placed · arms in 1.5s'+(e.mine>0?' · '+e.mine+' left':''),'#d6dca0');
 }
 function addMine(id,owner,p){
   const g=new THREE.Group();g.position.copy(p);
