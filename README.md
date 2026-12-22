@@ -55,6 +55,8 @@ When the game is updated, the next time you open it online it loads the new vers
 
 ## Solo and online
 
+- **Jumping and bullets:** jumps are about half as high as before (about 3m in the City in Normal and Zombie, about 4.3m in SuperHuman, lower on the smaller maps). Gun bullets now drop with gravity (9.8 m/s²: roughly 0.2m at 50m and 0.7m at 100m for rifles, less for the fast sniper), so aim a little high far away. AI bots allow for the drop when they shoot.
+
 - Players have no glowing aura round them any more, characters have broader shoulders, AI bots walk 30% slower than players, and remote-control drones fly 20% slower (17.6 m/s).
 
 - **Free for all or Team vs Team (Normal and SuperHuman):** after picking the mode you choose how to fight. Team vs Team shows **5 slots for Blue and 5 for Red**. Each slot is a dropdown (the game's own, so it turns with the screen when the phone is held upright): an AI (Easy, Normal or Hard, so one match can mix levels) or left open. In solo the first Blue slot is you and open slots stay empty; online, players fill the open slots in join order, alternating Blue, Red, Blue… (the lobby shows who lands where, and the host sets the dropdowns). Each team spawns and respawns on its own side; on Death Match each team starts and respawns inside its own base (5 spawn points per base). Guns, spells and powers don't hurt teammates (frag grenades still do), teammates get a blue/red marker over their heads that shows through walls and a green dot on the minimap, and the scoreboard shows the team totals. The team with the most eliminations when time runs out, or the first team to the score goal, wins. Killing a teammate scores nothing.

@@ -551,7 +551,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 105</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 106</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -575,6 +575,9 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
 'use strict';
 // ================= CONSTANTS =================
 const S=5,NX=80,NY=48,NZ=80,W=NX*S,HX=0.8,HY=1.3,G=24,TERM=62,WALK=12.8,DASH_SPEED=125,DASH_DIST=30,COOLDOWN=7;
+// jump height: the maps' jump speeds were tuned for a 6m leap; Normal and Zombie now jump about half as high (≈3m in
+// the city), SuperHuman a bit higher (≈4.3m). Gun bullets drop with gravity (9.8 m/s², about 0.7m over 100m).
+const JUMP_K=()=>mode==='super'?0.85:0.72,jumpV=()=>mapCfg().jump*JUMP_K(),BULLET_G=9.8;
 const FALL_G=2.2; // falling pulls harder than rising: no floaty glide on the way down
 const NCELL=NX*NY*NZ;
 const $=id=>document.getElementById(id);
@@ -1666,7 +1669,7 @@ function makeEnt(isAI){return{isAI,id:'e'+(entSeq++),name:'AI',color:0xff2d55,lo
   base:'gun',stealthUntil:0,revealUntil:0,lastSeen:null,path:null,pi:0,navT:0,strafeDir:1,strafeUntil:0,stuckT:0,stuckPos:new THREE.Vector3(),goalKey:'',
   vest:0,helm:0,flash:0,smoke:0,frag:0,flare:0,molotov:0,mine:0,blindUntil:0,ammo:null,nadeT:0};}
 const hidden=e=>now<e.stealthUntil&&now>=e.revealUntil;
-function jump(e){if(e.onGround&&now>=e.frozenUntil&&e.dashT<=0){e.vel.y=mapCfg().jump;e.onGround=false;if(e===player)SFX.jump();}}
+function jump(e){if(e.onGround&&now>=e.frozenUntil&&e.dashT<=0){e.vel.y=jumpV();e.onGround=false;if(e===player)SFX.jump();}}
 let entSeq=0;
 const player=makeEnt(false);player.local=true;player.id='p0';player.name='YOU';player.color=0x31d0ff;
 let ents=[player],bots=[];
@@ -2532,13 +2535,13 @@ function fire(e,dir,origin){
     // shotgun: a spread of pellets in one blast
     if(gs.pellets){
       for(let k=0;k<gs.pellets;k++){const pd=dir.clone().add(rv(gs.spread)).normalize(),pm=new THREE.Mesh(bulletGeo,e.isAI?bulletMatA:bulletMatP);pm.scale.set(.7,.7,.6);scene.add(pm);
-        addProj({bomb:false,kind:'bullet',dmg,owner:e,pos:origin.clone(),vel:pd.multiplyScalar(gs.speed),life:gs.life,mesh:pm},'pellet');}
+        addProj({bomb:false,kind:'bullet',drop:true,dmg,owner:e,pos:origin.clone(),vel:pd.multiplyScalar(gs.speed),life:gs.life,mesh:pm},'pellet');}
       SFX.gun('shotgun',e);if(!e.isAI)vmKick=0.24;return;
     }
     const mesh=new THREE.Mesh(bulletGeo,w==='sniper'?bulletMatS:(e.isAI?bulletMatA:bulletMatP));
     if(w==='sniper')mesh.scale.set(1,1,2.5);
     scene.add(mesh);
-    addProj({bomb:false,kind:'bullet',dmg,owner:e,pos:origin.clone(),vel:d.multiplyScalar(gs.speed),life:gs.life,mesh},w==='sniper'?'sniper':'');
+    addProj({bomb:false,kind:'bullet',drop:true,dmg,owner:e,pos:origin.clone(),vel:d.multiplyScalar(gs.speed),life:gs.life,mesh},w==='sniper'?'sniper':'');
     SFX.gun(w,e);if(w==='mg')ejectShell(e);
     if(!e.isAI)vmKick=w==='sniper'?0.2:w==='ak47'?0.05:0.06;
     return;
@@ -2580,6 +2583,8 @@ const v3a=v=>[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];
 let projSeq=0;
 // every projectile you (or your bots) fire is mirrored to the other players as a harmless "ghost"
 function addProj(pr,style){
+  // bots lead for bullet drop: aim a touch high for the distance to their target
+  if(pr.drop&&pr.owner&&pr.owner.isAI){const o=nearestEnemy(pr.owner);if(o){const sp=pr.vel.length(),t=o.pos.distanceTo(pr.pos)/sp;pr.vel.y+=0.5*BULLET_G*t;pr.vel.setLength(sp);}}
   pr.st=pr.st||style||'';pr.id=(net?net.me:'l')+'.'+(projSeq++);projs.push(pr);
   if(net&&owned(pr.owner)&&!pr.ghost)net.send('shot',{i:pr.id,o:pr.owner.id,k:pr.kind,st:style||'',p:v3a(pr.pos),v:v3a(pr.vel),l:pr.life});
 }
@@ -2665,6 +2670,7 @@ function updateProjs(dt){
       pr.mesh.lookAt(pr.pos.clone().add(pr.vel));
       if(Math.random()<.8){tc.set(Math.random()<.5?0xffb070:0xbfbfbf);sparks.spawn(pr.pos.x,pr.pos.y,pr.pos.z,(Math.random()-.5)*2,(Math.random()-.5)*2,(Math.random()-.5)*2,.5,tc,1.2);}
     }
+    if(pr.drop){pr.vel.y-=BULLET_G*dt;if(pr.mesh)pr.mesh.lookAt(pr.pos.x+pr.vel.x,pr.pos.y+pr.vel.y,pr.pos.z+pr.vel.z);}
     if(pr.kind==='bomb'||pr.kind==='sticky')pr.vel.y-=22*dt;else if(pr.kind==='glob'||pr.kind==='magma')pr.vel.y-=14*dt;
     if(pr.st==='fireball'){for(let q=0;q<2;q++){tc.set(Math.random()<.4?0xffe08a:Math.random()<.5?0xff7a1a:0xff3a0a);sparks.spawn(pr.pos.x+(Math.random()-.5)*.6,pr.pos.y+(Math.random()-.5)*.6,pr.pos.z+(Math.random()-.5)*.6,(Math.random()-.5)*3,Math.random()*3,(Math.random()-.5)*3,.35,tc,.55+Math.random()*.4);}}
     if(pr.kind==='magma'&&Math.random()<.6){tc.set(Math.random()<.5?0xffb020:0xff4a10);sparks.spawn(pr.pos.x,pr.pos.y,pr.pos.z,(Math.random()-.5)*3,Math.random()*2,(Math.random()-.5)*3,.4,tc,1.1);}
@@ -3132,7 +3138,7 @@ function moveToRandomCell(pu){
   if(free.length)pu.cell=free[(Math.random()*free.length)|0];
 }
 // how far above its usual height a power-up can float and still be grabbed with one jump (75% of the jump's peak)
-const jumpReach=()=>{const v=mapCfg().jump;return 0.75*v*v/(2*G);};
+const jumpReach=()=>{const v=jumpV();return 0.75*v*v/(2*G);};
 const f0y=p=>p.y; // floor spots already sit at pickup height
 function cellSpot(pu,p){
   const g=pu.cell.g,x0=pu.cell.c*W/g,z0=pu.cell.r*W/g,x1=x0+W/g,z1=z0+W/g,m=6;
@@ -5748,7 +5754,7 @@ document.addEventListener('pointerdown',e=>{if(AC&&e.target.closest('.overlay bu
 genMap();buildVox();
 for(let i=0;i<16;i++)pus.push(makePU(i%2===0));
 requestAnimationFrame(loop);
-window.__game={planSlots,slotGridHTML,blankSlots,get teamSlots(){return teamSlots},enemiesOf,teamKills,get teams(){return teams},nades,rcList,launchRC,throwNade,get throwHold(){return throwHold},xCrates,placeMine,mines,get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
+window.__game={jump,planSlots,slotGridHTML,blankSlots,get teamSlots(){return teamSlots},enemiesOf,teamKills,get teams(){return teams},nades,rcList,launchRC,throwNade,get throwHold(){return throwHold},xCrates,placeMine,mines,get stick(){return stick},lobbyTest:n=>{net=n;renderLobby();},cityScenery,buildRoster,firestorm,zTrail,flamePS,sBalls,wpns,pickType,swapWeapon,makeWpn,colD,mfields,spawnArrow,mapCar,charCar,wArrows,clouds,blood,setPUType,solidAt,get ads(){return ads},tunLin,boxHits,vm,camera,get mapSpawns(){return mapSpawns},holes,get selSlot(){return selSlot},renderPuList,launchHoming,inView,antigravs,jump,tryDash,sealed,domains,tfreezes,runeCircle,mines,placeMine,lightningChain,chainBoltsRef:()=>chainBolts,pools,throwNade,flarePool,scent,get running(){return running},projs,startReload,MAGS,get scoping(){return scoping},damage,charge,mutate,get zQueue(){return zQueue},usePU,chainBolts,takePU,stickies,storms,placePU,eye,zombies,killZombie,hitZombie,setNow(t){now=t;},get mode(){return mode;},get mapKey(){return mapKey;},get timeLimit(){return timeLimit;},get over(){return over;},solidAt0:(x,z)=>solid[I(x,0,z)],NX,get rule(){return rule;},setTime(t){timeLimit=t;},sfx:SFX,tone,noise,bake,sndCache,get audio(){return{AC,master,bus,revIn};},player,get ents(){return ents;},get bots(){return bots;},get net(){return net;},startGame,get now(){return now;},get count(){return count;},zoomTo,tryDash,fire,explode,pus,applyPU,holes,keys,chunks,wpns,swapWeapon,throwNade,nades,smokes,clouds,get zone(){return zone;},get mode(){return mode;},get scoping(){return scoping;},removeVoxel,isSolid,megaSlash,supernova,get solidCount(){let n=0;for(let i=0;i<NCELL;i++)n+=solid[i];return n;}};
 }
 </script>
 </body>
