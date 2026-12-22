@@ -63,7 +63,7 @@ canvas#c{position:fixed;inset:0;display:block;touch-action:none}
 .opp .mini b{display:block;height:100%;background:#5aa2ff}
 .opp .ic{font-size:11px;font-weight:700;opacity:.95}
 .chips{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap}
-#mini{display:block;width:116px;height:116px;margin-top:8px;border-radius:50%;box-shadow:0 0 0 2px #ffffff40,0 3px 12px #0009;pointer-events:none}
+#mini{display:block;width:84px;height:84px;margin-top:8px;border-radius:50%;box-shadow:0 0 0 2px #ffffff40,0 3px 12px #0009;pointer-events:none}
 #aBar .chips{justify-content:flex-end}
 .chip{background:#000b;border:1px solid #ffffff55;border-radius:12px;padding:2px 8px;font-size:12px;font-weight:700}
 #cross{left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px}
@@ -122,7 +122,7 @@ html.w820 #streak{font-size:28px}html.w820 #streak.s10{font-size:32px}
 #joy span{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;letter-spacing:.1em;text-shadow:0 1px 3px #000}
 #zone{top:calc(12px + var(--st));left:50%;transform:translateX(-50%);font-weight:900;font-size:13px;text-shadow:0 1px 3px #000;background:#000a;padding:5px 12px;border-radius:14px;white-space:nowrap;display:none}
 #zone.out{background:#7b2cbfdd}
-html.w820 #zone{top:auto;bottom:calc(60px + var(--sb));font-size:12px}
+
 #zoneArr{display:none;margin-right:6px}
 #zone.out #zoneArr{display:inline-block}
 #zonev{box-shadow:inset 0 0 160px 50px #8a2be2;opacity:0;transition:opacity .3s}
@@ -571,10 +571,10 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <button class="gm-item" id="gmPause"><i>⏸</i><span>Pause<small id="gmPauseNote"></small></span></button>
       <button class="gm-item" id="gmMute"><i id="muteIco">🔊</i><span id="muteLab">Sound: On</span></button>
       <label class="gm-item gm-slide" for="stickSens"><i>🕹</i><span>Joystick sensitivity<small id="sensVal">100%</small></span><input type="range" id="stickSens" min="50" max="200" step="10" value="100" aria-label="Joystick sensitivity"></label>
-      <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
+      <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="65" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 109</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 110</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -1609,7 +1609,7 @@ function at(p){
 const R1=()=>Math.random();
 const SFX={
   // weapons: e is the fighter firing (you hear your own at full volume, centered)
-  gun(kind,e){
+  gun(kind,e){noteSound(e);
     const s=e===player?{v:1,pan:0}:at(e.pos),v=s.v,o={pan:s.pan};if(v<0.01)return;
     if(kind==='fireball'){noise(.42,.4*v,320,'bandpass',1500,o);noise(.36,.22*v,1700,'bandpass',420,{...o,delay:.07});} // whoosh
     else if(kind==='mg'){noise(.07,.42*v,1900,'bandpass',600,o);tone(180,70,.06,'square',.07*v,o);noise(.03,.15*v,6000,'highpass',0,o);}
@@ -1692,7 +1692,7 @@ function makeEnt(isAI){return{isAI,id:'e'+(entSeq++),name:'AI',color:0xff2d55,lo
   base:'gun',stealthUntil:0,revealUntil:0,lastSeen:null,path:null,pi:0,navT:0,strafeDir:1,strafeUntil:0,stuckT:0,stuckPos:new THREE.Vector3(),goalKey:'',
   vest:0,helm:0,flash:0,smoke:0,frag:0,flare:0,molotov:0,mine:0,blindUntil:0,ammo:null,nadeT:0};}
 const hidden=e=>now<e.stealthUntil&&now>=e.revealUntil;
-function jump(e){if(e.onGround&&now>=e.frozenUntil&&e.dashT<=0){e.vel.y=jumpV();e.onGround=false;if(e===player)SFX.jump();}}
+function jump(e){if(e.onGround&&now>=e.frozenUntil&&e.dashT<=0){noteSound(e);e.vel.y=jumpV();e.onGround=false;if(e===player)SFX.jump();}}
 let entSeq=0;
 const player=makeEnt(false);player.local=true;player.id='p0';player.name='YOU';player.color=0x31d0ff;
 let ents=[player],bots=[];
@@ -2734,7 +2734,7 @@ const tc=new THREE.Color();
 function burst(p,col,n){tc.set(col);for(let k=0;k<n;k++)sparks.spawn(p.x,p.y,p.z,(Math.random()-.5)*18,(Math.random()-.5)*18,(Math.random()-.5)*18,.25+Math.random()*.25,tc,1);}
 // runs on the shooter's screen, then on everyone else's via a "boom" message;
 // each player only applies damage to the fighters they control
-function explode(p,owner,o={},remote){
+function explode(p,owner,o={},remote){noteSound(owner,p);
   if(!remote&&net&&owner&&owned(owner))net.send('boom',{p:v3a(p),o:owner.id,op:o});
   if(remote&&o.gid)killGhost(o.gid);
   const R=o.R||11,DR=o.DR||17,DMG=o.DMG||50,KB=o.KB||48,sc=o.sc||13;
@@ -3902,7 +3902,7 @@ const nadeMat={flash:new THREE.MeshLambertMaterial({color:0xe8ecef,emissive:0x33
 const NADE_FUSE={flash:1.5,smoke:1.2,frag:1.8,flare:0.9,molotov:3};
 function smokeTex(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(200,204,208,1)');r.addColorStop(.6,'rgba(170,175,180,.8)');r.addColorStop(1,'rgba(160,165,170,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);}
 const SMOKE_TEX=smokeTex();
-function throwNade(e,kind,dir,power=1){
+function throwNade(e,kind,dir,power=1){noteSound(e);
   if(over||now<e.frozenUntil||e[kind]<=0)return;
   e[kind]--;e.revealUntil=now+0.3;
   if(e===player&&e[kind]<=0&&(kind==='frag'||kind==='flare'||kind==='flash'||kind==='smoke'||(kind==='molotov'&&mode==='normal'))){const j=e.inv.indexOf(kind);if(j>=0)e.inv.splice(j,1);}
@@ -4407,7 +4407,7 @@ const stopFire=()=>{shooting=false;fireDrag.id=null;fb.classList.remove('on');};
 fb.addEventListener('pointerup',stopFire);fb.addEventListener('pointercancel',stopFire);fb.addEventListener('lostpointercapture',stopFire);
 // walk joystick
 const joy=$('joy'),knob=$('knob'),stick={id:null,x:0,y:0,cx:0,cy:0};
-let btnSize=1;try{const v=+localStorage.getItem('cbm_bsize');if(v>=0.6&&v<=1.2)btnSize=v;}catch(_){}
+let btnSize=0.65;try{const v=+localStorage.getItem('cbm_bsize');if(v>=0.6&&v<=1.2)btnSize=v;}catch(_){}
 const applyBtnSize=()=>{document.documentElement.style.setProperty('--bs',btnSize);$('btnSize').value=Math.round(btnSize*100);$('bsVal').textContent=Math.round(btnSize*100)+'%';};applyBtnSize();
 $('btnSize').addEventListener('input',()=>{btnSize=+$('btnSize').value/100;applyBtnSize();try{localStorage.setItem('cbm_bsize',String(btnSize));}catch(_){}});
 let stickSens=1;try{const v=+localStorage.getItem('cbm_sens');if(v>=0.5&&v<=2)stickSens=v;}catch(_){}
@@ -4568,6 +4568,18 @@ function inView(o){
   }
   inViewCache.set(o,{t,v});return v;
 }
+// enemies in plain sight all round you (not just in front), for the minimap
+const inSightCache=new Map();
+function inSight(o){const c=inSightCache.get(o),t=performance.now();if(c&&t-c.t<150)return c.v;let v=false;
+  if(o.alive&&!hidden(o)&&o.pos.distanceTo(player.pos)<MINI_R*1.6){const from=eye(player),ep=eye(o),to=ep.clone().sub(from),d=to.length();
+    v=rayMarch(from,to.normalize(),d,player)>=d-2.5&&!(smokes.length&&smokeBlocks(from,ep));}
+  inSightCache.set(o,{t,v});return v;}
+// noises: an enemy shooting, throwing, jumping or blowing something up within 100m shows as a red wedge on the minimap's rim
+const soundPings=[];
+function noteSound(e,pos){if(!running||!player||!player.alive)return;if(e&&(e===player||sameSide(e,player)))return;
+  const p=pos||(e&&e.pos);if(!p||Math.hypot(p.x-player.pos.x,p.z-player.pos.z)>100)return;
+  const old=e&&soundPings.find(s=>s.e===e);if(old){old.x=p.x;old.z=p.z;old.t=performance.now();return;}
+  soundPings.push({e,x:p.x,z:p.z,t:performance.now()});if(soundPings.length>16)soundPings.shift();}
 function drawMini(){
   const cv=$('mini'),show=(mode==='super'||mode==='normal')&&running;
   if(cv.style.display!==(show?'block':'none'))cv.style.display=show?'block':'none';
@@ -4594,24 +4606,30 @@ function drawMini(){
   // teammates, always
   if(teamsOn())for(const o of ents){if(o===player||!o.alive||o.team!==player.team)continue;
     const dx=o.pos.x-px,dz=o.pos.z-pz;let sx=(dx*Math.cos(y)-dz*Math.sin(y))*sc,sy=(dx*Math.sin(y)+dz*Math.cos(y))*sc;const L=Math.hypot(sx,sy),M=c-8;if(L>M){sx*=M/L;sy*=M/L;}
-    ctx.fillStyle='#7be0a0';ctx.beginPath();ctx.arc(c+sx,c+sy,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#0b1730';ctx.lineWidth=1.5;ctx.stroke();}
-  // enemies you can see right now
+    ctx.fillStyle='#7be0a0';ctx.beginPath();ctx.arc(c+sx,c+sy,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#0b1730';ctx.lineWidth=1.5;ctx.stroke();}
+  // enemies in plain sight, all the way round you
   for(const o of enemiesOf(player)){
-    if(!inView(o))continue;
+    if(!inSight(o))continue;
     const dx=o.pos.x-px,dz=o.pos.z-pz;let sx=(dx*Math.cos(y)-dz*Math.sin(y))*sc,sy=(dx*Math.sin(y)+dz*Math.cos(y))*sc;
     const L=Math.hypot(sx,sy),M=c-8;if(L>M){sx*=M/L;sy*=M/L;}
-    ctx.shadowColor='#ff2a3a';ctx.shadowBlur=12;ctx.fillStyle='#ff3a4a';ctx.beginPath();ctx.arc(c+sx,c+sy,L>M?6:7,0,Math.PI*2);ctx.fill();
-    ctx.shadowBlur=0;ctx.fillStyle='#ffd0d4';ctx.beginPath();ctx.arc(c+sx,c+sy,2.5,0,Math.PI*2);ctx.fill();
+    ctx.shadowColor='#ff2a3a';ctx.shadowBlur=12;ctx.fillStyle='#ff3a4a';ctx.beginPath();ctx.arc(c+sx,c+sy,L>M?9:10,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='#ffd0d4';ctx.beginPath();ctx.arc(c+sx,c+sy,3.5,0,Math.PI*2);ctx.fill();
   }
+  // noises you heard: a red wedge on the rim pointing at where it came from (fades over 2s)
+  for(let i=soundPings.length-1;i>=0;i--){const sp=soundPings[i],age=(t-sp.t)/1000;if(age>2){soundPings.splice(i,1);continue;}
+    if(sp.e&&sp.e.alive&&inSight(sp.e))continue;
+    const dx=sp.x-px,dz=sp.z-pz,sx=dx*Math.cos(y)-dz*Math.sin(y),sy=dx*Math.sin(y)+dz*Math.cos(y),a=Math.atan2(sy,sx),k=1-age/2;
+    ctx.globalAlpha=k;ctx.fillStyle='#ff3a4a';ctx.shadowColor='#ff2a3a';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(c,c,c-3,a-0.28,a+0.28);ctx.arc(c,c,c-17,a+0.2,a-0.2,true);ctx.closePath();ctx.fill();
+    ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(c+Math.cos(a)*(c-4),c+Math.sin(a)*(c-4));ctx.lineTo(c+Math.cos(a-0.12)*(c-24),c+Math.sin(a-0.12)*(c-24));ctx.lineTo(c+Math.cos(a+0.12)*(c-24),c+Math.sin(a+0.12)*(c-24));ctx.closePath();ctx.fillStyle='#ffd0d4';ctx.fill();ctx.globalAlpha=1;}
   // you: a glowing blue dot with a little pointer
-  ctx.shadowColor='#3ab8ff';ctx.shadowBlur=16;ctx.fillStyle='#3ab8ff';ctx.beginPath();ctx.arc(c,c,8,0,Math.PI*2);ctx.fill();
-  ctx.beginPath();ctx.moveTo(c,c-16);ctx.lineTo(c-6,c-6);ctx.lineTo(c+6,c-6);ctx.closePath();ctx.fill();
+  ctx.shadowColor='#3ab8ff';ctx.shadowBlur=16;ctx.fillStyle='#3ab8ff';ctx.beginPath();ctx.arc(c,c,10,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(c,c-21);ctx.lineTo(c-8,c-8);ctx.lineTo(c+8,c-8);ctx.closePath();ctx.fill();
   ctx.shadowBlur=0;ctx.fillStyle='#e8f7ff';ctx.beginPath();ctx.arc(c,c,3.2,0,Math.PI*2);ctx.fill();
   ctx.restore();
   // rim, and N turning round it
   ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(c,c,c-2,0,Math.PI*2);ctx.stroke();
-  const nx=c+Math.sin(y)*(c-14),ny=c-Math.cos(y)*(c-14);
-  ctx.font='900 18px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#000a';ctx.strokeText('N',nx,ny);ctx.fillStyle='#ffd166';ctx.fillText('N',nx,ny);
+  const nx=c+Math.sin(y)*(c-18),ny=c-Math.cos(y)*(c-18);
+  ctx.font='900 26px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#000a';ctx.strokeText('N',nx,ny);ctx.fillStyle='#ffd166';ctx.fillText('N',nx,ny);
 }
 function updateHUD(){
   {const cb=$('chanBar');if(player.arrowT&&player.alive){const k=Math.min(1,1-(player.arrowT-now)/WA_CHARGE);cb.style.display='block';$('chanFill').style.width=(k*100).toFixed(1)+'%';cb.classList.toggle('full',k>0.97);}else if(cb.style.display!=='none')cb.style.display='none';}
