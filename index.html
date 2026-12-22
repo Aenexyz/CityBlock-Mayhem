@@ -574,7 +574,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="100" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 108</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 109</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -4423,7 +4423,10 @@ joy.addEventListener('pointerup',endStick);joy.addEventListener('pointercancel',
 const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;document.documentElement.classList.toggle('tui',!!isTouch);
 $('inv').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot');if(!b||b.classList.contains('empty'))return;e.preventDefault();e.stopPropagation();const i=+b.dataset.i,k=player.inv[i];
   if(THROW_K.includes(k)&&isStack(k)&&player.alive&&running&&!over&&!paused){throwHold={i,k,t0:performance.now(),el:b};b.classList.add('charging');return;}
-  usePU(i);});
+  // tap = use it now: a spell that would wait for your next attack goes off straight away at the crosshair
+  const before=player.special;usePU(i);
+  if(player.special&&player.special!==before||(player.special&&k&&SPECIAL_OF[k]===player.special)){player.fireReady=Math.min(player.fireReady,now);playerShoot();}
+  if(selSlot===i&&player.inv[i]!==k)setSel(-1);invKey=null;lastWeapon=null;});
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
   if(e.code==='Escape'){e.preventDefault();if(!$('gearMenu').classList.contains('hidden'))closeMenu();else if(paused)setPaused(false);else openMenu();return;}
