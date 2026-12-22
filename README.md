@@ -55,6 +55,8 @@ When the game is updated, the next time you open it online it loads the new vers
 
 ## Solo and online
 
+- **Touch controls (MOBA style):** on phones and tablets the big round attack button sits in the bottom-right corner with your 4 item/skill slots as round buttons in an arc around it (numbered 1–4, tap one to ready it, the count shows on the edge). Jump, reload, weapon switch and (in SuperHuman) zoom sit in an outer ring, all with the same bronze double ring. On a computer the slots stay in a row at the bottom (keys 1–4).
+
 - **Jumping and bullets:** in Normal Mode jumps are about half as high as before (about 3m in the City, lower on the smaller maps); SuperHuman and Zombie keep the full jump. Gun bullets now drop with gravity (9.8 m/s²: roughly 0.2m at 50m and 0.7m at 100m for rifles, less for the fast sniper), so aim a little high far away. AI bots allow for the drop when they shoot.
 
 - Players have no glowing aura round them any more, characters have broader shoulders, AI bots walk 30% slower than players, and remote-control drones fly 20% slower (17.6 m/s).
