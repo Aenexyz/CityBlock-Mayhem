@@ -13,7 +13,7 @@ To host it free with GitHub Pages: go to **Settings → Pages**, choose **Deploy
 ### Start screen
 
 1. **Solo or Online:** two big buttons.
-1. **Choose your character** (a side-scrolling row that loops round, so after the last character comes the first again: swipe, drag, tap the arrows or use ←/→; the card inside the big gold rectangle in the middle is the one SELECT picks): Soldier, Knight, Martial Artist, Panda, Iron Wanderer (hooded, with iron boots) or The Suit (black suit, dark glasses, bulky chest). The game remembers your pick on this device, other players see it online, and AI bots wear the other characters. Online then opens the room screen, where you can join with a code or create a room.
+1. **Choose your character** (a side-scrolling row that loops round, so after the last character comes the first again: swipe, drag, tap the arrows or use ←/→; the card inside the big gold rectangle in the middle is the one SELECT picks): Soldier, Knight, Martial Artist, Panda, Iron Wanderer (hooded, with iron boots), The Suit (black suit, dark glasses, bulky chest) or Orc (green brute with tusks, a spiked iron shoulder plate, fur and a skull belt). The game remembers your pick on this device, other players see it online, and AI bots wear the other characters. Online then opens the room screen, where you can join with a code or create a room.
 2. **Mode:** pick SuperHuman, Normal or Zombie from three illustrated cards.
 3. **Map:** a looping side-scroller like the character screen (swipe, arrows or ←/→, then SELECT), showing preview pictures of the maps that work in that mode (Zombie Mode has its own Zombie Facility).
 4. **Match rules:** win by time limit (3, 5 or 10 minutes) or by score goal (a slider from 10 to 100). Zombie Mode skips this step. When you're creating an online room this screen ends with **CREATE ROOM**, and you add AI bots in the room.
@@ -56,6 +56,8 @@ When the game is updated, the next time you open it online it loads the new vers
 ## Solo and online
 
 - **Pick-up messages** show the item's own icon picture (the same art as on the ground and in the slots) instead of an emoji, and so do landmine (trap) messages and the grenade, flashbang, tear gas, molotov and landmine buttons.
+- **Taps:** a quick tap on FIRE or JUMP is remembered for a moment, so it still counts if it lands between frames, while the weapon is cooling down or just before you land. Touch areas are larger than the drawn buttons. The walk joystick is about 45% bigger, and the ⟳ weapon-switch button is hidden in SuperHuman (tap a skill to use it).
+- **City roads** are concrete slabs, and the grass outside no longer extends under the city (it used to flicker through the roads).
 - **HUD:** buttons start at 65% size (change it under Settings → Button size). The match timer sits at the top centre. The round minimap is smaller and now shows every enemy in plain sight all the way round you, not just in front. When an enemy you can't see shoots, throws, jumps or sets off an explosion within 100m, a red wedge flashes on the minimap's rim pointing towards the noise for 2 seconds.
 
 - **Touch controls (MOBA style):** on phones and tablets the big round attack button sits in the bottom-right corner with your 4 item/skill slots as round buttons in an arc around it (numbered 1–4; tap one to use it right away, and spells that used to wait for your next attack go off at the crosshair straight away; hold a grenade to throw it farther; the count shows on the edge). Jump, reload, weapon switch and (in SuperHuman) zoom sit in an outer ring, all with the same bronze double ring. On a computer the slots stay in a row at the bottom (keys 1–4).
@@ -173,7 +175,7 @@ The Firebase web config in `index.html` is safe to keep public. What protects th
 
 ## Characters
 
-All six are built from blocks in `characters.js` (Three.js): each is about a player's height, with separately moving arms, legs, head and cape, so they walk, breathe and look around in game. Giant Samurai still uses its own armor.
+All seven are sculpted in code in `characters.js` (Three.js): smooth, wide bodies made from lofted cross-sections, with armor, clothes and gear that bend to follow the body underneath. Each limb is merged into a few meshes and shared between copies, so a full lobby is much lighter to draw than the old block-built ones. Each is about a player's height, with separately moving arms, legs, head and cape, so they walk, breathe and look around in game. Giant Samurai still uses its own armor.
 
 ## Kill feed
 

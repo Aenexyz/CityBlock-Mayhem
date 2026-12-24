@@ -118,9 +118,9 @@ html.w820 #streak{font-size:28px}html.w820 #streak.s10{font-size:32px}
 #domv.on{opacity:.7}
 #mutv.on{opacity:.55;animation:mutPulse 2.4s ease-in-out infinite}
 @keyframes mutPulse{0%,100%{opacity:.45}50%{opacity:.65}}
-#joy{position:fixed;left:calc(22px + var(--sl));bottom:calc(26px + var(--sb));width:124px;height:124px;border-radius:50%;border:3px solid #ffffffaa;background:#0005;z-index:6;display:none;touch-action:none}
-#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#b9d6ff);box-shadow:0 3px 10px #0008;pointer-events:none}
-#joy span{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;letter-spacing:.1em;text-shadow:0 1px 3px #000}
+#joy{position:fixed;left:calc(22px + var(--sl));bottom:calc(26px + var(--sb));width:180px;height:180px;border-radius:50%;border:3px solid #ffffffaa;background:#0005;z-index:6;display:none;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:78px;height:78px;margin:-39px 0 0 -39px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#b9d6ff);box-shadow:0 3px 10px #0008;pointer-events:none}
+#joy span{position:absolute;top:-24px;left:0;right:0;text-align:center;font-size:14px;font-weight:700;letter-spacing:.1em;text-shadow:0 1px 3px #000}
 #zone{top:calc(12px + var(--st));left:50%;transform:translateX(-50%);font-weight:900;font-size:13px;text-shadow:0 1px 3px #000;background:#000a;padding:5px 12px;border-radius:14px;white-space:nowrap;display:none}
 #zone.out{background:#7b2cbfdd}
 
@@ -207,6 +207,9 @@ img.pui-s{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin-r
 #fire.on{transform:scale(.92);filter:brightness(1.3)}
 /* on-screen controls follow the Button size setting (each shrinks toward its own corner) */
 #joy,#fire,.btn2,#inv{zoom:var(--bs,1)}
+/* the area that takes your finger is bigger than the button you see */
+html.tui .btn2::after,html.tui #inv .slot:not(.empty)::after{content:'';position:absolute;inset:-13px;border-radius:50%}
+html.tui #inv .slot:not(.empty)::after{inset:-9px}
 /* Touch controls, MOBA style: a big round attack button in the corner with the 4 item/skill buttons in an arc around it,
    and jump, reload, weapon switch and zoom in an outer ring. Every button gets the same bronze double ring. */
 html.tui #fire,html.tui .btn2.rb,html.tui #inv .slot{border:3px solid #d6b77a;box-shadow:0 0 0 3px #2a1d0e,0 5px 14px #000a,inset 0 0 0 2px #0006,inset 0 -8px 16px #0005}
@@ -576,7 +579,7 @@ button:focus-visible{outline:3px solid #8fd8ff;outline-offset:2px}
       <label class="gm-item gm-slide" for="btnSize"><i>🔘</i><span>Button size<small id="bsVal">100%</small></span><input type="range" id="btnSize" min="60" max="120" step="5" value="65" aria-label="Button size"></label>
       <button class="gm-item" id="gmInfo"><i>ℹ</i><span>Info<small id="gmInfoNote">Power-ups in this mode</small></span></button>
       <button class="gm-item danger" id="gmLeave"><i>🚪</i><span id="gmLeaveLab">Leave to main menu</span></button>
-      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 112</div>
+      <div style="text-align:center;font-size:11px;opacity:.55;margin-top:8px">Version 113</div>
     </div>
     <div id="gmInfoView" class="hidden">
       <div class="gm-top"><button class="gm-x" id="gmBack" aria-label="Back">‹</button><h2 id="gmInfoTitle">Power-ups</h2><button class="gm-x" data-close aria-label="Close">✕</button></div>
@@ -717,7 +720,10 @@ let sky;
 let groundMesh;
 function groundTex(){
   const N=2048,k=N/W,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');
-  g.fillStyle='#454950';g.fillRect(0,0,N,N);
+  // concrete roads: pale slabs with joints and a little staining
+  g.fillStyle='#7f8285';g.fillRect(0,0,N,N);
+  for(let i=0;i<2600;i++){g.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,255,255'},${Math.random()*.035})`;const r=4+Math.random()*26;g.fillRect(Math.random()*N,Math.random()*N,r,r*(.4+Math.random()));}
+  g.fillStyle='#6b6e72';for(let t=0;t<W;t+=7.5){g.fillRect(t*k,0,1.4,N);g.fillRect(0,t*k,N,1.4);}
   for(let p=0;p<7;p++)for(let q=0;q<7;q++){
     const x=(3+p*11)*S,z=(3+q*11)*S,s=8*S;
     g.fillStyle='#a8a59c';g.fillRect((x-3)*k,(z-3)*k,(s+6)*k,(s+6)*k);
@@ -749,6 +755,7 @@ const shoreMat=new THREE.ShaderMaterial({uniforms:{uT:{value:0},fogC:{value:new 
   fragmentShader:`uniform float uT,fogN,fogF;uniform vec3 fogC;varying vec3 vW;varying float vD;${SHORE_GLSL}
   void main(){
     vec2 p=vW.xz;vec2 q=max(max(-p,p-vec2(${W}.)),0.);float d=length(q);
+    if(d<=0.)discard; // nothing green under the city: it used to flicker through the roads
     float shore=SHORE_BASE+fb(p*.008)*55.+fb(p*.03)*14.;   // ragged coastline
     float grassEnd=shore-SAND_W+fb(p*.05+7.)*10.;
     vec2 c=floor(p/2.);float r=h2(c);                     // 2m "pixels", in step with the blocky city
@@ -785,7 +792,7 @@ scene.add(cityScenery);
   // subdivided so lamps light the floor in the dark Deathmatch map
   groundMesh=new THREE.Mesh(new THREE.PlaneGeometry(W,W,80,80),new THREE.MeshLambertMaterial({map:cityGroundTex}));
   groundMesh.rotation.x=-Math.PI/2;groundMesh.position.set(W/2,0,W/2);scene.add(groundMesh);
-  outerGround=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshLambertMaterial({color:0x3b3f45}));
+  outerGround=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshLambertMaterial({color:0x3b3f45,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:8}));
   outerGround.rotation.x=-Math.PI/2;outerGround.position.set(W/2,-0.05,W/2);scene.add(outerGround);
   // the arena cube
   const mk=()=>{const gh=new THREE.GridHelper(W,20,0x7fd3ff,0x7fd3ff);gh.material.transparent=true;gh.material.opacity=0.22;gh.material.depthWrite=false;return gh;};
@@ -4329,6 +4336,9 @@ function aiUpdate(a,dt){
 
 // ================= INPUT =================
 let look=null,shooting=false,scoping=false,jumpHeld=false,mouseFire=false,ads=false;
+// a tap is remembered for a moment, so one that is quicker than a frame, or lands while your weapon is still cooling down or
+// just before your feet touch the ground, still counts
+let fireTap=0,fireSeen=0,jumpTap=0;const TAP_FIRE=450,TAP_JUMP=220;
 const canAds=()=>running&&!over&&player.alive&&!player.mutant&&!player.special&&player.weapon==='m4'&&mode!=='super';
 const keys={};
 // ---- PC: the cursor is captured during a match, so the mouse turns the view without holding a button ----
@@ -4397,7 +4407,7 @@ function zoomTo(sx,sy){
 const fb=$('fire');
 // the fire button doubles as an aim stick: hold to shoot, drag to turn the view
 const fireDrag={id:null,x:0,y:0};
-fb.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();shooting=true;fb.classList.add('on');fireDrag.id=e.pointerId;fireDrag.x=gX(e);fireDrag.y=gY(e);try{fb.setPointerCapture(e.pointerId);}catch(_){}});
+fb.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();shooting=true;fireTap=performance.now();fireSeen=0;fb.classList.add('on');fireDrag.id=e.pointerId;fireDrag.x=gX(e);fireDrag.y=gY(e);try{fb.setPointerCapture(e.pointerId);}catch(_){}});
 fb.addEventListener('pointermove',e=>{
   if(e.pointerId!==fireDrag.id)return;
   const dx=gX(e)-fireDrag.x,dy=gY(e)-fireDrag.y;fireDrag.x=gX(e);fireDrag.y=gY(e);
@@ -4416,7 +4426,7 @@ let stickSens=1;try{const v=+localStorage.getItem('cbm_sens');if(v>=0.5&&v<=2)st
 $('stickSens').value=Math.round(stickSens*100);$('sensVal').textContent=Math.round(stickSens*100)+'%';
 $('stickSens').addEventListener('input',()=>{stickSens=+$('stickSens').value/100;$('sensVal').textContent=$('stickSens').value+'%';try{localStorage.setItem('cbm_sens',String(stickSens));}catch(_){}});
 joy.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();const r=joy.getBoundingClientRect(),c={clientX:r.left+r.width/2,clientY:r.top+r.height/2};stick.id=e.pointerId;stick.cx=gX(c);stick.cy=gY(c);moveStick(e);try{joy.setPointerCapture(e.pointerId);}catch(_){}});
-function moveStick(e){let dx=gX(e)-stick.cx,dy=gY(e)-stick.cy;const L=Math.hypot(dx,dy),M=46*btnSize;if(L>M){dx*=M/L;dy*=M/L;}
+function moveStick(e){let dx=gX(e)-stick.cx,dy=gY(e)-stick.cy;const L=Math.hypot(dx,dy),M=66*btnSize;if(L>M){dx*=M/L;dy*=M/L;}
   // sensitivity: above 100% you reach full speed with a shorter push; below, the same push walks slower
   const out=Math.min(1,Math.hypot(dx,dy)/M*stickSens),dl=Math.hypot(dx,dy)||1;stick.x=dx/dl*out;stick.y=dy/dl*out;knob.style.transform=`translate(${dx/btnSize}px,${dy/btnSize}px)`;}
 joy.addEventListener('pointermove',e=>{if(e.pointerId===stick.id)moveStick(e);});
@@ -4427,7 +4437,8 @@ $('inv').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot');if
   if(THROW_K.includes(k)&&isStack(k)&&player.alive&&running&&!over&&!paused){throwHold={i,k,t0:performance.now(),el:b};b.classList.add('charging');return;}
   // tap = use it now: a spell that would wait for your next attack goes off straight away at the crosshair
   const before=player.special;usePU(i);
-  if(player.special&&player.special!==before||(player.special&&k&&SPECIAL_OF[k]===player.special)){player.fireReady=Math.min(player.fireReady,now);playerShoot();}
+  if(player.special&&player.special!==before||(player.special&&k&&SPECIAL_OF[k]===player.special)){player.fireReady=Math.min(player.fireReady,now);playerShoot();
+    if(player.fireReady<=now)fireTap=performance.now();fireSeen=0;} // stunned right now: it goes off the moment you can act
   if(selSlot===i&&player.inv[i]!==k)setSel(-1);invKey=null;lastWeapon=null;});
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
@@ -4452,7 +4463,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyL')toggleTorch();
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();});
 const jb=$('jump'),sb=$('swap');
-jb.addEventListener('pointerdown',e=>{e.preventDefault();jumpHeld=true;if(running&&!over&&player.alive)jump(player);jb.classList.add('on');try{jb.setPointerCapture(e.pointerId);}catch(_){}});
+jb.addEventListener('pointerdown',e=>{e.preventDefault();jumpHeld=true;jumpTap=performance.now();if(running&&!over&&player.alive&&!player.rc)jump(player);jb.classList.add('on');try{jb.setPointerCapture(e.pointerId);}catch(_){}});
 const endJump=()=>{jumpHeld=false;jb.classList.remove('on');};
 jb.addEventListener('pointerup',endJump);jb.addEventListener('pointercancel',endJump);
 $('gFlash').addEventListener('pointerdown',e=>{e.preventDefault();playerThrow('flash');});
@@ -4471,6 +4482,8 @@ $('rotBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagat
 $('reloadBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(running&&!over)startReload(player);});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;stopFire();endJump();mouseFire=false;});
+// take touches on the controls at once instead of letting the browser wait to see if they turn into a gesture
+for(const q of ['fire','joy','jump','inv','zoomBtn','swap','climbBtn','rotBtn','reloadBtn','gFlash','gMine','gSmoke','gFrag','gFlare','gMolo','gTorch']){const el=$(q);if(el)el.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();},{passive:false});}
 const finePtr=matchMedia('(pointer:fine)').matches;
 
 // ================= HUD =================
@@ -4697,7 +4710,7 @@ function updateHUD(){
   $('slowv').style.opacity=now<player.slowUntil?0.8:0;
   const fr=$('frost');fr.style.opacity=frozen?1:0;if(frozen)fr.textContent='FROZEN '+(player.frozenUntil-now).toFixed(1);
   const sk=selSlot>=0&&player.inv[selSlot]&&!player.mutant?player.inv[selSlot]:null;
-  { const rb2=$('rotBtn'),show=running&&player.alive&&!player.mutant;if(rb2.style.display!==(show?'flex':'none'))rb2.style.display=show?'flex':'none';rb2.classList.toggle('on',!!sk);rb2.classList.toggle('zm',mode!=='super');}
+  { const rb2=$('rotBtn'),show=running&&player.alive&&!player.mutant&&mode!=='super';if(rb2.style.display!==(show?'flex':'none'))rb2.style.display=show?'flex':'none';rb2.classList.toggle('on',!!sk);rb2.classList.toggle('zm',mode!=='super');}
   if(sk){const key2='skill'+sk+selSlot+(isStack(sk)?player[sk]:'');if(key2!==lastWeapon){lastWeapon=key2;fb.classList.remove('bomb','slash','special','sniper','giant','gold');fb.classList.add('skill');
     $('fireIco').innerHTML=artOf(sk)?'<img src="'+artOf(sk)+'" alt="">':PU[sk].icon;const nm=PU[sk].name.replace(/^(Homing |Reverse |Time |Domain )/,m=>m==='Domain '?'':m);$('fireLab').style.fontSize=nm.length>9?'9px':'';$('fireLab').textContent=nm+(isStack(sk)?' ×'+player[sk]:'');}}
   else if(fb.classList.contains('skill')){fb.classList.remove('skill');$('fireLab').style.fontSize='';}
@@ -5029,7 +5042,7 @@ function mapFits(k,m=mode){const c=MAPS[k];return m==='zombie'?!!c.zombieOnly:!c
 let flow='solo';
 function stepList(){const z=mode==='zombie';return flow==='online'?(z?['mode','map','set']:['mode','team','map','set']):z?['char','mode','map','ai']:['char','mode','team','map','set','ai'];}
 // ---- characters: chosen on the start screen, remembered on this device, shown to everyone online
-const CHAR_INFO={soldier:'Tactical gear, night vision',knight:'Full plate armor',fighter:'Quick martial artist',panda:'Big bamboo brawler',hooded:'Cloak and iron boots',agent:'Black suit, dark glasses, huge chest'};
+const CHAR_INFO={soldier:'Tactical gear, night vision',knight:'Full plate armor',fighter:'Quick martial artist',panda:'Big bamboo brawler',hooded:'Cloak and iron boots',agent:'Black suit, dark glasses, huge chest',orc:'Tusks, spikes and big fists'};
 let myChar='soldier';try{const c=localStorage.getItem('cbm_char');if(c&&window.CBMChars&&CBMChars.LIST.some(x=>x.key===c))myChar=c;}catch(_){}
 const charKeys=()=>window.CBMChars?CBMChars.LIST.map(c=>c.key):['soldier'];
 // side-scrolling pickers (characters and maps): drag, swipe, arrows, mouse wheel or ←/→.
@@ -5158,15 +5171,16 @@ function update(dt){
     const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
     player.walk.set(-sy*iz+cy*ix,0,-cy*iz-sy*ix);
     if(player.rc){player.rc.inX=ix;player.rc.inZ=iz;player.walk.set(0,0,0);} // flying the drone: the stick steers it, your body stands still
-    if((keys.Space||jumpHeld)&&!player.rc)jump(player);
-    const wantFire=!over&&(shooting||mouseFire||keys.KeyF);
+    const tms=performance.now();if((keys.Space||jumpHeld||tms-jumpTap<TAP_JUMP)&&!player.rc){if(player.onGround)jumpTap=0;jump(player);}
+    const ready0=player.fireReady,rc0=player.rc,tapped=fireTap>0&&(tms-fireTap<TAP_FIRE||fireSeen++<2),wantFire=!over&&(shooting||mouseFire||keys.KeyF||tapped);
     if(selSlot>=0&&player.inv.length&&!player.mutant){if(wantFire&&!selHeld){selHeld=true;useSelected();}else if(!wantFire)selHeld=false;scoping=false;}
     else if(selHeld&&wantFire){scoping=false;} // still holding from using a skill: don't start shooting
     else if(player.weapon==='sniper'&&!player.special){selHeld=false;
       // sniper: hold to scope in, release to take the shot
       if(wantFire&&now>=player.frozenUntil&&!reloading(player))scoping=true;
       else if(scoping){scoping=false;playerShoot();}
-    }else{scoping=wantFire&&canAds()&&!reloading(player);if(wantFire)playerShoot();else selHeld=false;} // M4A1: holding FIRE aims down the red-dot sight while it fires
+    }else{scoping=wantFire&&canAds()&&!reloading(player);if(wantFire)playerShoot();else selHeld=false;}
+    if(tapped&&(rc0||player.fireReady!==ready0||player.weapon==='sniper'||selHeld||reloading(player)))fireTap=0; // that tap has done its job // M4A1: holding FIRE aims down the red-dot sight while it fires
   }else{player.walk.set(0,0,0);scoping=false;}
   for(const b of bots)if(owned(b))aiUpdate(b,dt);
   for(const e of ents)if(owned(e))updateReload(e);
